@@ -304,6 +304,38 @@ low ground floor. On the ISPRS indoor modelling benchmark's TUB2 (Zeb-Revo,
 two floors joined by a staircase, 4.3 million points) it finds the floors
 2.5 m apart and about 200 m of walls on each, in 2.5 s.
 
+**Inside a building.** When the map is a building, the walls are looked for
+as inside one: with two storeys or more, or one floor under a level ceiling
+over at least a tenth of the map (one storey inside; a street has none), a
+wall stands from 1.2 m above the floor to just under the ceiling, over at
+least 2 m, and only on the floor (within 1 m of it, so a wall seen through a
+window from outside drops out); a slanted wall (more than 8° off the plan's
+main direction or square to it) has to run at least 4 m, as furniture and
+clutter seldom do. Each floor's height is the median of the points within
+a few centimetres of the level surface found. The note under the plan says
+which rule was used.
+
+Checked against the reference building models (IFC) of the ISPRS benchmark
+on indoor modelling, measuring how far our walls lie from the reference
+walls' bodies (sampled every 10 cm along ours) and how much of the reference
+walls' axes ours cover (within half the wall's thickness plus 20 cm). The
+benchmark data are for research only and are not part of this repository;
+these numbers can be checked by downloading them.
+
+| Data set | Storey | Walls | Median | Within 10 cm | Within 20 cm | Covered | Floor (ours / IFC) |
+|---|---|---|---|---|---|---|---|
+| TUB1 (one storey) | 1 | 21 | 0.0 cm | 86 % | 93 % | 65 % | −1.247 / −1.254 m |
+| TUB2 | basement | 28 | 1.7 cm | 82 % | 95 % | 80 % | −0.830 / −0.865 m |
+| TUB2 | ground | 34 | 1.7 cm | 84 % | 91 % | 90 % | 1.647 / 1.610 m |
+| UoM (one storey) | 1 | 22 | 10.3 cm | 49 % | 70 % | 55 % | −0.626 / −0.618 m |
+
+Before these rules TUB1 gave no wall at all (as a street, its walls were
+under 1.5 m from the ground model), the TUB2 basement was 72 % covered with
+88 % of ours within 20 cm, and UoM 40 % covered with half of ours within
+20 cm. Most of UoM's misses are walls found 0.2–0.5 m beside the reference
+one, parallel to it: the faces the scanner saw are not where the model
+puts the wall.
+
 ## Sections
 
 **Sections** (in **Drawings**) cut the map and save the cut as SVG or DXF:

@@ -5,31 +5,31 @@
 //
 //   node web/floors_check.mjs
 import assert from 'node:assert/strict';
-import { findFloors, floorPlans, storeysFiles } from '../docs/demo/floors.js';
+import { buildingPlans, findFloors, floorPlans, storeysFiles } from '../docs/demo/floors.js';
 import { wallsIfc } from '../docs/demo/ifc.js';
 
 let seed = 11;
 const random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
-function scene({ storeys = 2, street = true, H = 2.8 } = {}) {
+function scene({ storeys = 2, street = true, H = 2.8, building = true } = {}) {
   const pts = [];
   const add = (x, y, z) => pts.push(x + 0.01 * (random() - 0.5), y + 0.01 * (random() - 0.5), z + 0.01 * (random() - 0.5));
   const SLAB = 0.3, W = 20, D = 12;
   const top = storeys * (H + SLAB) - SLAB;
   // Floors and ceilings of each storey.
-  for (let s = 0; s < storeys; s++) {
+  for (let s = 0; s < (building ? storeys : 0); s++) {
     const floor = s * (H + SLAB);
     for (let x = 0.1; x < W; x += 0.1) for (let y = 0.1; y < D; y += 0.1) { add(x, y, floor); add(x, y, floor + H); }
   }
   // Outer walls, full height.
-  for (let z = 0; z < top; z += 0.1) {
+  for (let z = 0; z < (building ? top : 0); z += 0.1) {
     for (let x = 0; x <= W; x += 0.1) { add(x, 0, z); add(x, D, z); }
     for (let y = 0; y <= D; y += 0.1) { add(0, y, z); add(W, y, z); }
   }
   // Inner walls: across at x = 8 on the ground floor, along at y = 6 upstairs.
-  for (let z = 0; z < H; z += 0.1) for (let y = 0; y <= D; y += 0.1) add(8, y, z);
+  if (building) for (let z = 0; z < H; z += 0.1) for (let y = 0; y <= D; y += 0.1) add(8, y, z);
   if (storeys > 1) for (let z = H + SLAB; z < 2 * H + SLAB; z += 0.1) for (let x = 0; x <= W; x += 0.1) add(x, 6, z);
   // A table on the ground floor (1.6 m x 0.8 m at 0.75 m).
-  for (let x = 14; x < 15.6; x += 0.05) for (let y = 3; y < 3.8; y += 0.05) add(x, y, 0.75);
+  if (building) for (let x = 14; x < 15.6; x += 0.05) for (let y = 3; y < 3.8; y += 0.05) add(x, y, 0.75);
   if (street) {
     // The street: 40 m x 30 m sloping 3 m down, beside the building.
     for (let x = -10; x < 30; x += 0.15) for (let y = -32; y < -2; y += 0.15) add(x, y, -0.075 * (x + 10));
@@ -102,5 +102,14 @@ assert.ok(Math.abs(low[0].segments.length - plans[0].segments.length) <= 1 && ha
 assert.equal(floorPlans(scene({ storeys: 1 })).length, 0, 'one storey');
 assert.ok(findFloors(scene({ storeys: 1 })).length === 1, 'the hall\'s floor');
 assert.equal(findFloors(new Float32Array(0)).length, 0);
+
+// A building of one storey (a basement 2.3 m high, with the street beside it): its plan found as a
+// storey's (the street's wall bands would be in its ceiling); the street alone is not a building.
+const hall = buildingPlans(scene({ storeys: 1, H: 2.3 }));
+assert.ok(hall.building && hall.floors.length === 0, 'a building of one storey');
+assert.ok(hall.building.segments.filter(outer).length >= 2 && has(hall.building.segments, across), `its walls (${hall.building.segments.length})`);
+assert.ok(Math.abs(hall.building.z) < 0.03, `its floor at ${hall.building.z.toFixed(3)} m`);
+const street = buildingPlans(scene({ building: false }));
+assert.ok(!street.building && street.floors.length === 0, 'a street is no building');
 console.log(`floors OK: floors at ${floors.map((f) => f.z.toFixed(2)).join(' and ')} m (${floors.map((f) => f.area.toFixed(0)).join(', ')} m²); ` +
   `storey plans of ${plans.map((p) => p.segments.length).join(' and ')} walls with their own inner walls; one storey gives none`);

@@ -3127,7 +3127,9 @@ function showPlan(placed) {
   drawPlan(chosen.segments, placed);
   const total = chosen.segments.reduce((sum, w) => sum + w.length, 0);
   const number = (v) => v.toLocaleString(language() === 'ja' ? 'ja-JP' : 'en-US');
-  $('plan-note').textContent = t('plan_note', { walls: chosen.segments.length, length: number(Math.round(total)) }) +
+  const building = planCache.plan.indoor || (planCache.plan.floors || []).length >= 2;
+  $('plan-note').textContent = t('plan_note', { walls: chosen.segments.length, length: number(Math.round(total)) }) + ' ' +
+    t(building ? 'plan_indoor_note' : 'plan_street_note') +
     (chosen.floors ? ' ' + t('plan_floors_note', { n: chosen.floors.length, z: chosen.floors.map((f) => f.z.toFixed(2)).join(' / ') }) : '');
   return chosen;
 }

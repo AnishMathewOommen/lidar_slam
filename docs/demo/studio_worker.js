@@ -1,7 +1,8 @@
 // The finishing tools' heavy work off the page's thread (the map can hold millions of points).
 //   in:  {tool: 'plan', points: Float32Array (transferred), trajectory: Float64Array [x, y, ...] | null, title}
 //   out: {segments, mainDirection, svg, dxf, floors: [{z, top, segments, svg, dxf}], storeys: {svg, dxf}}
-//        (floors and storeys: a building of several storeys, else [] and null)
+//        (floors and storeys: a building of several storeys, else [] and null; indoor: the walls of a
+//        building of one storey, found as a storey's)
 //                                                                    the wall plan (site_plan.js, floors.js)
 //   in:  {tool: 'stray', points, trajectory: Float64Array [x, y, z, ...] | null, level}
 //   out: {flags: Uint8Array}                                         stray points (noise_filter.js)
@@ -28,7 +29,7 @@
 //   in:  {tool: 'merge', points (this map as saved, map frame; transferred), transform, threshold}
 //   out: {points (merged, map frame), fromSecond}                     the two maps as one (map_diff.js)
 //   or {error} for any.
-import { findFloors, floorPlans, storeysFiles } from './floors.js';
+import { buildingPlans, findFloors, storeysFiles } from './floors.js';
 import { SITE_PLAN_DEFAULTS, groundModel, sitePlan, planSvg, planDxf, topView } from './site_plan.js';
 import { STRAY_LEVELS, strayPointsAlongPath } from './noise_filter.js';
 import { horizontalSlice, sectionDxf, sectionSvg, thinCells, verticalSection } from './sections.js';
@@ -183,17 +184,14 @@ function poles(data) {
   return { items, csv: polesCsv(items, { T: data.placed, frame: data.placed ? 'saved (georeferenced)' : 'map', title: data.title || '' }) };
 }
 
-// A building of several storeys: a plan of each, and all of them in one SVG / DXF.
-function storeys(points, ox, oy, data) {
-  const floors = floorPlans(points, { offset: [ox, oy], trajectory: data.trajectory, title: data.title || '' });
-  return { floors, storeys: floors.length ? storeysFiles(floors) : null };
-}
-
 async function wallPlan(data) {
-  // Made about a local origin, the walls and the picture moved back.
+  // Made about a local origin, the walls and the picture moved back. A building of several storeys:
+  // a plan of each, and all of them in one SVG / DXF; of one storey (a floor under a ceiling over
+  // much of the map): its walls as a storey's (floors.js), not a street's.
   const { points, ox, oy } = aboutLocalOrigin(data.points);
-  const plan = sitePlan(points);
-  for (const s of plan.segments) { s.x0 += ox; s.x1 += ox; s.y0 += oy; s.y1 += oy; }
+  const building = buildingPlans(points, { offset: [ox, oy], trajectory: data.trajectory, title: data.title || '' });
+  const plan = building.building ? { segments: building.building.segments, mainDirection: null } : sitePlan(points);
+  if (!building.building) for (const s of plan.segments) { s.x0 += ox; s.x1 += ox; s.y0 += oy; s.y1 += oy; }
   let background = null;
   const view = topView(points);
   if (view && typeof OffscreenCanvas !== 'undefined') {
@@ -208,7 +206,9 @@ async function wallPlan(data) {
     mainDirection: plan.mainDirection,
     svg: planSvg(plan.segments, { trajectory: data.trajectory, title: data.title || '', background }),
     dxf: planDxf(plan.segments),
-    ...storeys(points, ox, oy, data),
+    indoor: !!building.building,
+    floors: building.floors,
+    storeys: building.floors.length ? storeysFiles(building.floors) : null,
   };
 }
 

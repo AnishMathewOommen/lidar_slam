@@ -260,12 +260,20 @@ const UI = {
   plan_storeys_all: { en: 'All {n} storeys', ja: '全 {n} 階' },
   plan_storey: { en: 'Storey {n} (floor at {z} m)', ja: '{n} 階（床 {z} m）' },
   plan_floors_note: {
-    en: 'A building of {n} storeys (floors at {z} m): choose one to see it alone on the map and save its plan; IFC of all of them has a storey each. In a storey lower than 3.8 m, walls are looked for from 1.2 m above its floor to just under its ceiling.',
-    ja: '{n} 階建て（床 {z} m）。階を選ぶと地図にその階だけを表示し、その階の平面図を保存します。全階の IFC は階ごとに分かれます。天井が 3.8 m より低い階では、床から 1.2 m〜天井の少し下で壁を探します。',
+    en: 'A building of {n} storeys (floors at {z} m): choose one to see it alone on the map and save its plan; IFC of all of them has a storey each.',
+    ja: '{n} 階建て（床 {z} m）。階を選ぶと地図にその階だけを表示し、その階の平面図を保存します。全階の IFC は階ごとに分かれます。',
   },
   plan_note: {
-    en: '{walls} walls, {length} m in all (white on the map, as high as their points go). Facades and room walls standing from 1.5 m to 3.5 m above the ground, at least 4 m long.',
-    ja: '壁 {walls} 本、合計 {length} m（地図に白で表示。高さは壁の点の高さまで）。地面から 1.5〜3.5 m の高さに立つ、長さ 4 m 以上の外壁・室内の壁です。',
+    en: '{walls} walls, {length} m in all (white on the map, as high as their points go).',
+    ja: '壁 {walls} 本、合計 {length} m（地図に白で表示。高さは壁の点の高さまで）。',
+  },
+  plan_street_note: {
+    en: 'Facades and room walls standing from 1.5 m to 3.5 m above the ground, at least 4 m long.',
+    ja: '地面から 1.5〜3.5 m の高さに立つ、長さ 4 m 以上の外壁・室内の壁です。',
+  },
+  plan_indoor_note: {
+    en: 'Inside a building: walls standing from 1.2 m above the floor to just under the ceiling, at least 2 m long (4 m if slanted), where the floor is.',
+    ja: '建物の中として、床から 1.2 m〜天井の少し下に立つ、長さ 2 m 以上（斜めの壁は 4 m 以上）の床の上の壁です。',
   },
   autoware_note: {
     en: '{n} points in {tiles} tiles of 20 m (pointcloud_map/, metadata, map_projector_info.yaml, map.pcd)',

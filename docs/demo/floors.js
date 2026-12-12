@@ -25,6 +25,7 @@ export const FLOOR_DEFAULTS = {
   ceilingTo: 6.0,   // ...up to here
   level: 0.5,       // share of a floor's columns that see its ceiling at one height
   below: 0.3,       // m, a storey starts this far under its floor
+  layer: 0.25,      // m, a floor's points from this far under the top of its surface give its height
 };
 
 const key = (i, j) => i * 1048576 + j;
@@ -87,12 +88,13 @@ export function findFloors(points, options = {}) {
   for (const c of candidates) {
     if (floors.some((f) => Math.abs(f.b - c.b) < apart)) continue;
     // Its columns, its height (weighted), and whether its ceiling is level.
-    const ceilings = new Map();
+    const ceilings = new Map(), cells = [];
     let on = 0, sum = 0, weight = 0;
-    for (const found of floorsOf.values()) {
+    for (const [k, found] of floorsOf) {
       const at = found.filter(([b]) => Math.abs(b - c.b) <= 1);
       if (!at.length) continue;
       on++;
+      cells.push(k);
       for (const [b, ceiling] of at) {
         sum += b * (histogram.get(b) || 0);
         weight += histogram.get(b) || 0;
@@ -106,11 +108,34 @@ export function findFloors(points, options = {}) {
     }
     if (!on || best / on < o.level) continue;
     floors.push({ b: c.b, area: c.area, level: best / on, z: zMin + ((weight ? sum / weight : c.b) + 0.5) * o.bin,
-      ceiling: zMin + (ceiling + 0.5) * o.bin });
+      ceiling: zMin + (ceiling + 0.5) * o.bin, cells, share: cells.length / columns.size });
   }
   const largest = Math.max(0, ...floors.map((f) => f.area));
-  return floors.filter((f) => f.area >= o.minShare * largest).sort((a, b) => a.z - b.z)
-    .map(({ z, area, level, ceiling }) => ({ z, area, level, ceiling }));
+  const kept = floors.filter((f) => f.area >= o.minShare * largest).sort((a, b) => a.z - b.z);
+  // Each floor's height: the median of its points (in its columns, from `layer` under the top of its
+  // surface up to a bin over it), not the top of the surface (a scanner's noise makes it thick).
+  const at = new Map();
+  kept.forEach((f, n) => { for (const k of f.cells) if (!at.has(k)) at.set(k, []); for (const k of f.cells) at.get(k).push(n); });
+  const counts = kept.map(() => new Uint32Array(Math.round((o.layer + o.bin) * 100) + 1));
+  for (let p = 0; p < count; p++) {
+    const x = points[3 * p], y = points[3 * p + 1], z = points[3 * p + 2];
+    const list = at.get(key(Math.floor(x / o.cell), Math.floor(y / o.cell)));
+    if (!list) continue;
+    for (const n of list) {
+      const c = Math.round((z - (kept[n].z + o.bin / 2 - o.layer)) * 100);
+      if (c >= 0 && c < counts[n].length) counts[n][c]++;
+    }
+  }
+  kept.forEach((f, n) => {
+    const total = counts[n].reduce((a, b) => a + b, 0);
+    let seen = 0;
+    for (let c = 0; c < counts[n].length && total; c++) {
+      seen += counts[n][c];
+      if (seen * 2 >= total) { f.z = f.z + o.bin / 2 - o.layer + c / 100; break; }
+    }
+  });
+  return kept
+    .map(({ z, area, level, ceiling, cells, share }) => (o.withCells ? { z, area, level, ceiling, cells, share } : { z, area, level, ceiling, share }));
 }
 
 // A wall plan per storey of a building of two storeys or more: [{z (floor), top (the next floor,
@@ -123,10 +148,52 @@ export function wallBands(height) {
   return { bands: [1.2, 1.2 + bandHeight], bandHeight };
 }
 
-export function floorPlans(points, options = {}) {
-  const o = { ...FLOOR_DEFAULTS, ...options };
-  const floors = findFloors(points, o);
-  if (floors.length < 2) return [];
+// A storey's walls: shorter ones than a street's (a room's, a corridor's end), and only where its
+// floor is (or `inside` from it): not the trees and houses seen through its windows.
+// A wall off the building's two directions (by more than `squareDeg`) is kept only from
+// `slantedLength` (a short one is mostly a stair's flight, a cupboard or a desk).
+// A map with one floor is a building of one storey (not a street) when that floor, under its ceiling,
+// is at least `buildingShare` of the map's columns.
+export const STOREY_DEFAULTS = { minLength: 2.0, inside: 1.0, insideShare: 0.5, squareDeg: 8, slantedLength: 4.0, buildingShare: 0.1 };
+
+// The cells of a floor (keys of `cell` squares) and those within `reach` of them.
+function grownCells(cells, cell, reach) {
+  const r = Math.ceil(reach / cell), out = new Set();
+  for (const k of cells) {
+    const i = Math.round(k / 1048576), j = k - i * 1048576;
+    for (let di = -r; di <= r; di++) for (let dj = -r; dj <= r; dj++) if (di * di + dj * dj <= r * r) out.add(key(i + di, j + dj));
+  }
+  return out;
+}
+function square(s, main, deg) {
+  const a = Math.atan2(s.y1 - s.y0, s.x1 - s.x0) - main;
+  const q = Math.PI / 2, off = Math.abs(((a % q) + q + q / 2) % q - q / 2);
+  return off <= deg * Math.PI / 180;
+}
+function onFloor(s, area, cell, share) {
+  const length = Math.hypot(s.x1 - s.x0, s.y1 - s.y0), n = Math.max(2, Math.ceil(length / 0.25));
+  let on = 0;
+  for (let k = 0; k <= n; k++) {
+    const x = s.x0 + (s.x1 - s.x0) * k / n, y = s.y0 + (s.y1 - s.y0) * k / n;
+    if (area.has(key(Math.floor(x / cell), Math.floor(y / cell)))) on++;
+  }
+  return on >= share * (n + 1);
+}
+
+// A building's plans: {floors: a plan per storey (two storeys or more, else []), building: the plan
+// of a building of one storey (else null)}.
+export function buildingPlans(points, options = {}) {
+  const o = { ...FLOOR_DEFAULTS, ...STOREY_DEFAULTS, ...options };
+  const floors = findFloors(points, { ...o, withCells: true });
+  if (floors.length === 1 && floors[0].share >= o.buildingShare) {
+    const [plan] = storeyPlans(points, floors, o, options);
+    return { floors: [], building: plan };
+  }
+  return { floors: floors.length < 2 ? [] : storeyPlans(points, floors, o, options), building: null };
+}
+export const floorPlans = (points, options = {}) => buildingPlans(points, options).floors;
+
+function storeyPlans(points, floors, o, options) {
   const count = Math.floor(points.length / 3);
   const plans = floors.map((f, k) => {
     const lo = f.z - o.below, hi = k + 1 < floors.length ? floors[k + 1].z - o.below : Infinity;
@@ -139,10 +206,12 @@ export function floorPlans(points, options = {}) {
     }
     // The walls are looked for between the furniture and the ceiling: in a low storey (a basement
     // 2.2 m high) the street's bands (1.5 m to 3.5 m above the ground) would be in its ceiling.
-    const plan = sitePlan(slice, { ...wallBands(f.ceiling - f.z), ...(options.sitePlan || {}) });
+    const plan = sitePlan(slice, { minLength: o.minLength, ...wallBands(f.ceiling - f.z), ...(options.sitePlan || {}) });
+    const area = grownCells(f.cells, o.cell, o.inside);
     // Each wall stands on this floor (moved by `offset`, the points' local origin).
     const [ox, oy] = options.offset || [0, 0];
-    const segments = plan.segments.map((s) => ({ ...s, x0: s.x0 + ox, x1: s.x1 + ox, y0: s.y0 + oy, y1: s.y1 + oy, z: f.z, storey: k }));
+    const segments = plan.segments.filter((s) => onFloor(s, area, o.cell, o.insideShare) &&
+      (Math.hypot(s.x1 - s.x0, s.y1 - s.y0) >= o.slantedLength || square(s, plan.mainDirection, o.squareDeg))).map((s) => ({ ...s, x0: s.x0 + ox, x1: s.x1 + ox, y0: s.y0 + oy, y1: s.y1 + oy, z: f.z, storey: k }));
     const title = `${options.title || 'wall plan'}: storey ${k + 1} (floor at ${f.z.toFixed(2)} m)`;
     return { z: f.z, top: k + 1 < floors.length ? floors[k + 1].z : Infinity, segments, title };
   });
