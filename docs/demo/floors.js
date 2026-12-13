@@ -220,7 +220,7 @@ function storeyPlans(points, floors, o, options) {
       name: String(n + 1), area: r.area, x: r.x + ox, y: r.y + oy, outline: r.outline.map(([x, y]) => [x + ox, y + oy]),
       z: f.z, height: Number.isFinite(f.ceiling) ? f.ceiling - f.z : null, storey: k }));
     // Its doors and windows: the openings in these walls (openings.js).
-    const openings = findOpenings(slice, walls, f.z, f.ceiling, options.openings).map((op) => ({
+    const openings = findOpenings(slice, walls, f.z, f.ceiling, { floorCells: f.cells, floorCell: o.cell, ...options.openings }).map((op) => ({
       ...op, x0: op.x0 + ox, x1: op.x1 + ox, y0: op.y0 + oy, y1: op.y1 + oy, z: f.z, storey: k }));
     const title = `${options.title || 'wall plan'}: storey ${k + 1} (floor at ${f.z.toFixed(2)} m)`;
     return { z: f.z, top: k + 1 < floors.length ? floors[k + 1].z : Infinity, segments, rooms, openings, title };

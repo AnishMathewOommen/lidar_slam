@@ -6,13 +6,14 @@
 // and under its top. One standing on the floor, `doorWidth` wide and at least `doorHeight` high, is
 // a door; one with a sill (at least `sill` up), at least `windowSize` wide and high, a window.
 // Looking `reach` either side keeps a part of a wall hidden behind a cupboard from being taken for
-// an opening (the cupboard is there), while a doorway or a window leaves the space empty.
+// an opening (the cupboard is there), while a doorway or a window leaves the space empty. A window
+// whose glass was seen is no hole; in an outer wall it is found by what was seen through it.
 //
 // BSD-2-Clause, part of the lidarslam browser demo.
 
 export const OPENING_DEFAULTS = {
   cell: 0.1, reach: 0.2, fill: 0.75, doorWidth: [0.6, 2.5], doorHeight: 1.8, sill: 0.3, windowSize: 0.4, maxWindow: 4, top: 3.5, same: 0.4,
-  inLine: 0.15, gap: [0.4, 4], into: 0.3,
+  inLine: 0.15, gap: [0.4, 4], into: 0.3, through: [0.3, 1.0], throughFill: 0.6, throughGrow: 2, floorCells: null, floorCell: 0.5,
 };
 
 // points: the storey's xyz; segments: its walls (x0, y0, x1, y1); z: its floor's height; ceiling:
@@ -86,6 +87,68 @@ export function findOpenings(points, segments, z, ceiling, options = {}) {
     if (!(L > 1)) return;
     const ux = (s.x1 - s.x0) / L, uy = (s.y1 - s.y0) / L;
     for (const h of holes(s.x0, s.y0, ux, uy, L)) add(h.kind, index, s.x0, s.y0, ux, uy, h.c0 * o.cell, Math.min(L, (h.c1 + 1) * o.cell), h.r0, h.r1);
+  });
+  // Windows seen through: in an outer wall (the floor on one side of it only: o.floorCells, keys of
+  // o.floorCell squares as findFloors gives them), the glass may return points where the window is,
+  // but through it the scanner saw what is beyond, 0.3-1.5 m outside (a light well, a sill, the
+  // ground): a part of the wall, over a sill, with points beyond it, is a window.
+  const floorAt = o.floorCells ? new Set(o.floorCells) : null;
+  const onFloor = (x, y) => floorAt.has(Math.floor(x / o.floorCell) * 1048576 + Math.floor(y / o.floorCell));
+  if (floorAt) segments.forEach((s, index) => {
+    const L = Math.hypot(s.x1 - s.x0, s.y1 - s.y0);
+    if (!(L > 1)) return;
+    const ux = (s.x1 - s.x0) / L, uy = (s.y1 - s.y0) / L, nx = -uy, ny = ux;
+    let left = 0, right = 0, m = 0;
+    for (let a = 0.5; a < L; a += 1, m++) {
+      const x = s.x0 + ux * a, y = s.y0 + uy * a;
+      if (onFloor(x + nx, y + ny)) left++;
+      if (onFloor(x - nx, y - ny)) right++;
+    }
+    const out = left >= 0.6 * m && right <= 0.2 * m ? -1 : right >= 0.6 * m && left <= 0.2 * m ? 1 : 0;
+    if (!out) return;
+    const W = Math.ceil(L / o.cell), beyond = new Uint8Array(W * H), [near, far] = o.through;
+    const xs = [s.x0, s.x1, s.x0 + out * nx * far, s.x1 + out * nx * far], ys = [s.y0, s.y1, s.y0 + out * ny * far, s.y1 + out * ny * far];
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    for (let p = 0; p < count; p++) {
+      const x = points[3 * p], y = points[3 * p + 1];
+      if (x < minX || x > maxX || y < minY || y > maxY) continue;
+      const h = points[3 * p + 2] - z;
+      if (h < 0 || h >= top) continue;
+      const dx = x - s.x0, dy = y - s.y0, d = out * (dx * nx + dy * ny), along = dx * ux + dy * uy;
+      if (d < near || d > far || along < 0 || along >= L) continue;
+      beyond[Math.floor(h / o.cell) * W + Math.floor(along / o.cell)] = 1;
+    }
+    // What is seen through is seen in part (from where the scanner passed): each point's cell grown by
+    // `throughGrow` cells, and the window taken as the box of what that covers.
+    const g = o.throughGrow, grown = new Uint8Array(W * H);
+    for (let c = 0; c < W * H; c++) {
+      if (!beyond[c]) continue;
+      const col = c % W, row = (c - col) / W;
+      for (let rr = Math.max(0, row - g); rr <= Math.min(H - 1, row + g); rr++) grown.fill(1, rr * W + Math.max(0, col - g), rr * W + Math.min(W, col + g + 1));
+    }
+    beyond.set(grown);
+    const label = new Uint8Array(W * H);
+    for (let start = first * W; start < W * (last + 1); start++) {
+      if (!beyond[start] || label[start]) continue;
+      const cells = [start];
+      label[start] = 1;
+      let c0 = W, c1 = 0, r0 = H, r1 = 0;
+      for (let q = 0; q < cells.length; q++) {
+        const c = cells[q], col = c % W, row = (c - col) / W;
+        c0 = Math.min(c0, col); c1 = Math.max(c1, col); r0 = Math.min(r0, row); r1 = Math.max(r1, row);
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          const rr = row + dr, cc = col + dc, m2 = rr * W + cc;
+          if (rr < first || rr > last || cc < 0 || cc >= W || !beyond[m2] || label[m2]) continue;
+          label[m2] = 1;
+          cells.push(m2);
+        }
+      }
+      const width = (c1 - c0 + 1) * o.cell, height = (r1 - r0 + 1) * o.cell;
+      if (c0 === 0 || c1 === W - 1 || r0 * o.cell < o.sill) continue;
+      if (width < o.windowSize || height < o.windowSize || width > o.maxWindow) continue;
+      if (cells.length < o.throughFill * (c1 - c0 + 1) * (r1 - r0 + 1)) continue;
+      add('window', index, s.x0, s.y0, ux, uy, c0 * o.cell, Math.min(L, (c1 + 1) * o.cell), r0, r1);
+    }
   });
   // Between two walls in line: the opening that parted the wall's line (a window or door reaching
   // above the height the walls were found at), as part of neither (wall -1).

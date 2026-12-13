@@ -29,6 +29,9 @@ function scene({ storeys = 2, street = true, H = 2.8, building = true } = {}) {
     for (let x = 0; x <= W; x += 0.05) { if (!window(x, z)) add(x, 0, z); add(x, D, z); }
     for (let y = 0; y <= D; y += 0.05) { add(0, y, z); add(W, y, z); }
   }
+  // A window whose glass was seen (the wall's points go on over it) in the ground floor's wall at
+  // y = 12, x 12-14 m, 1 m to 2 m up, with a light well 0.6 m outside, seen through it.
+  if (building) for (let x = 12; x <= 14; x += 0.05) for (let z = 1; z <= 2; z += 0.05) add(x, D + 0.6, z);
   // Inner walls: across at x = 8 on the ground floor, along at y = 6 upstairs.
   // (A door 0.8 m wide, 2 m high, in the one at x = 8.)
   if (building) for (let z = 0; z < H; z += 0.05) for (let y = 0; y <= D; y += 0.05) if (Math.abs(y - 6) > 0.4 || z > 2) add(8, y, z);
@@ -147,7 +150,11 @@ const [door, win] = ['door', 'window'].map((kind) => plans[0].openings.filter((o
 assert.equal(door.length, 1, `one door: ${JSON.stringify(plans[0].openings)}`);
 assert.ok(Math.abs(door[0].x0 - 8) < 0.15 && Math.abs((door[0].y0 + door[0].y1) / 2 - 6) < 0.15 &&
   Math.abs(door[0].width - 0.8) < 0.25 && Math.abs(door[0].top - 2) < 0.15 && door[0].bottom === plans[0].z, `the door: ${JSON.stringify(door[0])}`);
-assert.equal(win.length, 1, 'one window');
+assert.equal(win.length, 2, `two windows: ${JSON.stringify(win)}`);
+win.sort((a, b) => a.y0 - b.y0);
+const glazed = win[1];
+assert.ok(Math.abs((glazed.x0 + glazed.x1) / 2 - 13) < 0.3 && Math.abs(glazed.y0 - 12) < 0.15 && Math.abs(glazed.width - 2) <= 0.6 &&
+  Math.abs(glazed.bottom - 1) <= 0.35 && Math.abs(glazed.top - 2) <= 0.35, `the window seen through (a little larger: what was seen through it, grown): ${JSON.stringify(glazed)}`);
 assert.ok(Math.abs((win[0].x0 + win[0].x1) / 2 - 4) < 0.15 && Math.abs(win[0].y0) < 0.15 && Math.abs(win[0].width - 2) < 0.25 &&
   Math.abs(win[0].bottom - 0.9) < 0.15 && Math.abs(win[0].top - 2.1) < 0.15, `the window: ${JSON.stringify(win[0])}`);
 assert.equal(plans[1].openings.length, 0, `none upstairs: ${JSON.stringify(plans[1].openings)}`);
@@ -156,10 +163,10 @@ assert.ok(plans[0].dxf.includes('\nDOORS\n') && plans[0].dxf.includes('\nWINDOWS
 const ifcOpen = wallsIfc(all, { storeys: plans.map((p) => p.z), openings: plans.flatMap((p) => p.openings) });
 // (The window parts the wall's line, so it lies between two walls: there alone, voiding none.)
 assert.equal(win[0].wall, -1, 'the window between two walls');
-assert.equal((ifcOpen.match(/IFCOPENINGELEMENT\(/g) || []).length, 1, 'an opening in the wall the door is in');
-assert.equal((ifcOpen.match(/IFCRELVOIDSELEMENT\(/g) || []).length, 1, 'voiding it');
-assert.ok(/IFCDOOR\(/.test(ifcOpen) && /IFCWINDOW\(/.test(ifcOpen) && (ifcOpen.match(/IFCRELFILLSELEMENT\(/g) || []).length === 1, 'a door filling it, and the window');
-assert.ok(ifcOpen.split('\n').some((l) => l.includes('IFCRELCONTAINEDINSPATIALSTRUCTURE(') && (l.match(/#\d+/g) || []).length === plans[0].segments.length + 4), 'both in the storey');  // itself, the walls, the two, the storey
+assert.equal((ifcOpen.match(/IFCOPENINGELEMENT\(/g) || []).length, 2, 'an opening in the walls the door and the glazed window are in');
+assert.equal((ifcOpen.match(/IFCRELVOIDSELEMENT\(/g) || []).length, 2, 'voiding them');
+assert.ok(/IFCDOOR\(/.test(ifcOpen) && (ifcOpen.match(/IFCWINDOW\(/g) || []).length === 2 && (ifcOpen.match(/IFCRELFILLSELEMENT\(/g) || []).length === 2, 'a door and a window filling them, and the other window');
+assert.ok(ifcOpen.split('\n').some((l) => l.includes('IFCRELCONTAINEDINSPATIALSTRUCTURE(') && (l.match(/#\d+/g) || []).length === plans[0].segments.length + 5), 'all three in the storey');  // itself, the walls, the three, the storey
 const ids = new Set([...ifcOpen.matchAll(/^#(\d+)=/gm)].map((m) => Number(m[1])));
 assert.ok([...ifcOpen.matchAll(/#(\d+)/g)].every((m) => ids.has(Number(m[1]))), 'every reference defined');
 
@@ -171,4 +178,5 @@ assert.equal(buildingPlans(scene({ building: false })).floors.length, 0);
 console.log(`floors OK: floors at ${floors.map((f) => f.z.toFixed(2)).join(' and ')} m (${floors.map((f) => f.area.toFixed(0)).join(', ')} m²); ` +
   `storey plans of ${plans.map((p) => p.segments.length).join(' and ')} walls with their own inner walls; ` +
   `rooms of ${plans.map((p) => areas(p).map((a) => a.toFixed(1)).join(' + ')).join(' / ')} m²; ` +
-  `a door ${door[0].width.toFixed(1)} x ${(door[0].top - door[0].bottom).toFixed(1)} m and a window ${win[0].width.toFixed(1)} x ${(win[0].top - win[0].bottom).toFixed(1)} m; one storey gives none`);
+  `a door ${door[0].width.toFixed(1)} x ${(door[0].top - door[0].bottom).toFixed(1)} m, a window ${win[0].width.toFixed(1)} x ${(win[0].top - win[0].bottom).toFixed(1)} m ` +
+  `and one seen through its glass ${glazed.width.toFixed(1)} x ${(glazed.top - glazed.bottom).toFixed(1)} m; one storey gives none`);

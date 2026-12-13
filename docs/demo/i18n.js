@@ -280,8 +280,8 @@ const UI = {
     ja: '部屋 {n} 室、床面積の合計 {area} m²（平面図に番号と面積。壁の切れ目のうち幅 0.9 m 未満のものはドアとみなします）。',
   },
   plan_openings_note: {
-    en: '{doors} doors and {windows} windows: holes in the walls standing on the floor (doors) or with a sill (windows); a closed door or a window seen through its glass shows as wall.',
-    ja: 'ドア {doors} か所、窓 {windows} か所（壁の穴のうち、床から立つものをドア、下に壁が残るものを窓としています。閉じたドアや、ガラスが写った窓は壁に見えます）。',
+    en: '{doors} doors and {windows} windows: holes in the walls standing on the floor (doors) or with a sill (windows), and windows in outer walls seen through their glass; a closed door shows as wall.',
+    ja: 'ドア {doors} か所、窓 {windows} か所（壁の穴のうち、床から立つものをドア、下に壁が残るものを窓とし、外壁ではガラス越しに外が見えた所も窓としています。閉じたドアは壁に見えます）。',
   },
   plan_save_rooms: { en: 'Rooms and areas (CSV)', ja: '部屋と面積（CSV）' },
   autoware_note: {

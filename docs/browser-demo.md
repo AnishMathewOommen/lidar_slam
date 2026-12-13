@@ -379,29 +379,37 @@ door; with a sill at least 0.3 m up and at least 0.4 m by 0.4 m, a window.
 A gap of 0.4–4 m between two walls in line (a window or door taller than
 the height the walls are found at parts the wall's line) is looked at the
 same way. Something in front of the wall (a cupboard) fills the hole, so it
-is not taken for one; a closed door, and a window whose glass the scanner
-saw, look like wall and are missed. On the plan a door is a gap with its
+is not taken for one; a closed door looks like wall and is missed. A
+window whose glass the scanner saw shows no hole either, but in an outer
+wall (the storey's floor on one side of it only) what was seen through it
+lies just outside: a part of the wall over a sill with points 0.3–1 m
+beyond it (a light well, the sill outside, the ground) is a window too, as
+large as what was seen through it (each point grown by 20 cm, so a little
+larger than the window). On the plan a door is a gap with its
 leaf and swing, a window a gap with two thin lines; the DXF has a line
 across each on `DOORS` / `WINDOWS` (`DOORS_1`, … per storey) at its sill,
 as high as it is; the IFC has an `IfcOpeningElement` voiding the wall,
 filled by an `IfcDoor` or `IfcWindow` of its measured size (checked with
 IfcOpenShell: every wall voided by its openings). The logic is in
 `docs/demo/openings.js`; `node web/floors_check.mjs` finds the made-up
-building's door and window.
+building's door and its two windows, one of them glazed with a light well
+behind.
 
 Against the doors and windows of the ISPRS reference models (one of ours
 found when its centre is within 0.6 m of one of theirs):
 
 | Data set | Storey | Doors: reference / ours / found | Windows: reference / ours / found |
 |---|---|---|---|
-| TUB1 | 1 | 24 / 12 / 9 | 7 / 0 / 0 |
-| TUB2 | basement | 23 / 20 / 14 | 9 / 1 / 1 |
-| TUB2 | ground | 30 / 23 / 18 | 14 / 5 / 5 |
+| TUB1 | 1 | 24 / 12 / 9 | 7 / 6 / 5 |
+| TUB2 | basement | 23 / 20 / 14 | 9 / 8 / 7 |
+| TUB2 | ground | 30 / 23 / 18 | 14 / 11 / 5 |
 | UoM | 1 | 14 / 3 / 2 | 0 / 2 / 0 |
 
-Three doors in four of ours are real, and about half the doors are found;
-most windows are missed (their glass, blinds or the light well behind them
-return points). A door found is 0.2 m narrower than the reference's (which
+Three doors in four of ours are real, and about half the doors are found.
+Of the windows 17 of 30 are found (6 by their holes alone), and 17 of the
+27 ours are real; most of the others are pieces of a real window seen
+obliquely, a metre off it. Windows in inner walls, and behind blinds, are
+missed. A door found is 0.2 m narrower than the reference's (which
 counts the frame) and its centre within 0.2 m.
 
 ## Sections
