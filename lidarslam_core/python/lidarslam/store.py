@@ -324,22 +324,33 @@ class Store:
 
     def export(self, out_dir: str | Path | None = None,
                params: dict[str, Any] | None = None, stack_sessions: bool = False,
-               log: Callable[[str, str], None] | None = None) -> Path:
+               log: Callable[[str, str], None] | None = None,
+               before: str | None = None) -> Path:
         """Writes the Autoware map bundle of the committed sessions; returns its directory.
 
         ``out_dir`` defaults to ``export/`` in the store, which is replaced only once the new
         bundle is complete. ``params`` are the map-saving parameters (``map_leaf_size``, ...);
         by default the first session's backend parameters. ``stack_sessions`` also exports
-        unaligned sessions at their original local poses.
+        unaligned sessions at their original local poses. ``before`` (a session id, with
+        ``out_dir``) exports the map as it was before that session: the sessions committed
+        before it and their change evidence (the edits stay applied).
         """
         if out_dir is None:
+            if before is not None:
+                raise ValueError('exporting the map before a session needs an output directory')
             with self._locked():  # build export/ from the latest list
                 pass
         sessions = self._index['sessions']
+        if before is not None:
+            ids = [entry['id'] for entry in sessions]
+            if before not in ids:
+                raise ValueError(f'no session {before} in the store')
+            sessions = sessions[:ids.index(before)]
         if not sessions:
-            raise ValueError('the store has no session')
+            raise ValueError('the store has no session' if before is None else
+                             f'the store has no session before {before}')
         aligned = self._aligned_sessions()
-        if len(aligned) != len(sessions) and not stack_sessions:
+        if len(aligned) != len(self._index['sessions']) and not stack_sessions:
             raise ValueError('the store contains sessions mapped in their own frames; '
                              'pass stack_sessions=True to export them stacked')
         if params is None:
@@ -368,6 +379,32 @@ class Store:
         if previous.exists():
             shutil.rmtree(previous)
         return final
+
+    def committed_trajectory(self, session_id: str, poses: np.ndarray) -> np.ndarray:
+        """``poses`` (N x 4 x 4, the session's own frame) in the store frame as the session was
+        committed: its ``store_from_session``, and for each pose the height profile (tracked
+        submap poses) of the submap nearest it."""
+        from lidarslam.relocalization import tracked_poses
+        entry = next((e for e in self._index['sessions'] if e['id'] == session_id), None)
+        if entry is None or 'store_from_session' not in entry:
+            raise ValueError(f'no session {session_id} in the store frame')
+        transform = np.asarray(entry['store_from_session'], dtype=float)
+        placed = transform @ np.asarray(poses, dtype=float).reshape(-1, 4, 4)
+        directory = str(self.session_dir(session_id))
+        tracked = tracked_poses(directory)
+        if not len(tracked):
+            return placed
+
+        def submaps(tracked_list):
+            relocalizer = _core.StoreRelocalizer([directory], [transform], [{}], [tracked_list])
+            return np.array([np.asarray(p) for p in relocalizer.session_poses()[0]]
+                            ).reshape(-1, 4, 4)
+
+        anchored, committed = submaps([]), submaps(tracked)
+        from scipy.spatial import cKDTree
+        _, nearest = cKDTree(anchored[:, :3, 3]).query(placed[:, :3, 3])
+        correction = committed @ np.linalg.inv(anchored)
+        return correction[nearest] @ placed
 
     def add_session(self, write: Callable[[str], int], odometry_params: dict[str, Any],
                     backend_params: dict[str, Any], info: dict[str, Any] | None = None,

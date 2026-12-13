@@ -13,6 +13,43 @@
 
 ### Added
 
+- pip package: `store assess` also checks where the session's structure settles on the map's
+  across: per 20 m cell a translation-only ICP from where the session was placed; a cell more
+  than 0.5 m off is `horizontal_off`, and a quarter of them makes the session `inspect`
+  (`update_assessment.horizontal_offsets`). On NCLT the two updates 1.6 and 1.1 m off the
+  ground truth across (median), which the fits had passed as `update`, are `inspect`; the four
+  others stay `update`.
+- pip package: `live --store` writes `trajectory_committed.tum`, the session in the store frame as
+  it was committed (live poses moved with the optimized keyframes and the height fits), and
+  `store export --before ID --out DIR` exports the map as it was before a session. With them,
+  lidar_localization_ros2's `check_map_update.py` checks an update for localization on the map
+  before the session and with it (docs/long-term-maps.md). On six NCLT pairs it rejected an update
+  1.6 m off the ground truth that `store assess` had called `update`.
+- pip package: `live --store` fits and checks an anchored session's height against the ground
+  the stored sessions saw, not only where their paths overlap (`lidarslam/height_check.py`,
+  `ground_reference`), ground against stored ground. On six NCLT update sessions that overlapped
+  the stored path in 0-2 submaps, and so went in uncorrected, the tilt and height fits now ran on
+  153-468 submaps; the height error against the ground truth (90th percentile) of five of them
+  fell from 0.7-3.9 m to 0.5-1.0 m. On the 20-session NCLT chain the store's error fell from
+  0.86 to 0.78 m (median over sessions); compared against every stored point instead, walls and
+  trees hid one session 6 m off.
+- pip package: `python -m lidarslam store assess STORE [--session ID] [--out DIR]` tells whether
+  a session added to a long-term map store should update the map, and where
+  (`lidarslam/update_assessment.py`, docs/long-term-maps.md). Per 20 m floor cell it compares the
+  session with the map before it: what it saw again, what it added and what its change evidence
+  removed, and it decides `keep`, `update`, `new_area` or `unseen`; the session gets `keep`,
+  `update`, `remap` or `inspect` (the session does not fit the map). It writes `report.md`,
+  `summary.json` and `cells.csv`. A new voxel counts as added only where the earlier sessions'
+  scans saw free space: on NCLT, comparing the maps alone called a one-day revisit `remap`
+  (viewpoint, not change). Removals where the session saw a surface within 0.3 m are not
+  counted (shifted), and cells where the session's ground is more than 0.3 m off the map's are
+  `height_off`; a quarter of them makes the session `inspect`. On six NCLT pairs the two
+  sessions with small height errors against the ground truth (0.6-0.7 m at the 90th
+  percentile) are `update` (one is `inspect` for its offset across, below), the four with large ones (1.9-3.9 m), which the live height check
+  skipped for too short a path overlap, are `inspect`, and all six moved by 1 m and 3° are
+  `inspect`, as are all six raised by 1 m and tilted by 1°.
+  `live --store` runs it at the end of a session with `--assess-update`, and with
+  `--rollback-unless-update` takes the session off the map again when it is `keep` or `inspect`.
 - pip package: `python -m lidarslam share-report OUT_DIR [--lang en|ja]` writes the browser app's
   shareable report for a map run (`lidarslam/share_report.py`), as `report.html` (self-contained,
   no scripts) and `report.pdf` (A4, for phones).

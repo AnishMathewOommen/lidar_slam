@@ -42,8 +42,12 @@ one common frame.
 
 Odometry drifts in height, and an anchor transform fitted at the start can leave a session tilted
 or offset by a metre or more further on. Before an anchored session is committed, `live`
-compares its submap heights with the stored sessions where their paths overlap (within 1.5 m)
-and, by default:
+compares its heights with the stored sessions in two ways: its submap positions where the paths
+overlap (within 1.5 m), and the ground each submap saw with the stored ground under it (the
+lowest points of each 1 m column, against the stored ground point, taken the same way, nearest
+in height within 0.3 m across; a submap needs 50 of them). The ground comparison also works
+where the session drives other streets than the store but sees the same ground. Then, by
+default, it:
 
 1. fits a roll, pitch and height offset to the session (`--no-tilt-correction` turns it off);
 2. fits a height offset along the session, every 30 submaps (`--no-height-profile` turns it off);
@@ -51,13 +55,32 @@ and, by default:
    percentile (`--max-height-drift M`; `0` turns the check off). A refused session stays
    uncommitted.
 
-Each step needs at least 20 compared submaps, so a session that overlaps the store only briefly
-is added at its anchor transform, unchecked. The change evidence is traced where the session is
+Each step needs at least 20 compared submaps, so a session that shares little with the store is
+added at its anchor transform, unchecked. The change evidence is traced where the session is
 finally placed, after these corrections.
 
+Comparing paths alone, six NCLT update sessions (the pairs in "Should this session update the
+map?") overlapped the stored path in 0-2 submaps and went in uncorrected, one 3.35 m off. With
+the ground, 153-468 submaps of each were compared and all six were corrected. Their height
+error against the dataset's ground truth (90th percentile) went from 3.93 to 0.66 m, 2.52 to
+0.87 m, 2.39 to 0.77 m, 1.86 to 1.01 m and 0.72 to 0.46 m; 0.64 m stayed 0.68 m. The error
+includes that of the base session against the ground truth (0.5-0.9 m).
+
+The stored side of the ground comparison is the stored ground, not every stored point: against
+every point, ground a session put metres off found walls and trees at its height and looked
+level. On the 20-session NCLT chain below, that fitted 2012-03-31 to the wrong tilt (roll
+-0.25°, pitch 1.0°, against 1.0° and 1.75° comparing paths alone) and let it in 6.2 m off at
+the 90th percentile; the 2012-11-16 → 11-17 pair stayed 4.0 m off.
+
 On NCLT, the corrections brought the height consistency of the 20-session store to 0.11 m (the
-median over sessions of the 95th percentile of the height difference), and on sessions the chain
-had not used they cut the median from 0.21 m (tilt only) to 0.11 m. Tracing the change evidence
+median over sessions of the 95th percentile of the height difference of their paths) comparing
+paths alone, and 0.13 m with the ground. The ground pulls the paths a little apart and the
+sessions closer to the truth: rebuilt with the same 19 updates, the store's height error against
+the ground truth (median over sessions of the 90th percentile) went from 0.86 to 0.78 m, its
+worst session from 2.10 to 1.98 m, and the share of 20 m cells whose ground is more than 0.3 m
+off the other sessions' from 3.8% to 2.8%. All 19 updates were committed either way. On
+sessions the chain had not used, the paths-only corrections cut the median from 0.21 m (tilt
+only) to 0.11 m. Tracing the change evidence
 after the corrections cut the removed voxels that a later session still sees from 22% to 17%.
 
 ## Several robots
@@ -120,6 +143,7 @@ them for changes several times the level of detection, as a lower bound for smal
 ```bash
 python -m lidarslam store info STORE         # the committed sessions
 python -m lidarslam store export STORE       # the Autoware bundle in STORE/export
+python -m lidarslam store export STORE --before ID --out DIR  # the map before session ID
 python -m lidarslam store rollback STORE     # take the latest session off the map
 ```
 
@@ -127,7 +151,147 @@ Sessions are append-only; a rollback leaves the session's files in place. What a
 can be reviewed and edited, by a person or an agent, before it is used:
 [Review Map Updates](map-review.md).
 
+## Should this session update the map? (experimental)
+
+```bash
+python -m lidarslam store assess STORE --out assess    # the latest session; --session ID for another
+```
+
+Compares a committed session with the map as it was before it, per 20 m floor cell
+(`--cell-m`), in the 0.15 m voxels of the change evidence: what the session saw again
+(within 0.3 m of the old map), what it added, and what its change evidence removed. A new voxel
+counts as added only where the earlier sessions saw free space: their stored scans, traced from
+their submap origins, passed through it and did not hit it (the removal rule of the change
+evidence, the other way round). New structure where the map never looked (another viewpoint, a
+longer range) is reported as "not seen before" and does not count. Likewise a removed voxel
+does not count where the session saw a surface within 0.3 m of it ("shifted": the same wall or
+ground a little off). Each cell is `keep`, `update` (at least 10% of what the session saw there
+was added, or at least 10% of the old map there was removed, and at least 50 voxels),
+`new_area` (the map had almost nothing there), `height_off` (the session's ground lies more
+than 0.3 m above or below the map's there), `horizontal_off` (the session's structure, its points
+more than 0.3 m above the ground, lies more than 0.5 m off the map's across: the shift a
+translation-only ICP from where the session was placed finds onto the map's structure) or
+`unseen` (the session saw too little of it to judge). The session gets one recommendation:
+
+| Recommendation | When | Next |
+| --- | --- | --- |
+| `keep` | No new area, and fewer than 5% of the cells it saw changed | The map is current; `store rollback` keeps the map version unchanged |
+| `update` | At least 5% of the cells changed, or some are new | Review them (`store candidates`, `store review-pack`), export, check the map for localization again |
+| `remap` | More than half of the cells the session saw changed | Map the place again as a new store |
+| `inspect` | Fewer than a quarter of the overlapping cells confirm half of what the session saw, and either fewer than 80% confirm 80% of what it saw where the map looked or, over those cells, the map confirms less than 90% of it; or a quarter or more of the cells with ground in both are `height_off`, or of those with structure in both are off across by more than 0.5 m | The session does not fit the map (anchor, height fit, drift): roll it back and look at it |
+
+`assess` writes `report.md` (the recommendation and the cells to update), `summary.json` and
+`cells.csv` to `--out`. Without change evidence (a session added without `--detect-changes`)
+removals are not assessed and the report says so.
+
+On NCLT (each update session starts from the dataset's ground truth, then `live
+--detect-changes --refine-visibility --assess-update`), and on the same stores with the update
+moved by 1 m and 3°. "Paths only" is `live` comparing heights where the paths overlap, as before
+the ground comparison; the height error is the update's against the ground truth (90th
+percentile) and across (median, with the ground), which `assess` does not see:
+
+| Pair | Apart | Paths only: recommendation | Cells `update` / `height_off` / `horizontal_off` / new | Height error | With the ground: recommendation | Cells `update` / `height_off` / `horizontal_off` / new | Height error | Error across | Moved by 1 m, 3° / raised 1 m, 1° |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2012-11-16 → 11-17 | 1 day | `inspect` (height) | 0 / 15 / 10 / 15 | 3.9 m | `update` | 4 / 9 / 7 / 14 | 0.7 m | 0.55 m | `inspect` / `inspect` |
+| 2012-11-04 → 11-16 | 12 days | `inspect` (across) | 4 / 9 / 16 / 9 | 0.6 m | `inspect` (across) | 3 / 3 / 21 / 9 | 0.7 m | 1.62 m | `inspect` / `inspect` |
+| 2012-05-11 → 05-26 | 15 days | `inspect` (height) | 3 / 33 / 0 / 1 | 2.4 m | `update` | 4 / 7 / 0 / 1 | 0.8 m | 0.59 m | `inspect` / `inspect` |
+| 2012-02-18 → 06-15 | 4 months | `inspect` (height) | 3 / 52 / 0 / 5 | 2.5 m | `update` | 4 / 7 / 0 / 5 | 0.9 m | 0.28 m | `inspect` / `inspect` |
+| 2012-01-15 → 06-15 | 5 months | `update` (new area only) | 0 / 1 / 2 / 24 | 0.7 m | `update` | 0 / 1 / 3 / 24 | 0.5 m | 0.29 m | `inspect` / `inspect` |
+| 2012-01-15 → 11-16 | 10 months | `inspect` (height) | 1 / 20 / 7 / 22 | 1.9 m | `inspect` (across) | 4 / 0 / 16 / 22 | 1.0 m | 1.13 m | `inspect` / `inspect` |
+
+(The stores were moved after the session was committed: in the plane by 1 m and 3° about the
+middle of its path, or raised by 1 m and tilted by 1°. Moved in the plane, the paths-only
+stores were `inspect` too.)
+
+What this shows:
+
+- **Most of what looked like change was height drift.** Comparing paths alone, the live height
+  check did not run on these sessions (0-2 submaps of path overlap); 2012-02-18 → 06-15 went
+  in 3.35 m off at the one it compared. Comparing the ground too, it corrected all six (see
+  "Heights are fitted to the store"). Where the session is off in height, its change evidence
+  removes the old ground and walls as seen through (the 15-day pair: 23% of the removed points
+  had a new point within 0.15 m). `assess` compares the ground of every cell the two sessions
+  share and called the four sessions with large height errors `inspect`; the two with small
+  ones passed. After the ground correction none is off in height; the two that stay `inspect`
+  are off across (next point).
+- **Drift across is caught where most of the session still lands near the map.** In dense
+  surroundings a session a metre off across keeps most of what it saw within 0.3 m of some
+  surface of the map, so the fits pass it: the 12-day and 10-month pairs, 1.6 and 1.1 m off the
+  ground truth across at the median, were `update` until `assess` also asked where the session's
+  structure settles on the map's (a translation-only ICP per cell from where the session was
+  placed, as a localizer would). They are off by more than 0.5 m in 38% and 30% of their cells
+  with structure (ground truth: 46% and 31% of their path more than 0.5 m off the base
+  session's), the other four in 0-20% (ground truth: 0-14%). The quarter between 20% and 30% is
+  set on these six pairs.
+- **A misplaced session is caught.** All twelve moved sessions are `inspect`, those raised for
+  their ground (a quarter to a half of the cells `height_off`). Moved in the plane, 9-19% of the
+  cells where the session overlaps the map confirm half of what it saw, against 53-76% placed.
+  Counting what the session saw anywhere alone called the winter-to-summer pair `inspect` for
+  the leaves, so `assess` also asks where the map looked: over those cells the map confirms
+  73-87% of what the moved sessions saw there, against 92-99% placed. Counting the cells with
+  80% of it confirmed instead let three moved sessions through once their heights were fitted
+  to the ground (72-89% of their cells, against 90-100% placed).
+- **New viewpoints are not changes.** Comparing the maps alone (every new voxel away from the
+  old map counted as added) called the one-day pair `remap`, with more additions than the
+  ten-month pair. The same happened with the maps placed from ground truth, and at every voxel
+  size and match distance tried (0.15-0.5 m, 0.3-2 m). With the visibility check 4% of those
+  voxels count as added (9,013 of 204,329 one day apart).
+- **How much changed is not checked.** NCLT has no labels of what changed. Treat the cells
+  `update` lists as where to look. `keep` needs a session that changes fewer than 5% of the
+  cells it sees and covers no new area; no pair here did.
+
+`live` can do this at the end of a session. With `--assess-update` it writes the same report to
+`OUT/update_assessment/` and the recommendation to its summary (`store_update`). With
+`--rollback-unless-update` it also takes the session off the map again when the recommendation
+is `keep` (the map version stays as it was) or `inspect` (the session does not fit). A `remap`
+stays on the map for you to decide. The rollback is skipped when another robot committed a
+session in the meantime, and a session taken off is not pushed to a map server.
+
+```bash
+python -m lidarslam live later.bag --out run2 --store STORE \
+  --odometry-params ODOMETRY.yaml --backend-params BACKEND.yaml \
+  --relocalize-anywhere --detect-changes --rollback-unless-update
+```
+
+## Is the update fit to localize on? (experimental)
+
+After an `update`, check it with the localizer before using the map. Once a session is anchored
+and committed, `live` writes `trajectory_committed.tum`: every live pose in the store frame as
+the session went into the map (moved with the backend's optimized keyframes and the store's
+height fits). `check_map_update.py` in lidar_localization_ros2 (its docs/map_check.md, "Check a map store
+update") takes that run and the store, exports the map before the session (`store export --before`),
+aligns the session's scans along that trajectory to the map before it and to the map with it
+with the localizer's own registration, and says `adopt`, `review` or `reject`.
+
+The map before the session is the one that tells whether the session sits where it should: the
+map with it holds its own scans along its own trajectory wherever it was placed. On six NCLT pairs
+(lidar_localization_ros2's map_check.md has the table), the two updates that were more than a
+metre off the ground truth horizontally (1.6 m and 1.1 m at the median) were off the map before
+them at 54% and 35% of the places where it held their scans (`reject` and `review`), against
+0-27% for the other four. `store assess` called all six `update` before it checked the offset
+across, and calls those two `inspect` since. The same sessions moved by 1 m and 3° were off at
+97-100%.
+
+On the 20-session NCLT chain (with the ground), `store assess` called 5 of the 19 sessions
+`update`, 13 `keep` and only 2012-03-31 `inspect`: still its worst in height (0.51 m at the 90th
+percentile against the sessions before it), it was off in height in 29 of its 74 overlapping
+cells. Across, it was off in 22% of the cells with structure, under the 25% that calls `inspect`
+on its own. The update check rejected it on its own too: off the map before it at 69% of the
+places. It rejected no other session, and adopted none: a lifelong store's sessions disagree
+among themselves by 0.3-0.5 m against the ground truth, about the check's 0.5 m offset, so the
+other updates were off the map before them at 11-36% of the places and came out `review`.
+
 ## Limits
+
+- **The offset across rests on structure.** A cell with fewer than 200 structure points (open
+  ground, a car park) is not checked across, and a long plain wall pins the shift only across
+  itself. The ICP starts where the session was placed and reaches 2 m: a session placed further
+  off is caught by the fits instead (all six moved by 1 m and 3° fail them).
+
+- **The update check traces submaps, not scans.** Each earlier submap is traced from its
+  origin, so a point the submap took from elsewhere in it can mark space free that was not; the
+  removal rule (several separated views, almost no hit) keeps this rare, but the added counts
+  are approximate.
 
 - **The change evidence makes mistakes.** On NCLT, 17-19% of the removals a later session
   decided were kept by it. Most are removals decided closest to the rule, and some are real

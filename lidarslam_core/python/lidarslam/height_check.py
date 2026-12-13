@@ -26,6 +26,17 @@ median height difference (from MIN_OFFSET compared submaps) and :func:`profile` 
 Oxford Spires chains the fit had not seen this lowered the vertical error of the three updates
 it applied to from 0.127 to 0.058 m (median) and raised none (roadmap, "Only a height offset when
 the overlap is short").
+
+Paths overlap little when a session drives other streets than the store: on NCLT, update
+sessions that overlapped the base path in 0-2 submaps went in uncorrected and unchecked, one
+3.35 m off. :func:`ground_reference` therefore also compares the ground each submap saw with
+the stored ground under it, wherever the two saw the same ground: the submap's points within
+GROUND_BAND_M of the lowest in their GROUND_COLUMN_M column, each against the stored ground
+point (taken the same way) within GROUND_RADIUS_M across nearest in height (a level LEVEL_GAP_M
+or more away is another level), give the submap one height difference (their median, from
+GROUND_MIN_POINTS). The fits and the check use these with the path differences. Against all the
+stored points instead, ground a session put metres off found walls and trees at its height: on
+the NCLT lifelong chain that fitted 2012-03-31 to the wrong tilt and let it in 6 m off.
 """
 
 from __future__ import annotations
@@ -51,6 +62,11 @@ MIN_KEPT = 0.8  # a tilt must keep this share of the compared submaps
 PROFILE_SPACING = 30  # submaps between the knots of a height profile
 PROFILE_MIN = 10  # compared submaps a knot needs
 PROFILE_HUBER_M = 0.3  # residuals beyond this get Huber weights in the profile fit
+GROUND_COLUMN_M = 1.0  # ground: the lowest points of columns this wide
+GROUND_BAND_M = 0.3  # ... and those this far above them
+GROUND_RADIUS_M = 0.3  # a ground point compares with stored points this close across
+GROUND_NEIGHBOURS = 64  # stored points searched per ground point
+GROUND_MIN_POINTS = 50  # ground points a submap's height difference needs
 
 
 def submap_poses(directories, transforms) -> list[np.ndarray]:
@@ -121,6 +137,138 @@ def height_differences(reference: np.ndarray, update: np.ndarray, radius: float 
     return HeightReference(reference, radius, min_neighbours).differences(update)
 
 
+class GroundReference:
+    """The ground each update submap saw: one point in the submap's frame (``local``, N x 3) and
+    the stored ground's height under it (``height``), for submap ``index``. Under other submap
+    poses (a correction, a height profile) the point moves with its submap."""
+
+    def __init__(self, index: np.ndarray, local: np.ndarray, height: np.ndarray):
+        self.index = np.asarray(index, dtype=np.int64)
+        self.local = np.asarray(local, dtype=float).reshape(-1, 3)
+        self.height = np.asarray(height, dtype=float)
+
+    def __len__(self) -> int:
+        return len(self.index)
+
+    def differences(self, poses: np.ndarray, correction: np.ndarray | None = None,
+                    lowering: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+        """The height differences (and submap indices) with the submaps at ``poses`` (N x 4 x 4),
+        corrected by ``correction`` (4 x 4, store frame) and lowered by ``lowering[i]``."""
+        if not len(self):
+            return np.zeros(0), self.index
+        pose = np.asarray(poses, dtype=float)[self.index]
+        xyz = np.einsum('nij,nj->ni', pose[:, :3, :3], self.local) + pose[:, :3, 3]
+        if correction is not None:
+            xyz = xyz @ np.asarray(correction)[:3, :3].T + np.asarray(correction)[:3, 3]
+        z = xyz[:, 2]
+        if lowering is not None:
+            z = z - np.asarray(lowering, dtype=float)[self.index]
+        return z - self.height, self.index
+
+
+def ground_points(points: np.ndarray) -> np.ndarray:
+    """Mask of the ``points`` within GROUND_BAND_M of the lowest in their GROUND_COLUMN_M
+    column."""
+    column = np.floor(points[:, :2] / GROUND_COLUMN_M).astype(np.int64)
+    _, inverse = np.unique(column, axis=0, return_inverse=True)
+    inverse = inverse.ravel()
+    low = np.full(inverse.max() + 1, np.inf)
+    np.minimum.at(low, inverse, points[:, 2])
+    return points[:, 2] < low[inverse] + GROUND_BAND_M
+
+
+def ground_differences(stored: np.ndarray, update: np.ndarray, submap: np.ndarray,
+                       poses: np.ndarray) -> GroundReference:
+    """:class:`GroundReference` of an update session from its points (``update``, store frame,
+    from submap ``submap``, placed at ``poses``) against the stored points (``stored``): ground
+    against ground."""
+    from scipy.spatial import cKDTree
+
+    stored = np.asarray(stored, dtype=float).reshape(-1, 3)
+    update = np.asarray(update, dtype=float).reshape(-1, 3)
+    empty = GroundReference(np.zeros(0), np.zeros((0, 3)), np.zeros(0))
+    if not len(stored) or not len(update):
+        return empty
+    ground = ground_points(update)
+    points, owner = update[ground], np.asarray(submap)[ground]
+    lo, hi = points[:, :2].min(axis=0) - 1.0, points[:, :2].max(axis=0) + 1.0
+    stored = stored[np.all((stored[:, :2] >= lo) & (stored[:, :2] <= hi), axis=1)]
+    if len(stored):
+        stored = stored[ground_points(stored)]
+    if not len(stored):
+        return empty
+    tree = cKDTree(stored[:, :2])
+    k = min(GROUND_NEIGHBOURS, len(stored))
+    dz = np.full(len(points), np.nan)
+    for start in range(0, len(points), 50000):
+        part = points[start:start + 50000]
+        distance, index = tree.query(part[:, :2], k=k, distance_upper_bound=GROUND_RADIUS_M)
+        distance, index = distance.reshape(len(part), -1), index.reshape(len(part), -1)
+        heights = np.where(np.isfinite(distance), stored[np.minimum(index, len(stored) - 1), 2],
+                           np.inf)
+        diff = part[:, 2:3] - heights
+        best = diff[np.arange(len(part)), np.argmin(np.abs(diff), axis=1)]
+        dz[start:start + len(part)] = np.where(np.abs(best) < LEVEL_GAP_M, best, np.nan)
+    ok = np.isfinite(dz)
+    points, owner, dz = points[ok], owner[ok], dz[ok]
+    poses = np.asarray(poses, dtype=float)
+    index, local, height = [], [], []
+    order = np.argsort(owner, kind='stable')
+    owners, starts = np.unique(owner[order], return_index=True)
+    for k, part in zip(owners.tolist(), np.split(order, starts[1:])):
+        if len(part) < GROUND_MIN_POINTS or k >= len(poses):
+            continue
+        centre = points[part].mean(axis=0)
+        index.append(k)
+        local.append(np.linalg.solve(poses[k], np.r_[centre, 1.0])[:3])
+        height.append(centre[2] - float(np.median(dz[part])))
+    if not index:
+        return empty
+    return GroundReference(np.array(index), np.array(local), np.array(height))
+
+
+def ground_reference(aligned, directory: str | Path, transform) -> GroundReference | None:
+    """:func:`ground_differences` of the written session in ``directory`` (store transform
+    ``transform``) against the kept points of the aligned stored sessions; None when a session
+    has no stored submaps to read."""
+    directories = [str(path) for path, _ in aligned] + [str(directory)]
+    if not hasattr(_core, 'store_points') or not all(
+            (Path(path) / 'submaps.bin').is_file() for path in directories):
+        return None
+    transforms = [np.asarray(t, dtype=float) for _, t in aligned] + [
+        np.asarray(transform, dtype=float)]
+    optimized = [tracked_poses(path) for path in directories]
+    stored = _core.store_points(directories[:-1], transforms=transforms[:-1],
+                                optimized_poses=optimized[:-1])
+    update = _core.store_points(directories[-1:], transforms=transforms[-1:],
+                                optimized_poses=optimized[-1:])
+    kept = (stored['state'] == 0) | (stored['state'] == 3)
+    poses = submap_poses(directories[-1:], transforms[-1:])[0]
+    return ground_differences(np.asarray(stored['xyz'])[kept], np.asarray(update['xyz']),
+                              np.asarray(update['submap']), poses)
+
+
+def _differences(index: HeightReference, update: np.ndarray, ground=None,
+                 correction: np.ndarray | None = None, lowering: np.ndarray | None = None
+                 ) -> tuple[np.ndarray, np.ndarray]:
+    """The path height differences of ``update`` (positions) and, with ``ground`` (a
+    :class:`GroundReference` and the update's submap poses), the ground ones, with their submap
+    indices, ordered by submap."""
+    positions = np.asarray(update, dtype=float).reshape(-1, 3)
+    if correction is not None:
+        positions = positions @ correction[:3, :3].T + correction[:3, 3]
+    if lowering is not None:
+        positions = positions - np.outer(lowering, [0.0, 0.0, 1.0])
+    d, i = index.differences(positions, with_index=True)
+    if ground is not None:
+        reference, poses = ground
+        gd, gi = reference.differences(poses, correction, lowering)
+        d, i = np.r_[d, gd], np.r_[i, gi]
+        order = np.argsort(i, kind='stable')
+        d, i = d[order], i[order]
+    return d, i
+
+
 def tilt_matrix(roll: float, pitch: float, offset: float, about) -> np.ndarray:
     """The store-frame correction (4 x 4): rotate by ``roll`` and ``pitch`` (radians, one
     rotation vector about x and y) about ``about``, then lower by ``offset`` metres."""
@@ -132,14 +280,15 @@ def tilt_matrix(roll: float, pitch: float, offset: float, about) -> np.ndarray:
     return correction
 
 
-def fit_tilt(reference: np.ndarray, update: np.ndarray) -> dict[str, Any] | None:
+def fit_tilt(reference: np.ndarray, update: np.ndarray, ground=None) -> dict[str, Any] | None:
     """The roll and pitch (TILT_STEP_DEG grid within MAX_TILT_DEG, about the first update
     position, keeping MIN_KEPT of the compared positions) and height offset (the median dz after
     the tilt) that minimise the 95th percentile of |dz - median dz|. None with fewer than
-    MIN_COMPARED compared positions."""
+    MIN_COMPARED compared positions. ``ground``: a :class:`GroundReference` and the update's
+    submap poses, compared too."""
     update = np.asarray(update, dtype=float).reshape(-1, 3)
     index = HeightReference(reference)
-    before = index.differences(update)
+    before, _ = _differences(index, update, ground)
     if len(before) < MIN_COMPARED:
         return None
     grid = np.radians(np.arange(-MAX_TILT_DEG, MAX_TILT_DEG + 1e-9, TILT_STEP_DEG))
@@ -147,7 +296,7 @@ def fit_tilt(reference: np.ndarray, update: np.ndarray) -> dict[str, Any] | None
     for roll in grid:
         for pitch in grid:
             tilt = tilt_matrix(roll, pitch, 0.0, update[0])
-            d = index.differences(update @ tilt[:3, :3].T + tilt[:3, 3])
+            d, _ = _differences(index, update, ground, tilt)
             if len(d) < MIN_KEPT * len(before):
                 continue
             median = float(np.median(d))
@@ -156,7 +305,7 @@ def fit_tilt(reference: np.ndarray, update: np.ndarray) -> dict[str, Any] | None
                 best = (score, float(roll), float(pitch), median)
     _, roll, pitch, offset = best
     correction = tilt_matrix(roll, pitch, offset, update[0])
-    after = index.differences(update @ correction[:3, :3].T + correction[:3, 3])
+    after, _ = _differences(index, update, ground, correction)
     return {'roll_deg': round(float(np.degrees(roll)), 2),
             'pitch_deg': round(float(np.degrees(pitch)), 2), 'offset_m': round(offset, 3),
             'compared_submaps': int(len(before)),
@@ -165,20 +314,21 @@ def fit_tilt(reference: np.ndarray, update: np.ndarray) -> dict[str, Any] | None
             'correction': correction}
 
 
-def fit_correction(reference: np.ndarray, update: np.ndarray) -> dict[str, Any] | None:
+def fit_correction(reference: np.ndarray, update: np.ndarray,
+                   ground=None) -> dict[str, Any] | None:
     """:func:`fit_tilt` when at least SHORT_OVERLAP update positions are compared; with
     MIN_OFFSET to SHORT_OVERLAP - 1, only a height offset (minus their median height difference;
     ``offset_only``); with fewer, None."""
     update = np.asarray(update, dtype=float).reshape(-1, 3)
     index = HeightReference(reference)
-    before = index.differences(update)
+    before, _ = _differences(index, update, ground)
     if len(before) >= SHORT_OVERLAP:
-        return fit_tilt(reference, update)
+        return fit_tilt(reference, update, ground)
     if len(before) < MIN_OFFSET:
         return None
     offset = float(np.median(before))
     correction = tilt_matrix(0.0, 0.0, offset, update[0])
-    after = index.differences(update @ correction[:3, :3].T + correction[:3, 3])
+    after, _ = _differences(index, update, ground, correction)
     return {'roll_deg': 0.0, 'pitch_deg': 0.0, 'offset_m': round(offset, 3), 'offset_only': True,
             'compared_submaps': int(len(before)),
             'p95_abs_dz_before_m': round(float(np.percentile(np.abs(before), 95)), 3),
@@ -191,8 +341,10 @@ def correct(aligned, directory: str | Path, transform) -> dict[str, Any]:
     ``transform``) against the aligned stored sessions. ``store_from_session`` is the corrected
     transform (``transform`` when too few submaps overlap: ``corrected`` is then False)."""
     directories = [path for path, _ in aligned] + [str(directory)]
-    positions = submap_positions(directories, [t for _, t in aligned] + [transform])
-    fit = fit_correction(np.concatenate(positions[:-1]), positions[-1])
+    poses = submap_poses(directories, [t for _, t in aligned] + [transform])
+    reference = ground_reference(aligned, directory, transform)
+    fit = fit_correction(np.concatenate([p[:, :3, 3] for p in poses[:-1]]), poses[-1][:, :3, 3],
+                         None if reference is None else (reference, poses[-1]))
     transform = np.asarray(transform, dtype=float)
     if fit is None:
         return {'corrected': False, 'store_from_session': transform.tolist()}
@@ -200,7 +352,8 @@ def correct(aligned, directory: str | Path, transform) -> dict[str, Any]:
     return {'corrected': True, **fit, 'store_from_session': (correction @ transform).tolist()}
 
 
-def fit_profile(reference: np.ndarray, update: np.ndarray) -> dict[str, Any] | None:
+def fit_profile(reference: np.ndarray, update: np.ndarray,
+                ground=None) -> dict[str, Any] | None:
     """The height offset of each update position (see the module docstring): piecewise linear
     between knots (every PROFILE_SPACING positions, within the compared stretch) with at least
     PROFILE_MIN compared positions within PROFILE_SPACING, constant beyond the outer ones,
@@ -208,7 +361,7 @@ def fit_profile(reference: np.ndarray, update: np.ndarray) -> dict[str, Any] | N
     (PROFILE_HUBER_M). None with fewer than MIN_COMPARED compared positions or no knot."""
     update = np.asarray(update, dtype=float).reshape(-1, 3)
     index = HeightReference(reference)
-    before, compared = index.differences(update, with_index=True)
+    before, compared = _differences(index, update, ground)
     if len(before) < MIN_COMPARED:
         return None
     # Knots stay within the compared stretch, so the offset is held, not extrapolated, beyond it.
@@ -232,8 +385,7 @@ def fit_profile(reference: np.ndarray, update: np.ndarray) -> dict[str, Any] | N
         residual = np.abs(design @ values - before)
         weights = np.minimum(1.0, PROFILE_HUBER_M / np.maximum(residual, 1e-9))
     offsets = basis(np.arange(len(update))) @ values
-    lowered = update - np.outer(offsets, [0.0, 0.0, 1.0])
-    after = index.differences(lowered)
+    after, _ = _differences(index, update, ground, lowering=offsets)
     return {'knots': len(knots), 'compared_submaps': int(len(before)),
             'max_abs_offset_m': round(float(np.max(np.abs(offsets))), 3),
             'p95_abs_dz_before_m': round(float(np.percentile(np.abs(before), 95)), 3),
@@ -249,9 +401,12 @@ def profile(aligned, directory: str | Path, transform) -> dict[str, Any]:
     directories = [path for path, _ in aligned] + [str(directory)]
     poses = submap_poses(directories, [t for _, t in aligned] + [transform])
     reference = np.concatenate([p[:, :3, 3] for p in poses[:-1]])
-    if len(height_differences(reference, poses[-1][:, :3, 3])) < SHORT_OVERLAP:
+    ground = ground_reference(aligned, directory, transform)
+    ground = None if ground is None else (ground, poses[-1])
+    compared, _ = _differences(HeightReference(reference), poses[-1][:, :3, 3], ground)
+    if len(compared) < SHORT_OVERLAP:
         return {'corrected': False, 'short_overlap': True}
-    fit = fit_profile(reference, poses[-1][:, :3, 3])
+    fit = fit_profile(reference, poses[-1][:, :3, 3], ground)
     if fit is None:
         return {'corrected': False}
     lowered = poses[-1].copy()
@@ -266,10 +421,15 @@ def check(aligned, directory: str | Path, transform, limit: float) -> dict[str, 
     percentile of their |height difference| exceeds ``limit`` metres."""
     directories = [path for path, _ in aligned] + [str(directory)]
     transforms = [t for _, t in aligned] + [transform]
-    positions = submap_positions(directories, transforms)
-    differences = height_differences(np.concatenate(positions[:-1]), positions[-1])
+    poses = submap_poses(directories, transforms)
+    ground = ground_reference(aligned, directory, transform)
+    reference = HeightReference(np.concatenate([p[:, :3, 3] for p in poses[:-1]]))
+    differences, _ = _differences(reference, poses[-1][:, :3, 3],
+                                  None if ground is None else (ground, poses[-1]))
     result: dict[str, Any] = {'compared_submaps': int(len(differences)), 'limit_m': limit,
                               'refused': False}
+    if ground is not None:
+        result['compared_ground_submaps'] = int(len(ground))
     if len(differences):
         result['median_dz_m'] = round(float(np.median(differences)), 3)
         result['p95_abs_dz_m'] = round(float(np.percentile(np.abs(differences), 95)), 3)
