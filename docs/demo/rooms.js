@@ -12,7 +12,7 @@
 
 export const ROOM_DEFAULTS = {
   cell: 0.1, layer: 0.1, reach: 1.0, wallHalf: 0.03, door: 0.9, close: 0.2, maxHole: 4, minCore: 0.5, minArea: 1.5, simplify: 0.12,
-  solid: 5, solidFrom: 1.0, solidTo: 1.9,
+  solid: 5, solidFrom: 1.0, solidTo: 1.9, ceilingFrom: 1.9, ceilingShare: 0.3,
 };
 
 const SQRT2 = Math.SQRT2;
@@ -133,9 +133,18 @@ function simplifyRing(ring, tolerance) {
   return [...a.slice(0, -1), ...b.slice(0, -1)];
 }
 
+// The median of a room's ceiling heights (the cells that saw one), if enough of its cells did.
+function heightOf(tops, cells, share) {
+  if (tops.length < share * cells) return null;
+  const sorted = Float64Array.from(tops).sort();
+  return Math.round(sorted[sorted.length >> 1] * 100) / 100;
+}
+
 // points: the storey's xyz; z: its floor's height; segments: its walls; floorCells: keys
 // (i * 1048576 + j; an array or a set) of the `floorCell` squares findFloors saw this floor in. The rooms, the
-// largest first: [{area (m²), x, y (a point well inside, for its name), outline: [[x, y], ...]}].
+// largest first: [{area (m²), x, y (a point well inside, for its name), outline: [[x, y], ...],
+// height (m, floor to ceiling: the median over its cells of the highest point above `ceilingFrom`;
+// null when under `ceilingShare` of its cells saw one)}].
 export function findRooms(points, z, segments, floorCells, floorCell, options = {}) {
   const o = { ...ROOM_DEFAULTS, ...options };
   const coarse = [...(floorCells || [])].map((k) => { const i = Math.round(k / 1048576); return [i, k - i * 1048576]; });
@@ -252,6 +261,16 @@ export function findRooms(points, z, segments, floorCells, floorCell, options = 
     room.cells++;
     if (depth[c] > room.deepest) { room.deepest = depth[c]; room.best = c; }
   }
+  // Its ceiling: the highest point over each of its cells.
+  const top = new Float32Array(W * H).fill(-Infinity);
+  for (let p = 0; p < points.length / 3; p++) {
+    const h = points[3 * p + 2] - z;
+    if (h < o.ceilingFrom) continue;
+    const c = cellOf(points[3 * p], points[3 * p + 1]);
+    if (c >= 0 && label[c] && h > top[c]) top[c] = h;
+  }
+  const tops = rooms.map(() => []);
+  for (let c = 0; c < W * H; c++) if (label[c] && top[c] > -Infinity) tops[label[c] - 1].push(top[c]);
   const minArea = o.minArea / (o.cell * o.cell);
   return rooms.filter((room) => room.cells >= minArea).sort((a, b) => b.cells - a.cells).map((room) => {
     const ring = simplifyRing(outline(label, W, H, room.l), o.simplify / o.cell);
@@ -260,6 +279,7 @@ export function findRooms(points, z, segments, floorCells, floorCell, options = 
       x: x0 + (room.best % W + 0.5) * o.cell,
       y: y0 + (Math.floor(room.best / W) + 0.5) * o.cell,
       outline: ring.map(([cx, cy]) => [x0 + cx * o.cell, y0 + cy * o.cell]),
+      height: heightOf(tops[room.l - 1], room.cells, o.ceilingShare),
     };
   });
 }
@@ -267,7 +287,10 @@ export function findRooms(points, z, segments, floorCells, floorCell, options = 
 // Rooms (findRooms', named, each with its floor's height z and its storey) as CSV: storey, room,
 // area (m²), the floor's height and a point inside it (in the frame of the points: the saved one).
 export function roomsCsv(rooms) {
-  const lines = ['storey,room,area_m2,floor_z,x,y'];
-  for (const r of rooms) lines.push([(r.storey | 0) + 1, r.name, r.area.toFixed(2), (r.z || 0).toFixed(3), r.x.toFixed(3), r.y.toFixed(3)].join(','));
+  const lines = ['storey,room,area_m2,height_m,floor_z,x,y'];
+  for (const r of rooms) {
+    lines.push([(r.storey | 0) + 1, r.name, r.area.toFixed(2), Number.isFinite(r.height) ? r.height.toFixed(2) : '', (r.z || 0).toFixed(3),
+      r.x.toFixed(3), r.y.toFixed(3)].join(','));
+  }
   return lines.join('\n') + '\n';
 }

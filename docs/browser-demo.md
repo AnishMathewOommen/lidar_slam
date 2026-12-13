@@ -343,9 +343,23 @@ puts the wall.
 from the largest, each drawn in a pale colour with its number and floor
 area, as a closed outline in the DXF (layer `ROOMS`, names on
 `ROOMS_NAMES`; `ROOMS_1`, `ROOMS_2`, … for all the storeys), as an
-`IfcSpace` in the IFC (its outline extruded from the floor to the ceiling,
+`IfcSpace` in the IFC (its outline extruded from the floor to its ceiling,
 with its `NetFloorArea`), and listed by **Rooms and areas (CSV)** (storey,
-room, area, floor height, a point inside it). The floor is where the
+room, area, height, floor height, a point inside it). A room's height is
+floor to ceiling over it: the median, over its 10 cm squares, of the
+highest point more than 1.9 m above the floor (the storey's ceiling height
+when under 30 % of its squares saw one); it is under the area on the plan.
+Against the ceilings of the ISPRS reference models (their undersides over
+each room) the heights of 49 rooms are 3.3 cm off at the median, 7 cm at
+the 90th percentile, a lowered ceiling and the full height beside it told
+apart (TUB2's ground floor: 3.05 m and 3.54 m).
+
+**Dimensions.** Inside a building every wall from 1 m long has a dimension
+line on the plan: parallel to it, 0.5 m off on the side away from the
+middle of the plan (outside, for the walls round the building), with a
+tick at each end and its length to the centimetre; in the DXF a line, the
+ticks and the length as text on layer `DIMENSIONS` (`DIMENSIONS_1`, … per
+storey). A street's plan keeps the length labels of its longer walls. The floor is where the
 storey's points lie at its floor's height (on 10 cm squares, gaps under
 20 cm closed, holes under furniture up to 4 m² filled, within 1 m of the
 floor found); the walls cut it, and so does whatever stands between 1.0 m

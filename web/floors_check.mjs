@@ -142,7 +142,16 @@ assert.ok(/<polygon /.test(plans[0].svg) && plans[0].svg.includes(`${plans[0].ro
 assert.ok(plans[0].dxf.includes('POLYLINE') && plans[0].dxf.includes('ROOMS_NAMES'), 'rooms in the DXF');
 assert.ok(both.dxf.includes('ROOMS_2'), 'a room layer per storey');
 const csv = roomsCsv(plans.flatMap((p) => p.rooms)).trim().split('\n');
-assert.equal(csv[0], 'storey,room,area_m2,floor_z,x,y');
+assert.equal(csv[0], 'storey,room,area_m2,height_m,floor_z,x,y');
+assert.equal(csv[1].split(',')[3], plans[0].rooms[0].height.toFixed(2), 'its height in the CSV');
+// Each room's height: floor to the ceiling over it; on the plan under its area. Every wall from 1 m
+// long has a dimension line (a line and two ticks, its length), in the SVG and on its storey's DXF layer.
+assert.ok(plans.every((p) => p.rooms.every((r) => Math.abs(r.height - 2.8) < 0.05)), `rooms 2.8 m high: ${plans.map((p) => p.rooms.map((r) => r.height))}`);
+assert.ok(plans[0].svg.includes(`h ${plans[0].rooms[0].height.toFixed(2)} m`), 'the height on the plan');
+const dimmed = plans[0].segments.filter((w) => Math.hypot(w.x1 - w.x0, w.y1 - w.y0) >= 1);
+for (const w of dimmed) assert.ok(plans[0].svg.includes(`>${Math.hypot(w.x1 - w.x0, w.y1 - w.y0).toFixed(2)} m</text>`), 'a wall dimensioned');
+assert.equal((plans[0].dxf.match(/\nDIMENSIONS\n/g) || []).length, dimmed.length * 4, 'line, two ticks and text per wall in the DXF');
+assert.ok(both.dxf.includes('\nDIMENSIONS_2\n'), 'a dimension layer per storey');
 assert.equal(csv.length, 5);
 assert.ok(csv[3].startsWith('2,1,'), csv[3]);
 // Doors and windows (openings.js): the door in the wall at x = 8 and the window downstairs, on the

@@ -153,10 +153,12 @@ export function wallBands(height) {
 // A storey's walls: shorter ones than a street's (a room's, a corridor's end), and only where its
 // floor is (or `inside` from it): not the trees and houses seen through its windows.
 // A wall off the building's two directions (by more than `squareDeg`) is kept only from
-// `slantedLength` (a short one is mostly a stair's flight, a cupboard or a desk).
+// `slantedLength` (a short one is mostly a stair's flight, a cupboard or a desk). Its plan gives the
+// walls from `dimensions` m long a dimension line.
 // A map with one floor is a building of one storey (not a street) when that floor, under its ceiling,
 // is at least `buildingShare` of the map's columns.
-export const STOREY_DEFAULTS = { minLength: 2.0, inside: 1.0, insideShare: 0.5, squareDeg: 8, slantedLength: 4.0, buildingShare: 0.1 };
+export const STOREY_DEFAULTS = { minLength: 2.0, inside: 1.0, insideShare: 0.5, squareDeg: 8, slantedLength: 4.0, buildingShare: 0.1,
+  dimensions: 1.0 };
 
 // The cells of a floor (keys of `cell` squares) and those within `reach` of them.
 function grownCells(cells, cell, reach) {
@@ -218,7 +220,7 @@ function storeyPlans(points, floors, o, options) {
     // Its rooms: the floor split by these walls (rooms.js), named 1, 2, ... from the largest.
     const rooms = findRooms(slice, f.z, walls, f.cells, o.cell, options.rooms).map((r, n) => ({
       name: String(n + 1), area: r.area, x: r.x + ox, y: r.y + oy, outline: r.outline.map(([x, y]) => [x + ox, y + oy]),
-      z: f.z, height: Number.isFinite(f.ceiling) ? f.ceiling - f.z : null, storey: k }));
+      z: f.z, height: r.height ?? (Number.isFinite(f.ceiling) ? Math.round((f.ceiling - f.z) * 100) / 100 : null), storey: k }));
     // Its doors and windows: the openings in these walls (openings.js).
     const openings = findOpenings(slice, walls, f.z, f.ceiling, { floorCells: f.cells, floorCell: o.cell, ...options.openings }).map((op) => ({
       ...op, x0: op.x0 + ox, x1: op.x1 + ox, y0: op.y0 + oy, y1: op.y1 + oy, z: f.z, storey: k }));
@@ -232,13 +234,14 @@ function storeyPlans(points, floors, o, options) {
     extent.minY = Math.min(extent.minY, s.y0, s.y1); extent.maxY = Math.max(extent.maxY, s.y0, s.y1);
   }
   return plans.map(({ title, ...p }) => ({ ...p,
-    svg: planSvg(p.segments, { title, rooms: p.rooms, openings: p.openings, trajectory: options.trajectory || null, extent: Number.isFinite(extent.minX) ? extent : null }),
-    dxf: planDxf(p.segments, { rooms: p.rooms, openings: p.openings }) }));
+    svg: planSvg(p.segments, { title, rooms: p.rooms, openings: p.openings, trajectory: options.trajectory || null, extent: Number.isFinite(extent.minX) ? extent : null,
+      dimensions: o.dimensions }),
+    dxf: planDxf(p.segments, { rooms: p.rooms, openings: p.openings, dimensions: o.dimensions }) }));
 }
 
 // All the storeys in one: an SVG of their plans side by side (the lowest first), and a DXF with a
 // layer per storey (WALLS_1, ...), each wall at its floor's height.
-export function storeysFiles(plans) {
+export function storeysFiles(plans, { dimensions = STOREY_DEFAULTS.dimensions } = {}) {
   const sizes = plans.map((p) => {
     const m = p.svg.match(/width="(\d+)" height="(\d+)"/);
     return m ? [Number(m[1]), Number(m[2])] : [800, 600];
@@ -254,6 +257,7 @@ export function storeysFiles(plans) {
     `<rect width="${width}" height="${height}" fill="#fff"/>${parts.join('')}</svg>`;
   const dxf = planDxf(plans.flatMap((p) => p.segments), { layer: (s) => `WALLS_${s.storey + 1}`, stacked: true,
     rooms: plans.flatMap((p) => p.rooms || []), roomLayer: (r) => `ROOMS_${r.storey + 1}`,
-    openings: plans.flatMap((p) => p.openings || []), openingLayer: (op) => `${op.kind === 'door' ? 'DOORS' : 'WINDOWS'}_${op.storey + 1}` });
+    openings: plans.flatMap((p) => p.openings || []), openingLayer: (op) => `${op.kind === 'door' ? 'DOORS' : 'WINDOWS'}_${op.storey + 1}`,
+    dimensions, dimensionLayer: (s) => `DIMENSIONS_${s.storey + 1}` });
   return { svg, dxf };
 }
