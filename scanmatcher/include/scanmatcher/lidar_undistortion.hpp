@@ -42,14 +42,19 @@
 #include <Eigen/Core>
 #include <Eigen/Geometry>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <vector>
 
 class LidarUndistortion
 {
 public:
-  LidarUndistortion() {}
+  LidarUndistortion()
+  {
+    imu_time_.fill(std::numeric_limits<double>::quiet_NaN());
+  }
 
   // Ref:LeGO-LOAM(BSD-3 LICENSE)
   // https://github.com/RobustFieldAutonomyLab/LeGO-LOAM/blob/master/LeGO-LOAM/src/featureAssociation.cpp#L431-L459
@@ -183,6 +188,9 @@ public:
     Eigen::Matrix3f r_s_i, r_c;
     Eigen::Vector3f adjusted_p;
     float ori_h;
+    // The reference is the first point that has IMU data. It is not always point 0: when the
+    // IMU stream starts or resumes during the scan, the first points have none and are kept.
+    bool have_start = false;
     for (int i = 0; i < cloud_size; ++i) {
       pcl::PointXYZI & p = cloud->points[i];
       float rel_time = 0.0f;
@@ -211,7 +219,8 @@ public:
         rel_time = (ori_h - start_ori) / ori_diff * static_cast<float>(scan_period_);
       }
 
-      if (imu_ptr_last_ > 0) {
+      // imu_ptr_last_ is a ring buffer index: it is 0 again each time the buffer wraps.
+      if (imu_ptr_last_ >= 0) {
         imu_ptr_front_ = imu_ptr_last_iter_;
         while (imu_ptr_front_ != imu_ptr_last_) {
           if (scan_time + rel_time < imu_time_[imu_ptr_front_]) {
@@ -224,7 +233,12 @@ public:
           continue;
         }
 
-        if (scan_time + rel_time > imu_time_[imu_ptr_front_]) {
+        const int imu_ptr_back = (imu_ptr_front_ - 1 + imu_que_length_) % imu_que_length_;
+        // No interpolation before the oldest sample: the slot behind it is unused (NaN time)
+        // or holds the newest sample.
+        if (scan_time + rel_time > imu_time_[imu_ptr_front_] ||
+          !(imu_time_[imu_ptr_back] < imu_time_[imu_ptr_front_]))
+        {
           rpy_cur(0) = imu_roll_[imu_ptr_front_];
           rpy_cur(1) = imu_pitch_[imu_ptr_front_];
           rpy_cur(2) = imu_yaw_[imu_ptr_front_];
@@ -238,7 +252,6 @@ public:
           velo_cur(1) = imu_velo_y_[imu_ptr_front_];
           velo_cur(2) = imu_velo_z_[imu_ptr_front_];
         } else {
-          int imu_ptr_back = (imu_ptr_front_ - 1 + imu_que_length_) % imu_que_length_;
           float ratio_front = (scan_time + rel_time - imu_time_[imu_ptr_back]) /
             (imu_time_[imu_ptr_front_] - imu_time_[imu_ptr_back]);
           float ratio_back = 1.0 - ratio_front;
@@ -289,7 +302,8 @@ public:
               Eigen::Vector3f::UnitX())).toRotationMatrix();
         }
 
-        if (i == 0) {
+        if (!have_start) {
+          have_start = true;
           rpy_start = rpy_cur;
           shift_start = shift_cur;
           velo_start = velo_cur;
