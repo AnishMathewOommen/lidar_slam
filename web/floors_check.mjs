@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { buildingPlans, findFloors, floorPlans, storeysFiles } from '../docs/demo/floors.js';
 import { wallsIfc } from '../docs/demo/ifc.js';
 import { roomsCsv } from '../docs/demo/rooms.js';
+import { findOpenings } from '../docs/demo/openings.js';
 
 let seed = 11;
 const random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -175,6 +176,21 @@ assert.equal((ifcRooms.match(/IFCSPACE\(/g) || []).length, 4, 'an IfcSpace per r
 assert.equal(hall.building.rooms.length, 2, 'the hall\'s rooms');
 assert.equal(buildingPlans(scene({ building: false })).floors.length, 0);
 
+// A thick wall found as its two faces (0.3 m apart), a doorway through both: one door. A gap
+// smaller than 0.6 m either way with a sill is no window.
+{
+  const pts = [];
+  for (const y of [0, 0.3]) for (let x = 0; x <= 8; x += 0.05) for (let h = 0; h <= 2.6; h += 0.05) {
+    if (x > 3 && x < 4 && h < 2.1) continue;  // the doorway
+    if (x > 6 && x < 6.5 && h > 1 && h < 1.5) continue;  // a 0.5 m hole
+    pts.push(x, y, h);
+  }
+  const faces = [{ x0: 0, y0: 0, x1: 8, y1: 0 }, { x0: 0, y0: 0.3, x1: 8, y1: 0.3 }];
+  const found = findOpenings(Float32Array.from(pts), faces, 0, 2.6, { reach: 0.1 });
+  assert.equal(found.length, 1, `one opening in a thick wall: ${JSON.stringify(found)}`);
+  assert.equal(found[0].kind, 'door');
+  assert.ok(Math.abs((found[0].s0 + found[0].s1) / 2 - 3.5) < 0.15, 'the doorway');
+}
 console.log(`floors OK: floors at ${floors.map((f) => f.z.toFixed(2)).join(' and ')} m (${floors.map((f) => f.area.toFixed(0)).join(', ')} m²); ` +
   `storey plans of ${plans.map((p) => p.segments.length).join(' and ')} walls with their own inner walls; ` +
   `rooms of ${plans.map((p) => areas(p).map((a) => a.toFixed(1)).join(' + ')).join(' / ')} m²; ` +
