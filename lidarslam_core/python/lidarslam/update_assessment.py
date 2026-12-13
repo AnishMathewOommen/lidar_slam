@@ -39,8 +39,9 @@ Each cell gets a decision:
   through. It takes precedence over ``update`` and ``keep``;
 * ``horizontal_off``: the session's structure there (its points more than 0.3 m above the
   lowest in their 1 m column, at least ``min_structure_points``) lies more than
-  ``max_horizontal_offset_m`` off the map's across: the shift that a translation-only ICP from
-  where the session was placed finds onto the map's structure. As ``height_off``, after it;
+  ``max_horizontal_offset_m`` off the map's across: the shift that a translation-only NDT from
+  where the session was placed finds onto the map's structure (see :func:`horizontal_offsets`).
+  As ``height_off``, after it;
 * ``keep``: the session saw the cell and it matches the map.
 
 and the session one recommendation:
@@ -61,9 +62,11 @@ and the session one recommendation:
   least ``max_height_off_cells`` of the cells with ground in both are ``height_off`` (the live
   height check compares only where the paths overlap, within 1.5 m, and does not run below 20
   such submaps), or at least ``max_horizontal_off_cells`` of the cells with structure in both
-  are off across by more than ``max_horizontal_offset_m``: a session that drifted a metre
+  are off across by more than ``inspect_horizontal_offset_m``: a session that drifted a metre
   across still has most of what it saw within ``match_m`` of the map's surfaces in dense
-  surroundings, so the fits above pass it;
+  surroundings, so the fits above pass it. A metre, not the cells' half: the sessions of a long-term
+  store disagree among themselves by 0.3-0.5 m, and on NCLT's 20-session store a third to
+  half of the cells of most sessions were off by more than 0.5 m against the ground truth;
 * ``keep``: no new area and fewer than ``min_update_cells`` of the cells it saw changed (a
   parked car, a door): the map is current, the session changes nothing
   worth a new map version (``store rollback`` keeps the map as it was);
@@ -119,8 +122,9 @@ DEFAULTS = {
     'min_ground_points': 200,
     'max_height_off_cells': 0.25,
     'max_horizontal_offset_m': 0.5,
+    'inspect_horizontal_offset_m': 1.0,
     'min_structure_points': 200,
-    'max_horizontal_off_cells': 0.25,
+    'max_horizontal_off_cells': 0.3,
 }
 
 
@@ -270,16 +274,85 @@ def height_offsets(before: dict[str, np.ndarray], after: dict[str, np.ndarray], 
             for (cx, cy), part in zip(keys.tolist(), parts)}
 
 
+class _StructureCells:
+    """The old structure as normal distributions in cubes of ``size`` m: per cube with at
+    least 5 points, the mean and the inverse covariance of the points' xy, regularised (each
+    variance at least 1% of the largest and (0.05 ``size``)^2)."""
+
+    def __init__(self, xyz: np.ndarray, size: float):
+        self.size = size
+        keys, inverse, counts = np.unique(self._keys(xyz), return_inverse=True,
+                                          return_counts=True)
+        inverse = inverse.ravel()
+        xy = xyz[:, :2]
+        sums = np.zeros((len(keys), 2))
+        np.add.at(sums, inverse, xy)
+        mean = sums / counts[:, None]
+        d = xy - mean[inverse]
+        cov = np.zeros((len(keys), 2, 2))
+        np.add.at(cov, inverse, d[:, :, None] * d[:, None, :])
+        cov /= np.maximum(counts - 1, 1)[:, None, None]
+        w, v = np.linalg.eigh(cov)
+        w = np.maximum(w, np.maximum(w[:, 1:2] * 0.01, (0.05 * size) ** 2))
+        icov = np.einsum('nij,nj,nkj->nik', v, 1.0 / w, v)
+        dense = counts >= 5
+        self.keys, self.mean, self.icov = keys[dense], mean[dense], icov[dense]
+
+    def _keys(self, xyz: np.ndarray, dx: int = 0, dy: int = 0) -> np.ndarray:
+        k = np.floor(xyz / self.size).astype(np.int64) + (1 << 20)
+        return ((k[:, 0] + dx) << 42) | ((k[:, 1] + dy) << 21) | k[:, 2]
+
+    def _match(self, points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Per point: the closest (Mahalanobis) of its cube and the eight around it across, and
+        the squared distance to it (inf where none holds a distribution)."""
+        best = np.full(len(points), np.inf)
+        index = np.zeros(len(points), dtype=np.int64)
+        if not len(self.keys):
+            return index, best
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                keys = self._keys(points, dx, dy)
+                found = np.searchsorted(self.keys, keys).clip(0, len(self.keys) - 1)
+                hit = self.keys[found] == keys
+                r = points[hit, :2] - self.mean[found[hit]]
+                d = np.einsum('ni,nij,nj->n', r, self.icov[found[hit]], r)
+                closer = np.zeros(len(points), dtype=bool)
+                closer[hit] = d < best[hit]
+                best[closer] = d[closer[hit]]
+                index[closer] = found[closer]
+        return index, best
+
+    def step(self, points: np.ndarray) -> tuple[np.ndarray, int] | None:
+        """The Gauss-Newton step of the shift (xy), each point against its closest distribution
+        (_match), and how many points had one."""
+        index, best = self._match(points)
+        inside = np.isfinite(best)
+        if not inside.any():
+            return None
+        icov = self.icov[index[inside]]
+        residual = points[inside, :2] - self.mean[index[inside]]
+        hessian = icov.sum(axis=0)
+        gradient = np.einsum('nij,nj->i', icov, residual)
+        return -np.linalg.solve(hessian, gradient), int(inside.sum())
+
+    def fitting(self, points: np.ndarray) -> float:
+        """The share of the points within 3 standard deviations of their closest distribution."""
+        return float(np.mean(self._match(points)[1] < 9.0))
+
+
 def horizontal_offsets(before: dict[str, np.ndarray], after: dict[str, np.ndarray],
                        target: int, cell_m: float, sample: int = 3000
                        ) -> dict[tuple[int, int], tuple[float, float, int]]:
     """Per cell: the horizontal shift (x, y) that brings session ``target``'s structure onto the
     map's before it, and how many structure points it rests on. Structure: one point per voxel,
     more than 0.3 m above the lowest in its 1 m column (ground pins nothing across). The shift is
-    a translation-only ICP from zero (up to ``sample`` points of the cell, each against the
-    nearest old structure point, the mean residual a step, within 2 m shrinking to 0.3 m): the
-    nearest minimum to where the session was placed, as a localizer would find it."""
-    from scipy.spatial import cKDTree
+    a translation-only NDT from zero (up to ``sample`` points of the cell, against the old
+    structure as normal distributions in 2 m and then 1 m cubes, each point against the closest
+    of its cube and the eight around it, six Gauss-Newton steps each):
+    it aligns to where the old surfaces lie on average, which a nearest-point match does not
+    find once several sessions have thickened them, and reaches a few metres. A cell is left
+    out where the shift brings fewer than half its points onto the old surfaces, or fewer than
+    where the session was placed."""
 
     def structure(points: dict[str, np.ndarray], select: np.ndarray) -> np.ndarray:
         state = points['state']
@@ -301,7 +374,7 @@ def horizontal_offsets(before: dict[str, np.ndarray], after: dict[str, np.ndarra
     new = structure(after, after['session'] == target)
     if len(old) < 100 or not len(new):
         return {}
-    tree = cKDTree(old)
+    scales = [_StructureCells(old, size) for size in (2.0, 1.0)]
     rng = np.random.default_rng(0)
     cells = np.floor(new[:, :2] / cell_m).astype(np.int64)
     keys, inverse = np.unique(cells, axis=0, return_inverse=True)
@@ -314,14 +387,25 @@ def horizontal_offsets(before: dict[str, np.ndarray], after: dict[str, np.ndarra
         if len(points) > sample:
             points = points[rng.choice(len(points), sample, replace=False)]
         shift = np.zeros(3)
-        for radius in (2.0, 1.5, 1.0, 0.7, 0.5, 0.4, 0.3, 0.3, 0.3, 0.3):
-            distance, index = tree.query(points + shift, distance_upper_bound=radius)
-            matched = np.isfinite(distance)
-            if matched.sum() < 100:
+        settled = True
+        for scale in scales:
+            for _ in range(6):
+                result = scale.step(points + shift)
+                if result is None or result[1] < 100:
+                    settled = False
+                    break
+                shift[:2] += result[0]
+                if np.hypot(*result[0]) < 1e-3:
+                    break
+            if not settled:
                 break
-            step = np.mean(old[index[matched]] - points[matched] - shift, axis=0)
-            shift[:2] += step[:2]
-        else:
+        # A shift is kept only where it brings at least half the points onto the old surfaces
+        # (1 m distributions) and no fewer than where the session was placed: elsewhere the
+        # NDT ran off into structure that does not match (sparse, far from the trajectory).
+        if settled:
+            fitting = scales[-1].fitting(points + shift)
+            settled = fitting >= 0.5 and fitting >= scales[-1].fitting(points)
+        if settled:
             offsets[(int(cx), int(cy))] = (float(shift[0]), float(shift[1]), len(part))
     return offsets
 
@@ -355,10 +439,11 @@ def judge_cell(counts: dict[str, int], params: dict[str, Any]) -> dict[str, Any]
             'fit': fit, 'verified_fit': verified_fit}
 
 
-def _horizontally_off(cell: dict[str, Any], params: dict[str, Any]) -> bool:
+def _horizontally_off(cell: dict[str, Any], params: dict[str, Any],
+                      limit: str = 'max_horizontal_offset_m') -> bool:
     return (cell.get('structure_points', 0) >= params['min_structure_points'] and
             float(np.hypot(cell['horizontal_offset_x_m'], cell['horizontal_offset_y_m']))
-            > params['max_horizontal_offset_m'])
+            > params[limit])
 
 
 def recommend(cells: list[dict[str, Any]], params: dict[str, Any]) -> tuple[str, list[str]]:
@@ -400,11 +485,11 @@ def recommend(cells: list[dict[str, Any]], params: dict[str, Any]) -> tuple[str,
         return 'inspect', reasons
     structured = [c for c in overlap
                   if c.get('structure_points', 0) >= params['min_structure_points']]
-    across = sum(_horizontally_off(c, params) for c in structured)
+    across = sum(_horizontally_off(c, params, 'inspect_horizontal_offset_m') for c in structured)
     if structured and across >= params['max_horizontal_off_cells'] * len(structured):
         reasons.append(
             f'in {across} of the {len(structured)} cells with structure in both, the session\'s '
-            f'structure lies more than {params["max_horizontal_offset_m"]:g} m off the map\'s '
+            f'structure lies more than {params["inspect_horizontal_offset_m"]:g} m off the map\'s '
             f'across (at least {params["max_horizontal_off_cells"]:.0%}): the session drifted '
             'or was placed off, so its changes are not to be trusted')
         return 'inspect', reasons

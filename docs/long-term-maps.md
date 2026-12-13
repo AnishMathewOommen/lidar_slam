@@ -170,7 +170,9 @@ was added, or at least 10% of the old map there was removed, and at least 50 vox
 `new_area` (the map had almost nothing there), `height_off` (the session's ground lies more
 than 0.3 m above or below the map's there), `horizontal_off` (the session's structure, its points
 more than 0.3 m above the ground, lies more than 0.5 m off the map's across: the shift a
-translation-only ICP from where the session was placed finds onto the map's structure) or
+translation-only NDT from where the session was placed finds onto the map's structure, as
+normal distributions in 2 m and then 1 m cubes; a cell where the shift fits fewer than half its
+points onto the map's surfaces, or fewer than as placed, is not judged across) or
 `unseen` (the session saw too little of it to judge). The session gets one recommendation:
 
 | Recommendation | When | Next |
@@ -178,7 +180,7 @@ translation-only ICP from where the session was placed finds onto the map's stru
 | `keep` | No new area, and fewer than 5% of the cells it saw changed | The map is current; `store rollback` keeps the map version unchanged |
 | `update` | At least 5% of the cells changed, or some are new | Review them (`store candidates`, `store review-pack`), export, check the map for localization again |
 | `remap` | More than half of the cells the session saw changed | Map the place again as a new store |
-| `inspect` | Fewer than a quarter of the overlapping cells confirm half of what the session saw, and either fewer than 80% confirm 80% of what it saw where the map looked or, over those cells, the map confirms less than 90% of it; or a quarter or more of the cells with ground in both are `height_off`, or of those with structure in both are off across by more than 0.5 m | The session does not fit the map (anchor, height fit, drift): roll it back and look at it |
+| `inspect` | Fewer than a quarter of the overlapping cells confirm half of what the session saw, and either fewer than 80% confirm 80% of what it saw where the map looked or, over those cells, the map confirms less than 90% of it; or a quarter or more of the cells with ground in both are `height_off`, or 30% or more of those with structure in both are off across by more than 1 m | The session does not fit the map (anchor, height fit, drift): roll it back and look at it |
 
 `assess` writes `report.md` (the recommendation and the cells to update), `summary.json` and
 `cells.csv` to `--out`. Without change evidence (a session added without `--detect-changes`)
@@ -192,16 +194,17 @@ percentile) and across (median, with the ground), which `assess` does not see:
 
 | Pair | Apart | Paths only: recommendation | Cells `update` / `height_off` / `horizontal_off` / new | Height error | With the ground: recommendation | Cells `update` / `height_off` / `horizontal_off` / new | Height error | Error across | Moved by 1 m, 3° / raised 1 m, 1° |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2012-11-16 → 11-17 | 1 day | `inspect` (height) | 0 / 15 / 10 / 15 | 3.9 m | `update` | 4 / 9 / 7 / 14 | 0.7 m | 0.55 m | `inspect` / `inspect` |
-| 2012-11-04 → 11-16 | 12 days | `inspect` (across) | 4 / 9 / 16 / 9 | 0.6 m | `inspect` (across) | 3 / 3 / 21 / 9 | 0.7 m | 1.62 m | `inspect` / `inspect` |
+| 2012-11-16 → 11-17 | 1 day | `inspect` (height) | 0 / 15 / 10 / 15 | 3.9 m | `update` | 3 / 9 / 12 / 14 | 0.7 m | 0.55 m | `inspect` / `inspect` |
+| 2012-11-04 → 11-16 | 12 days | `inspect` (across) | 4 / 9 / 16 / 9 | 0.6 m | `inspect` (across) | 0 / 3 / 30 / 9 | 0.7 m | 1.62 m | `inspect` / `inspect` |
 | 2012-05-11 → 05-26 | 15 days | `inspect` (height) | 3 / 33 / 0 / 1 | 2.4 m | `update` | 4 / 7 / 0 / 1 | 0.8 m | 0.59 m | `inspect` / `inspect` |
-| 2012-02-18 → 06-15 | 4 months | `inspect` (height) | 3 / 52 / 0 / 5 | 2.5 m | `update` | 4 / 7 / 0 / 5 | 0.9 m | 0.28 m | `inspect` / `inspect` |
-| 2012-01-15 → 06-15 | 5 months | `update` (new area only) | 0 / 1 / 2 / 24 | 0.7 m | `update` | 0 / 1 / 3 / 24 | 0.5 m | 0.29 m | `inspect` / `inspect` |
-| 2012-01-15 → 11-16 | 10 months | `inspect` (height) | 1 / 20 / 7 / 22 | 1.9 m | `inspect` (across) | 4 / 0 / 16 / 22 | 1.0 m | 1.13 m | `inspect` / `inspect` |
+| 2012-02-18 → 06-15 | 4 months | `inspect` (height) | 3 / 52 / 0 / 5 | 2.5 m | `update` | 4 / 7 / 4 / 5 | 0.9 m | 0.28 m | `inspect` / `inspect` |
+| 2012-01-15 → 06-15 | 5 months | `update` (new area only) | 0 / 1 / 2 / 24 | 0.7 m | `update` | 0 / 1 / 2 / 24 | 0.5 m | 0.29 m | `inspect` / `inspect` |
+| 2012-01-15 → 11-16 | 10 months | `inspect` (height) | 1 / 20 / 7 / 22 | 1.9 m | `inspect` (across) | 5 / 0 / 13 / 22 | 1.0 m | 1.13 m | `inspect` / `inspect` |
 
 (The stores were moved after the session was committed: in the plane by 1 m and 3° about the
 middle of its path, or raised by 1 m and tilted by 1°. Moved in the plane, the paths-only
-stores were `inspect` too.)
+stores were `inspect` too. The paths-only cells were counted with the earlier check across, a
+nearest-point ICP.)
 
 What this shows:
 
@@ -218,11 +221,19 @@ What this shows:
   surroundings a session a metre off across keeps most of what it saw within 0.3 m of some
   surface of the map, so the fits pass it: the 12-day and 10-month pairs, 1.6 and 1.1 m off the
   ground truth across at the median, were `update` until `assess` also asked where the session's
-  structure settles on the map's (a translation-only ICP per cell from where the session was
-  placed, as a localizer would). They are off by more than 0.5 m in 38% and 30% of their cells
-  with structure (ground truth: 46% and 31% of their path more than 0.5 m off the base
-  session's), the other four in 0-20% (ground truth: 0-14%). The quarter between 20% and 30% is
-  set on these six pairs.
+  structure settles on the map's (a translation-only NDT per cell from where the session was
+  placed, as a localizer would). They are off by more than 1 m in 58% and 34% of their cells
+  with structure, the other four in 0-11%; the twelve moved sessions in 83-97%.
+- **Where several sessions thickened the map, only distributions find the offset.** The check
+  across was first a nearest-point ICP. On the 20-session store it found a fifth of the offset
+  the ground truth gives cell by cell (2012-03-31: 0.2 m at the median against 0.8 m): with the
+  stored walls 0.3-0.5 m thick from the sessions' disagreement, the session's points lie inside
+  them and every nearest point is near. Aligned to the walls' normal distributions instead, the
+  offsets follow the ground truth (slope 0.86, correlation 0.87-0.93 over the six pairs and 14
+  sessions of the chain). Being true, they show that most sessions of the chain are more than
+  0.5 m off the ones before in a third to a half of their cells (ground truth alike), so a cell
+  is `horizontal_off` from half a metre (its changes there are the offset) but a session is
+  `inspect` only when 30% of its cells are more than a metre off.
 - **A misplaced session is caught.** All twelve moved sessions are `inspect`, those raised for
   their ground (a quarter to a half of the cells `height_off`). Moved in the plane, 9-19% of the
   cells where the session overlaps the map confirm half of what it saw, against 53-76% placed.
@@ -275,8 +286,9 @@ across, and calls those two `inspect` since. The same sessions moved by 1 m and 
 On the 20-session NCLT chain (with the ground), `store assess` called 5 of the 19 sessions
 `update`, 13 `keep` and only 2012-03-31 `inspect`: still its worst in height (0.51 m at the 90th
 percentile against the sessions before it), it was off in height in 29 of its 74 overlapping
-cells. Across, it was off in 22% of the cells with structure, under the 25% that calls `inspect`
-on its own. The update check rejected it on its own too: off the map before it at 69% of the
+cells. Across, it is off by more than a metre in 65% of the cells with structure, `inspect` on
+its own too (with the nearest-point ICP it was 22%, under the threshold); the next sessions are
+at 27% (2012-03-25) and at most 16%. The update check rejected it on its own too: off the map before it at 69% of the
 places. It rejected no other session, and adopted none: a lifelong store's sessions disagree
 among themselves by 0.3-0.5 m against the ground truth, about the check's 0.5 m offset, so the
 other updates were off the map before them at 11-36% of the places and came out `review`.
@@ -285,8 +297,10 @@ other updates were off the map before them at 11-36% of the places and came out 
 
 - **The offset across rests on structure.** A cell with fewer than 200 structure points (open
   ground, a car park) is not checked across, and a long plain wall pins the shift only across
-  itself. The ICP starts where the session was placed and reaches 2 m: a session placed further
-  off is caught by the fits instead (all six moved by 1 m and 3° fail them).
+  itself. The NDT starts where the session was placed and reaches a few metres through the 2 m
+  cubes and their neighbours (on NCLT up to 4 m, as the ground truth): a session placed further
+  off is caught by the fits instead (all six moved by 1 m and 3° fail them). The 1 m and 30% are
+  set on NCLT: 2012-03-25 (27%) is close to them.
 
 - **The update check traces submaps, not scans.** Each earlier submap is traced from its
   origin, so a point the submap took from elsewhere in it can mark space free that was not; the

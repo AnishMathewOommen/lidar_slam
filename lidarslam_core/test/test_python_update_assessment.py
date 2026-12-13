@@ -193,18 +193,23 @@ def test_the_shift_across_onto_the_map_structure():
         assert abs(dx) < 0.05 and abs(dy) < 0.05
 
 
-def test_a_session_off_across_in_a_quarter_of_its_cells_is_to_inspect():
+def test_a_session_off_across_in_a_third_of_its_cells_is_to_inspect():
     # Most of what it saw lands near the map's surfaces (dense surroundings), but its structure
-    # sits 0.8 m off the map's in three of eight cells.
-    def cells(off):
+    # sits 1.2 m off the map's in three of eight cells. Off by 0.8 m, as the sessions of a
+    # long-term store are among themselves, it is not.
+    def cells(off, offset_m=1.2):
         return [{'decision': 'keep', 'fit': 0.9, 'verified_fit': 0.95, 'confirmed': 95,
                  'added': 5, 'structure_points': 500, 'ground_points': 0,
-                 'horizontal_offset_x_m': 0.8 if i < off else 0.1,
+                 'horizontal_offset_x_m': offset_m if i < off else 0.1,
                  'horizontal_offset_y_m': 0.0} for i in range(8)]
     params = dict(ua.DEFAULTS)
     recommendation, reasons = ua.recommend(cells(3), params)
     assert recommendation == 'inspect' and 'across' in reasons[0]
-    assert ua.recommend(cells(1), params)[0] != 'inspect'
+    assert ua.recommend(cells(2), params)[0] != 'inspect'
+    assert ua.recommend(cells(3, 0.8), params)[0] != 'inspect'
+    # The cell itself is off across from half a metre: its changes there are the offset.
+    assert ua.judge_cell({**cells(1, 0.8)[0], 'old': 1000, 'new': 1000, 'removed': 0,
+                          'height_offset_m': 0.0}, params)['decision'] == 'horizontal_off'
     assert ua.judge_cell({**cells(1)[0], 'old': 1000, 'new': 1000, 'removed': 0,
                           'height_offset_m': 0.0}, params)['decision'] == 'horizontal_off'
 
