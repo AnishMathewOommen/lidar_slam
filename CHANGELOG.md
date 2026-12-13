@@ -463,6 +463,14 @@
 
 ### Changed
 
+- Odometry: voxel downsampling keeps the point closest to each voxel's centre
+  (`centered_voxel_downsample: true`, rko_lio fork submodule bump) instead of the first point seen.
+  The representative no longer depends on the order the sensor returns points in or on the
+  platform. On KITTI raw with upstream rko_lio's parameters, APE against the OXTS ground truth goes
+  from 3.46 m to 2.51 m on drive 0018 (odometry 05, 2.2 km) and from 0.60 m to 0.48 m on drive 0027
+  (odometry 07); upstream rko_lio 0.4.3 gives 2.36 m / 0.56 m, KISS-ICP 3.37 m / 0.62 m. The demo
+  reference trajectories (`web/demo_reference.tum`, `web/demo_backend_reference.tum`) are
+  regenerated. Set `centered_voxel_downsample: false` for the previous sampler.
 - `store assess` aligns a session's structure across with a translation-only NDT (normal
   distributions in 2 m and 1 m cubes) instead of a nearest-point ICP, which found a fifth of the
   ground-truth offset once several sessions had thickened the stored walls (NCLT 2012-03-31: 0.2
