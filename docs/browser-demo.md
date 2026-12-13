@@ -382,7 +382,9 @@ click at each end on the map draws one; **Remove a wall** and a click on one
 edit the storey's rooms, doors and windows are found again in the walls as
 edited (the floors and points found before are reused, so it takes about a
 second), and the SVG, DXF, IFC, rooms CSV and report follow. The edits last
-until the map changes; a new plan is made then. `node web/floors_check.mjs`
+until the map changes (a new plan is made then); a project (and the work kept
+in the browser) keeps them, in the map's frame, and the plan made after
+opening it has them again. `node web/floors_check.mjs`
 checks that removing the made-up building's inner wall makes its ground
 floor one room, its door gone, and that a wall drawn elsewhere parts it
 again at the right areas.

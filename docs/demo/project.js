@@ -2,7 +2,7 @@
 // carried on. It holds the map as edited (map.pcd, in the map's own frame), the trajectory
 // (trajectory.tum), the other map opened to compare (compare.pcd) and the page's state
 // (lidarslam_project.json): where the map is on the globe, the ground control points and their
-// picks, the measured points, the section line, the tools' settings. The undo history of the edits
+// picks, the measured points, the section line, the wall plan's edits by hand, the tools' settings. The undo history of the edits
 // is not kept: the map is saved as edited. Pure JavaScript: web/project_check.mjs runs it in Node.
 //
 //   projectZip({ map, trajectory: { times, poses (7 per pose) } | null, compare | null, state }) -> zip bytes

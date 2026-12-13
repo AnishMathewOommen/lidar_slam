@@ -571,7 +571,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { FORMATS, autowareMapFiles, encodeTum, voxelDownsample, zipFiles } from './map_export.js';
 import { LANGUAGES, doctorText, language, setLanguage, t } from './i18n.js';
-import { alignToGnss, lanelet2Lines, lanelet2Osm, placePoint, projectorInfoYaml, transformPoints } from './georef.js';
+import { alignToGnss, lanelet2Lines, lanelet2Osm, placePoint, projectorInfoYaml, transformPoints, unplacePoint } from './georef.js';
 import { fitGcp, gcpCsv, parseGcpCsv } from './gcp.js';
 import { tilesForBounds } from './osm_tiles.js';
 import { isMapUpload, openMapFiles } from './map_import.js';
@@ -1353,6 +1353,7 @@ $('start').onclick = () => {
   startDynamic(lidarToBase);
   for (const id of ['start', 'dataset', 'loops', 'tab-demo', 'tab-bag', 'bag-pick', 'bag-pick-dir', 'bag-lidar', 'bag-imu', 'bag-keep', 'bag-sensor']) $(id).disabled = true;
   phase = 'running';
+  restoredWallEdits = null;
   hideResume();
   updateStart();
   $('pause').disabled = false;
@@ -2660,6 +2661,7 @@ async function openMap(files) {
   closeHero();
   selectTab('bag');
   phase = 'inspecting';
+  restoredWallEdits = null;  // a project's own are set once it is open
   $('start').disabled = true;
   $('start').textContent = t('opening_map');
   $('error').style.display = 'none';
@@ -3109,6 +3111,12 @@ async function savePlan(kind) {
       const plan = await computePlan(points, trajectory);
       planCache = { state, plan, base: plan, edits: [] };
       setWallEdit(null);
+      // The edits of an opened project, made again in this plan.
+      if (restoredWallEdits) {
+        planCache.edits = restoredWallEdits.map((e) => editFrom(e, placed));
+        restoredWallEdits = null;
+        await replanWalls();
+      }
     }
     const { plan, segments, floor, floors } = showPlan(placed);
     if (!kind) return;
@@ -3269,6 +3277,25 @@ async function replanWalls() {
   } catch (e) {
     $('plan-note').textContent = e.message;
   }
+}
+// The edits as a project keeps them: in the map's frame (they are made in the saved one), and back.
+let restoredWallEdits = null;  // an opened project's, until the plan is made
+function editTo(e, placed) {
+  if (!placed) return { ...e };
+  const [x0, y0, z] = unplacePoint(placed, e.x0, e.y0, e.z || 0), [x1, y1] = unplacePoint(placed, e.x1, e.y1);
+  return { ...e, x0, y0, x1, y1, ...(e.op === 'add' ? { z } : {}) };
+}
+function editFrom(e, placed) {
+  if (!placed) return { ...e };
+  const [x0, y0, z] = placePoint(placed, e.x0, e.y0, e.z || 0), [x1, y1] = placePoint(placed, e.x1, e.y1);
+  return { ...e, x0, y0, x1, y1, ...(e.op === 'add' ? { z } : {}) };
+}
+// The wall edits for the project: of the plan made of the map as it is, else those opened and not yet made again.
+function projectWallEdits() {
+  const geo = georef();
+  const placed = geo && geo.valid ? geo : null;
+  if (planCache && planCache.edits.length && planCache.state === planState(placed)) return planCache.edits.map((e) => editTo(e, placed));
+  return restoredWallEdits;
 }
 // A click on the map while adding or removing walls (p: map frame).
 function editWallAt(p) {
@@ -3558,8 +3585,8 @@ $('ter-interval').onchange = () => { if (terrain) runTerrain(); };
 // The work saved in one zip (project.js) and opened again: the map as edited (all the points of an
 // opened map thinned to fit), the trajectory, the other map opened to compare (from the studio
 // worker, which keeps it), and the state: where the map is (GNSS or a project's placing; an opened
-// map's origin), the control points with their picks, the measured points, the section line and
-// the tools' settings. Edits are saved done: their undo is not kept.
+// map's origin), the control points with their picks, the measured points, the section line, the
+// wall plan's edits by hand and the tools' settings. Edits are saved done: their undo is not kept.
 const PROJECT_INPUTS = ['export-format', 'export-voxel', 'las-classes', 'lane-width', 'lane-speed', 'lane-segment', 'lane-from',
   'lane-to', 'lane-show', 'lane-replace', 'plan-thickness', 'plan-show', 'sec-height', 'sec-thickness', 'sec-width', 'ter-interval',
   'vol-base', 'vol-height', 'diff-threshold', 'diff-same'];
@@ -3587,6 +3614,7 @@ function projectState() {
     measure: measurePoints.map((m) => [...m]),
     section: { path: sectionPath.map((m) => [...m]) },
     compare: diffSecond ? { name: diffName } : null,
+    walls: projectWallEdits(),
     inputs,
   };
 }
@@ -3726,6 +3754,10 @@ async function applyProject(project) {
     measurePoints.push(...st.measure);
     renderMeasure();
   }
+  // The wall plan's edits: made again when the plan is next made.
+  restoredWallEdits = Array.isArray(st.walls) && st.walls.length ? st.walls.filter((e) => e && (e.op === 'add' || e.op === 'remove') &&
+    [e.x0, e.y0, e.x1, e.y1].every(Number.isFinite) && Number.isInteger(e.storey)) : null;
+  if (restoredWallEdits && !restoredWallEdits.length) restoredWallEdits = null;
   if (st.section && Array.isArray(st.section.path) && st.section.path.length) {
     sectionPath.push(...st.section.path);
     drawSectionPath();
