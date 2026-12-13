@@ -7,7 +7,7 @@
 //        storey}] of the building, rooms.js; openings: its doors and windows, openings.js)
 //                                                                    the wall plan (site_plan.js, floors.js)
 //   in:  {tool: 'replan', walls: [[{x0, y0, x1, y1, z, height}, ...] per storey (one: a building of one storey)], removed: (the same)}
-//        names: [[{x, y, name}, ...] per storey] (rooms named by hand)
+//        names: [[{x, y, name}, ...] per storey] (rooms named by hand), openings: [[{op: 'door' | 'window' | 'unopen', x, y}, ...] per storey]
 //   out: as 'plan', of the last building planned with these walls (its rooms, doors and windows found again)
 //   in:  {tool: 'stray', points, trajectory: Float64Array [x, y, z, ...] | null, level}
 //   out: {flags: Uint8Array}                                         stray points (noise_filter.js)
@@ -215,7 +215,7 @@ async function wallPlan(data) {
 function replan(data) {
   if (!lastPlan) throw new Error('make the plan first');
   const { points, ox, oy, found, background } = lastPlan;
-  const building = buildingPlans(points, { offset: [ox, oy], trajectory: lastPlan.trajectory, title: lastPlan.title, found, walls: data.walls, removed: data.removed, names: data.names });
+  const building = buildingPlans(points, { offset: [ox, oy], trajectory: lastPlan.trajectory, title: lastPlan.title, found, walls: data.walls, removed: data.removed, names: data.names, openingEdits: data.openings });
   return planResult(building, null, ox, oy, lastPlan, background);
 }
 function planResult(building, street, ox, oy, data, background) {

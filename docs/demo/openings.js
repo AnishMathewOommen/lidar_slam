@@ -182,3 +182,60 @@ export function findOpenings(points, segments, z, ceiling, options = {}) {
   }));
   return openings.filter((_, k) => keep[k]);
 }
+
+// Doors and windows edited by hand: [{op: 'door' | 'window' | 'unopen', x, y}] (in the order given,
+// in the frame of `segments`: the storey's walls, each with z). 'unopen' takes away the opening
+// nearest (x, y) within `reach`; 'door' and 'window' put one in the wall nearest it (within `reach`),
+// centred there, `doorWidth` x `doorHeight` on the floor or `windowWidth` x `windowHeight` on a
+// `windowSill`, inside the wall's ends and under the ceiling, in place of one it overlaps there.
+export const OPENING_EDIT_DEFAULTS = { reach: 0.7, doorWidth: 0.9, doorHeight: 2.0, windowWidth: 1.2, windowHeight: 1.2, windowSill: 0.9, end: 0.1, under: 0.1 };
+export function editOpenings(openings, segments, edits, z, ceiling, options = {}) {
+  const o = { ...OPENING_EDIT_DEFAULTS, ...options };
+  const toSegment = (x, y, ax, ay, bx, by) => {
+    const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+    const u = len2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len2)) : 0;
+    return Math.hypot(x - ax - u * dx, y - ay - u * dy);
+  };
+  let out = openings.slice();
+  for (const e of edits || []) {
+    if (!Number.isFinite(e.x) || !Number.isFinite(e.y)) continue;
+    if (e.op === 'unopen') {
+      let best = -1, bestD = o.reach;
+      out.forEach((op, k) => {
+        const d = toSegment(e.x, e.y, op.x0, op.y0, op.x1, op.y1);
+        if (d < bestD) { bestD = d; best = k; }
+      });
+      if (best >= 0) out.splice(best, 1);
+      continue;
+    }
+    if (e.op !== 'door' && e.op !== 'window') continue;
+    let wall = -1, bestD = o.reach;
+    segments.forEach((w, k) => {
+      const d = toSegment(e.x, e.y, w.x0, w.y0, w.x1, w.y1);
+      if (d < bestD) { bestD = d; wall = k; }
+    });
+    if (wall < 0) continue;
+    const w = segments[wall], L = Math.hypot(w.x1 - w.x0, w.y1 - w.y0);
+    const room = L - 2 * o.end;
+    if (!(room > 0.3)) continue;
+    const ux = (w.x1 - w.x0) / L, uy = (w.y1 - w.y0) / L;
+    const width = Math.min(e.op === 'door' ? o.doorWidth : o.windowWidth, room);
+    const along = (e.x - w.x0) * ux + (e.y - w.y0) * uy;
+    const s0 = Math.min(Math.max(along - width / 2, o.end), L - o.end - width), s1 = s0 + width;
+    const floor = Number.isFinite(w.z) ? w.z : z;
+    const free = Number.isFinite(ceiling) ? ceiling - floor - o.under : Infinity;
+    const bottom = e.op === 'door' ? 0 : Math.min(o.windowSill, Math.max(0, free - 0.3));
+    const height = Math.max(0.3, Math.min(e.op === 'door' ? o.doorHeight : o.windowHeight, free - bottom));
+    const made = { kind: e.op, wall, s0, s1, bottom: floor + bottom, top: floor + bottom + height,
+      x0: w.x0 + ux * s0, y0: w.y0 + uy * s0, x1: w.x0 + ux * s1, y1: w.y0 + uy * s1, width, height, hand: true,
+      ...(Number.isFinite(w.z) ? { z: w.z } : {}), ...(w.storey !== undefined ? { storey: w.storey } : {}) };
+    // One already there (on this wall's line, overlapping it) gives way.
+    out = out.filter((op) => {
+      const a = (op.x0 - w.x0) * ux + (op.y0 - w.y0) * uy, b = (op.x1 - w.x0) * ux + (op.y1 - w.y0) * uy;
+      const off = Math.max(Math.abs((op.x0 - w.x0) * uy - (op.y0 - w.y0) * ux), Math.abs((op.x1 - w.x0) * uy - (op.y1 - w.y0) * ux));
+      return !(off < 0.3 && Math.max(a, b) > s0 && Math.min(a, b) < s1);
+    });
+    out.push(made);
+  }
+  return out;
+}

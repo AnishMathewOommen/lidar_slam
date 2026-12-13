@@ -439,6 +439,8 @@
         <label class="switch"><input type="checkbox" id="plan-show" checked> <span data-i18n="plan_show">Show the walls on the map</span></label>
         <div class="row" id="plan-edit-row" hidden><button id="plan-add" data-i18n="plan_add">Add a wall</button>
           <button id="plan-remove" data-i18n="plan_remove">Remove a wall</button><button id="plan-name" data-i18n="plan_name">Name a room</button>
+          <button id="plan-door" data-i18n="plan_door">Add a door</button><button id="plan-window" data-i18n="plan_window">Add a window</button>
+          <button id="plan-unopen" data-i18n="plan_unopen">Remove a door or window</button>
           <button id="plan-undo" data-i18n="plan_undo" disabled>Undo</button></div>
         <div id="plan-note" class="muted geo-note"></div>
         <div class="edit-head" data-i18n="sec_title" style="margin-top:14px">Sections</div>
@@ -1404,8 +1406,26 @@ const planEdges = new THREE.LineSegments(planEdgeGeometry, new THREE.LineBasicMa
 }));
 planPanels.renderOrder = 2;
 planEdges.renderOrder = 2;
-planWalls.add(planPanels, planEdges);
+// Their doors (orange) and windows (sky blue): an outline each, in the wall.
+const planOpenings = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ vertexColors: true, depthTest: false }));
+planOpenings.renderOrder = 3;
+planWalls.add(planPanels, planEdges, planOpenings);
 world.add(planWalls);
+function drawOpenings(openings, placed) {
+  const xyz = [], rgb = [];
+  for (const op of openings || []) {
+    const [ax, ay] = placed ? unplacePoint(placed, op.x0, op.y0) : [op.x0, op.y0];
+    const [bx, by] = placed ? unplacePoint(placed, op.x1, op.y1) : [op.x1, op.y1];
+    const lo = op.bottom - ((placed && placed.tz) || 0), hi = op.top - ((placed && placed.tz) || 0);
+    xyz.push(ax, ay, lo, bx, by, lo, bx, by, lo, bx, by, hi, bx, by, hi, ax, ay, hi, ax, ay, hi, ax, ay, lo);
+    const c = op.kind === 'door' ? [0.98, 0.45, 0.09] : [0.22, 0.74, 0.97];
+    for (let n = 0; n < 8; n++) rgb.push(...c);
+  }
+  planOpenings.geometry.dispose();
+  planOpenings.geometry = new THREE.BufferGeometry();
+  planOpenings.geometry.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(xyz), 3));
+  planOpenings.geometry.setAttribute('color', new THREE.BufferAttribute(Float32Array.from(rgb), 3));
+}
 // The finishing tools' worker (studio_worker.js), one request at a time.
 let studioWorker = null;
 let studioQueue = Promise.resolve();
@@ -1433,6 +1453,7 @@ function clearPlan() {
   if (!planGeometry.getAttribute('position')) return;
   planGeometry.deleteAttribute('position');
   planEdgeGeometry.deleteAttribute('position');
+  drawOpenings([], null);
   drawnSegments = null;
   $('plan-note').textContent = '';
 }
@@ -3209,6 +3230,7 @@ function showPlan(placed) {
   $('plan-edit-row').hidden = !editable(planCache.base);
   $('plan-undo').disabled = !planCache.edits.length;
   drawPlan(chosen.segments, placed);
+  drawOpenings(openings, placed);
   const total = chosen.segments.reduce((sum, w) => sum + w.length, 0);
   const number = (v) => v.toLocaleString(language() === 'ja' ? 'ja-JP' : 'en-US');
   const building = planCache.plan.indoor || (planCache.plan.floors || []).length >= 2;
@@ -3224,7 +3246,7 @@ function showPlan(placed) {
 // Inside a building, walls can be added (a click at each end on the map) and removed (a click on one)
 // in the storey chosen; its rooms, doors and windows are then found again in the walls as edited
 // (the worker's 'replan'). The edits hold until the map changes (a new plan is made then).
-let wallEdit = null;  // 'add' | 'remove' | 'name' | null
+let wallEdit = null;  // 'add' | 'remove' | 'name' | 'door' | 'window' | 'unopen' | null
 let wallStart = null;  // the first end of a wall being added (export frame)
 const editable = (plan) => !!plan && (plan.indoor || (plan.floors || []).length >= 2);
 function setWallEdit(mode) {
@@ -3237,7 +3259,8 @@ function setWallEdit(mode) {
     if (sectionPick) setSectionPick(false);
     if (loopPick) { loopPick = null; $('loop-note').textContent = ''; renderLoops(); }
   }
-  for (const [id, key] of [['plan-add', 'plan_add'], ['plan-remove', 'plan_remove'], ['plan-name', 'plan_name']]) {
+  for (const [id, key] of [['plan-add', 'plan_add'], ['plan-remove', 'plan_remove'], ['plan-name', 'plan_name'],
+    ['plan-door', 'plan_door'], ['plan-window', 'plan_window'], ['plan-unopen', 'plan_unopen']]) {
     const on = wallEdit === key.slice(5);
     $(id).classList.toggle('on', on);
     $(id).textContent = t(on ? `${key}_on` : key);
@@ -3247,25 +3270,27 @@ function setWallEdit(mode) {
 }
 $('plan-add').onclick = () => setWallEdit(wallEdit === 'add' ? null : 'add');
 $('plan-remove').onclick = () => setWallEdit(wallEdit === 'remove' ? null : 'remove');
-$('plan-name').onclick = () => setWallEdit(wallEdit === 'name' ? null : 'name');
+for (const mode of ['name', 'door', 'window', 'unopen']) $(`plan-${mode}`).onclick = () => setWallEdit(wallEdit === mode ? null : mode);
 $('plan-undo').onclick = () => { if (planCache && planCache.edits.length) { planCache.edits.pop(); replanWalls(); } };
-// Each storey's walls: those found, with the edits made; those removed; and the rooms' names given.
+// Each storey's walls: those found, with the edits made; those removed; the rooms' names given; and
+// the doors and windows put in or taken away.
 function editedWalls() {
   const base = planCache.base;
   const walls = base.floors.length ? base.floors.map((f) => f.segments.slice()) : [base.segments.slice()];
-  const removed = walls.map(() => []), names = walls.map(() => []);
+  const removed = walls.map(() => []), names = walls.map(() => []), openings = walls.map(() => []);
   const same = (w, e) => Math.hypot(w.x0 - e.x0, w.y0 - e.y0) + Math.hypot(w.x1 - e.x1, w.y1 - e.y1) < 0.02;
   for (const e of planCache.edits) {
     const list = walls[e.storey];
     if (!list) continue;
     if (e.op === 'add') list.push({ x0: e.x0, y0: e.y0, x1: e.x1, y1: e.y1, z: e.z, height: e.height, storey: e.storey });
     else if (e.op === 'name') names[e.storey].push({ x: e.x, y: e.y, name: e.name });
+    else if (POINT_EDITS.has(e.op)) openings[e.storey].push({ op: e.op, x: e.x, y: e.y });
     else {
       const k = list.findIndex((w) => same(w, e));
       if (k >= 0) removed[e.storey].push(...list.splice(k, 1));
     }
   }
-  return { walls, removed, names };
+  return { walls, removed, names, openings };
 }
 let replanGeneration = 0;
 async function replanWalls() {
@@ -3282,17 +3307,19 @@ async function replanWalls() {
     $('plan-note').textContent = e.message;
   }
 }
+// The doors' and windows' edits: a point each (near a wall, or an opening).
+const POINT_EDITS = new Set(['door', 'window', 'unopen']);
 // The edits as a project keeps them: in the map's frame (they are made in the saved one), and back.
 let restoredWallEdits = null;  // an opened project's, until the plan is made
 function editTo(e, placed) {
   if (!placed) return { ...e };
-  if (e.op === 'name') { const [x, y] = unplacePoint(placed, e.x, e.y); return { ...e, x, y }; }
+  if (e.op === 'name' || POINT_EDITS.has(e.op)) { const [x, y] = unplacePoint(placed, e.x, e.y); return { ...e, x, y }; }
   const [x0, y0, z] = unplacePoint(placed, e.x0, e.y0, e.z || 0), [x1, y1] = unplacePoint(placed, e.x1, e.y1);
   return { ...e, x0, y0, x1, y1, ...(e.op === 'add' ? { z } : {}) };
 }
 function editFrom(e, placed) {
   if (!placed) return { ...e };
-  if (e.op === 'name') { const [x, y] = placePoint(placed, e.x, e.y); return { ...e, x, y }; }
+  if (e.op === 'name' || POINT_EDITS.has(e.op)) { const [x, y] = placePoint(placed, e.x, e.y); return { ...e, x, y }; }
   const [x0, y0, z] = placePoint(placed, e.x0, e.y0, e.z || 0), [x1, y1] = placePoint(placed, e.x1, e.y1);
   return { ...e, x0, y0, x1, y1, ...(e.op === 'add' ? { z } : {}) };
 }
@@ -3368,7 +3395,18 @@ function drawWallDraft(ends, placed, z) {
   wallDraft.geometry.computeBoundingSphere();
   wallDraft.visible = wallDraftEnds.visible = ends.length > 0;
 }
-// A click on the map while adding or removing walls.
+// The segment ({x0, y0, x1, y1}: a wall, or an opening across one) nearest (x, y) within `reach` m, or null.
+function nearestWall(list, x, y, reach = 0.7) {
+  let best = null, bestD = reach;
+  for (const w of list) {
+    const dx = w.x1 - w.x0, dy = w.y1 - w.y0, len2 = dx * dx + dy * dy;
+    const u = len2 > 0 ? Math.max(0, Math.min(1, ((x - w.x0) * dx + (y - w.y0) * dy) / len2)) : 0;
+    const d = Math.hypot(x - w.x0 - u * dx, y - w.y0 - u * dy);
+    if (d < bestD) { bestD = d; best = w; }
+  }
+  return best;
+}
+// A click on the map while editing the plan.
 function editWallAt(e) {
   const at = onFloorAt(e);
   if (!at) {
@@ -3392,6 +3430,22 @@ function editWallAt(e) {
     if (given === null) return;
     const name = roomName(given);
     planCache.edits.push({ op: 'name', storey, x: at.x, y: at.y, name });
+  } else if (wallEdit === 'door' || wallEdit === 'window') {
+    // In the wall nearest the click (the worker puts it there, centred on the click).
+    if (!nearestWall(chosen.segments, at.x, at.y)) {
+      $('plan-note').textContent = t('plan_edit_miss');
+      return;
+    }
+    planCache.edits.push({ op: wallEdit, storey, x: at.x, y: at.y });
+  } else if (wallEdit === 'unopen') {
+    // The door or window nearest the click, within 0.7 m.
+    const openings = chosen.floor ? chosen.floor.openings || [] : planCache.plan.openings || [];
+    const best = nearestWall(openings, at.x, at.y);
+    if (!best) {
+      $('plan-note').textContent = t('plan_open_miss');
+      return;
+    }
+    planCache.edits.push({ op: 'unopen', storey, x: (best.x0 + best.x1) / 2, y: (best.y0 + best.y1) / 2 });
   } else if (wallEdit === 'add') {
     const end = snapWallEnd(at.x, at.y, chosen.segments, wallStart);
     if (!wallStart) {
@@ -3407,14 +3461,7 @@ function editWallAt(e) {
     planCache.edits.push({ op: 'add', storey, x0, y0, x1: end.x, y1: end.y, z: at.z, height: floor.height || 2.5 });
   } else {
     // The wall nearest the click, within 0.7 m.
-    const { x, y } = at;
-    let best = null, bestD = 0.7;
-    for (const w of chosen.segments) {
-      const dx = w.x1 - w.x0, dy = w.y1 - w.y0, len2 = dx * dx + dy * dy;
-      const u = len2 > 0 ? Math.max(0, Math.min(1, ((x - w.x0) * dx + (y - w.y0) * dy) / len2)) : 0;
-      const d = Math.hypot(x - w.x0 - u * dx, y - w.y0 - u * dy);
-      if (d < bestD) { bestD = d; best = w; }
-    }
+    const best = nearestWall(chosen.segments, at.x, at.y);
     if (!best) {
       $('plan-note').textContent = t('plan_edit_miss');
       return;
@@ -3855,7 +3902,7 @@ async function applyProject(project) {
   // The wall plan's edits: made again when the plan is next made.
   restoredWallEdits = Array.isArray(st.walls) && st.walls.length ? st.walls.filter((e) => e && Number.isInteger(e.storey) &&
     ((e.op === 'add' || e.op === 'remove') ? [e.x0, e.y0, e.x1, e.y1].every(Number.isFinite)
-      : e.op === 'name' && [e.x, e.y].every(Number.isFinite) && typeof e.name === 'string')) : null;
+      : [e.x, e.y].every(Number.isFinite) && (POINT_EDITS.has(e.op) || (e.op === 'name' && typeof e.name === 'string')))) : null;
   if (restoredWallEdits && !restoredWallEdits.length) restoredWallEdits = null;
   if (st.section && Array.isArray(st.section.path) && st.section.path.length) {
     sectionPath.push(...st.section.path);

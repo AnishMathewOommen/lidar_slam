@@ -384,7 +384,13 @@ square to the plan's walls when within 7°); **Remove a wall** and a click on on
 (within 0.7 m) takes it away, and what stood there no longer parts rooms; **Name a room** and a click in
 one asks for its name (empty gives back its number), which the SVG, DXF, IFC (as the space's
 name), rooms CSV and report then use: the name stays with the place clicked, so it follows the
-room when walls are edited later; **Undo** takes back the last edit. After each
+room when walls are edited later; **Add a door** or **Add a window** and a click on a wall
+(within 0.7 m) puts one in it, centred on the click (a door 0.9 m wide and 2.0 m high on the
+floor, a window 1.2 m by 1.2 m on a 0.9 m sill, inside the wall's ends and under the ceiling, in
+place of one already there); **Remove a door or window** and a click by one takes it away. The
+doors (orange) and windows (sky blue) found and put in show on the map as outlines in their walls,
+and the SVG, DXF, IFC (each an IfcOpeningElement in its wall, filled by an IfcDoor or IfcWindow)
+and report follow; **Undo** takes back the last edit. After each
 edit the storey's rooms, doors and windows are found again in the walls as
 edited (the floors and points found before are reused, so it takes about a
 second), and the SVG, DXF, IFC, rooms CSV and report follow. The edits last
@@ -393,7 +399,8 @@ in the browser) keeps them, in the map's frame, and the plan made after
 opening it has them again. `node web/floors_check.mjs`
 checks that removing the made-up building's inner wall makes its ground
 floor one room, its door gone, that a wall drawn elsewhere parts it
-again at the right areas, and that a room's name (Japanese and `&`, `<` in it) is written
+again at the right areas, that doors and windows put in by hand sit where they were clicked, at their size, in the
+drawings and in the IFC, and that a room's name (Japanese and `&`, `<` in it) is written
 escaped in the SVG, as `\U+` in the DXF, as `\X2\` in the IFC and quoted in the CSV.
 
 Checked against the rooms the reference walls of the ISPRS benchmark close
