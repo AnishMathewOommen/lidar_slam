@@ -272,7 +272,10 @@ the session went into the map (moved with the backend's optimized keyframes and 
 height fits). `check_map_update.py` in lidar_localization_ros2 (its docs/map_check.md, "Check a map store
 update") takes that run and the store, exports the map before the session (`store export --before`),
 aligns the session's scans along that trajectory to the map before it and to the map with it
-with the localizer's own registration, and says `adopt`, `review` or `reject`.
+with the localizer's own registration, and says `adopt`, `review` or `reject`. With `--live` it
+runs `live --assess-update` itself, so adding a session and checking it is one command, and
+without `--out` it keeps its checks in the store (`localization_checks/`, which the store
+ignores) to judge each session against how far the earlier ones were off.
 
 The map before the session is the one that tells whether the session sits where it should: the
 map with it holds its own scans along its own trajectory wherever it was placed. On six NCLT pairs
