@@ -16,7 +16,7 @@
 //       stats: { scans, seconds, distance, points, submaps, loops, drift }, quality: { verdict, profile?, lines[] } | null,
 //       issues: [{ text, next, image }], overview (data URL) | null, origin: { latitude, longitude } | null,
 //       autoware: { lanes, width, speed } | null,
-//       plan: { storeys, rooms: [{ storey, name, area }], doors, windows } | null (the wall plan's rooms
+//       plan: { storeys, rooms: [{ storey, name, area }], doors, windows, image (data URL of the plan) } | null (the wall plan's rooms
 //         (rooms.js) and doors and windows (openings.js), when a plan was made of the map as it is),
 //       gcp: { name, applied, northFirst, controls, checks, control, check, yaw, scalePpm,
 //         residuals: [{ name, check, de, dn, dz, horizontal }], unpicked: [name] } | null }
@@ -102,7 +102,9 @@ function planBlocks(p, t, lang) {
   const rooms = p.rooms || [];
   const number = (v) => Number(v).toLocaleString(lang === 'ja' ? 'ja-JP' : 'en-US', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
   const total = rooms.reduce((sum, r) => sum + Number(r.area), 0);
-  const blocks = [{ kind: 'text', text: t('rep_rooms_text', { n: rooms.length, area: number(total), doors: p.doors || 0, windows: p.windows || 0 }) }];
+  const blocks = [];
+  if (isImage(p.image)) blocks.push({ kind: 'image', src: p.image, alt: t('rep_plan'), note: t('rep_plan_note') });
+  blocks.push({ kind: 'text', text: t('rep_rooms_text', { n: rooms.length, area: number(total), doors: p.doors || 0, windows: p.windows || 0 }) });
   const storeys = Math.max(1, p.storeys | 0);
   if (storeys > 1) {
     blocks.push({ kind: 'rows', rows: Array.from({ length: storeys }, (_, k) => {

@@ -453,6 +453,11 @@ const UI = {
     ja: 'Autoware 用の書き出しには、20 m タイルの点群地図と経路に沿った車線（{lanes} 区間、幅 {width} m、{speed} km/h）が入ります。',
   },
   rep_rooms: { en: 'Rooms, doors and windows', ja: '部屋・ドア・窓' },
+  rep_plan: { en: 'The wall plan', ja: '壁の平面図' },
+  rep_plan_note: {
+    en: 'Walls in black, rooms numbered with their areas, doors (brown, with their swing) and windows (blue).',
+    ja: '黒が壁、色付きが部屋（番号と面積）、茶色がドア（開く向き）、青が窓です。',
+  },
   rep_rooms_text: {
     en: '{n} rooms, {area} m² of floor in all; {doors} doors and {windows} windows.',
     ja: '部屋 {n} 室、床面積の合計 {area} m²。ドア {doors} か所、窓 {windows} か所。',

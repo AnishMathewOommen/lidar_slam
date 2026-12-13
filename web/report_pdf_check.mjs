@@ -47,7 +47,7 @@ const data = {
   overview: image,
   origin: { latitude: 35.681236, longitude: 139.767125 },
   autoware: { lanes: 7, width: 3.5, speed: 10 },
-  plan: { storeys: 2, doors: 3, windows: 2, rooms: Array.from({ length: 24 }, (_, k) => ({ storey: k % 2, name: (k >> 1) + 1, area: 60 - 2 * k })) },
+  plan: { storeys: 2, doors: 3, windows: 2, image, rooms: Array.from({ length: 24 }, (_, k) => ({ storey: k % 2, name: (k >> 1) + 1, area: 60 - 2 * k })) },
   gcp: { name: 'site<b>.csv', applied: true, northFirst: true, controls: 3, checks: 1, yaw: 2.1537, scalePpm: 41.6,
     control: { horizontal: 0.0123, vertical: 0.0071 }, check: { horizontal: 0.0345, vertical: 0.0212 },
     residuals: [{ name: 'K1', check: false, de: 0.0102, dn: -0.0041, dz: 0.0063, horizontal: 0.011 },
@@ -77,7 +77,7 @@ for (const lang of ['en', 'ja']) {
     }
   }
   const images = pages.flatMap((p) => p.ops.filter((o) => o.t === 'image'));
-  assert.equal(images.length, 7, `${lang}: overview and 6 issue close-ups`);
+  assert.equal(images.length, 8, `${lang}: overview, 6 issue close-ups and the plan`);
   const links = pages.flatMap((p) => p.links);
   assert.equal(links.length, 1);
   assert.ok(links[0].uri.startsWith('https://www.openstreetmap.org/?mlat=35.6812360&mlon=139.7671250'));

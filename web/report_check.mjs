@@ -21,7 +21,7 @@ const data = {
   overview: image,
   origin: { latitude: 35.681236, longitude: 139.767125 },
   autoware: { lanes: 7, width: 3.5, speed: 10 },
-  plan: { storeys: 2, doors: 3, windows: 2, rooms: [{ storey: 0, name: 1, area: 41.234 }, { storey: 0, name: 2, area: 12.04 },
+  plan: { storeys: 2, doors: 3, windows: 2, image, rooms: [{ storey: 0, name: 1, area: 41.234 }, { storey: 0, name: 2, area: 12.04 },
     { storey: 1, name: '<i>1</i>', area: 30 }] },
   gcp: { name: 'site<b>.csv', applied: true, northFirst: true, controls: 3, checks: 1, yaw: 2.1537, scalePpm: 41.6,
     control: { horizontal: 0.0123, vertical: 0.0071 }, check: { horizontal: 0.0345, vertical: 0.0212 },
@@ -59,7 +59,10 @@ for (const lang of ['en', 'ja']) {
   if (buildReportHtml({ ...data, plan: null }, t, lang).includes(t('rep_rooms_note'))) failures.push(`${lang}: rooms without a plan`);
   if (/<script/i.test(html)) failures.push(`${lang}: a <script> tag`);
   if (html.includes('javascript:')) failures.push(`${lang}: a non-data image URL was embedded`);
-  if ((html.match(/<img /g) || []).length !== 2) failures.push(`${lang}: expected 2 images (overview, first issue)`);
+  if ((html.match(/<img /g) || []).length !== 3) failures.push(`${lang}: expected 3 images (overview, first issue, plan)`);
+  if (!html.includes(escapeHtml(t('rep_plan_note')))) failures.push(`${lang}: the plan's caption`);
+  const badPlan = buildReportHtml({ ...data, plan: { ...data.plan, image: 'javascript:alert(1)' } }, t, lang);
+  if (badPlan.includes('javascript:') || (badPlan.match(/<img /g) || []).length !== 2) failures.push(`${lang}: a non-data plan image was embedded`);
   if (!html.startsWith('<!doctype html>') || !html.includes(`<html lang="${lang}">`)) failures.push(`${lang}: document head`);
   const none = buildReportHtml({ stats: {}, issues: [] }, t, lang);
   if (!none.includes(t('rep_quality_none')) || !none.includes(t('report_none'))) failures.push(`${lang}: empty report texts`);

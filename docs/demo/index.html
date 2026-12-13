@@ -1941,15 +1941,15 @@ function downloadBlob(blob, name) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
-$('report-save').onclick = () => {
-  downloadBlob(new Blob([buildReportHtml(reportData(), t, language())], { type: 'text/html' }), 'lidarslam_report.html');
+$('report-save').onclick = async () => {
+  downloadBlob(new Blob([buildReportHtml(await reportDataWithPlan(), t, language())], { type: 'text/html' }), 'lidarslam_report.html');
 };
 // The same report as a PDF, which opens in any mail, chat or file app on a phone.
 $('report-pdf').onclick = async () => {
   const button = $('report-pdf');
   button.disabled = true;
   try {
-    const pdf = await reportPdf(reportContent(reportData(), t, language()));
+    const pdf = await reportPdf(reportContent(await reportDataWithPlan(), t, language()));
     downloadBlob(new Blob([pdf], { type: 'application/pdf' }), 'lidarslam_report.pdf');
   } finally {
     button.disabled = false;
@@ -3142,8 +3142,38 @@ function reportPlan() {
   if (!rooms.length && !openings.length) return null;
   const doors = openings.filter((op) => op.kind === 'door').length;
   const storeys = chosen.floor ? 1 : chosen.floors ? chosen.floors.length : 1;
-  return { storeys, doors, windows: openings.length - doors,
+  return { storeys, doors, windows: openings.length - doors, svg: chosen.plan.svg || null,
     rooms: rooms.map((r) => ({ storey: chosen.floor ? 0 : r.storey | 0, name: r.name, area: r.area })) };
+}
+// The report's picture of the plan: its SVG drawn on white, as a JPEG at most `width` px wide.
+async function planPicture(svg, width = 1600) {
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, width / image.naturalWidth);
+    const canvas = Object.assign(document.createElement('canvas'),
+      { width: Math.round(image.naturalWidth * scale), height: Math.round(image.naturalHeight * scale) });
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.9);
+  } catch (e) {
+    return null;  // the report goes without it
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+// The report's data with the plan's picture in place of its SVG.
+async function reportDataWithPlan() {
+  const data = reportData();
+  if (data.plan) {
+    const { svg, ...plan } = data.plan;
+    data.plan = { ...plan, image: svg ? await planPicture(svg) : null };
+  }
+  return data;
 }
 // The rooms (or the doors and windows: what = 'openings') of the plan chosen: a storey's, all the
 // storeys', or the building's.
