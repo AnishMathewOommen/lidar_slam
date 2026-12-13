@@ -433,7 +433,8 @@
           <button id="plan-dxf" data-i18n="plan_save_dxf">Save as DXF (CAD)</button></div>
         <div class="row" style="align-items:flex-end">
           <label class="field" style="flex:0 1 130px"><span data-i18n="plan_thickness">Wall thickness (m)</span><input type="number" id="plan-thickness" min="0.05" max="1" step="0.05" value="0.2"></label>
-          <button id="plan-ifc" data-i18n="plan_save_ifc">IFC (BIM)</button></div>
+          <button id="plan-ifc" data-i18n="plan_save_ifc">IFC (BIM)</button>
+          <button id="plan-rooms" data-i18n="plan_save_rooms" hidden>Rooms and areas (CSV)</button></div>
         <label class="field" id="plan-floor-field" hidden><span data-i18n="plan_floor">Storey</span><select id="plan-floor"></select></label>
         <label class="switch"><input type="checkbox" id="plan-show" checked> <span data-i18n="plan_show">Show the walls on the map</span></label>
         <div id="plan-note" class="muted geo-note"></div>
@@ -579,6 +580,7 @@ import { reportPdf } from './report_pdf.js';
 import { projectZip, readProject } from './project.js';
 import { wallsIfc } from './ifc.js';
 import { FLOOR_DEFAULTS } from './floors.js';
+import { roomsCsv } from './rooms.js';
 import { forgetWork, keepWork, keptWork } from './autosave.js';
 import {
   applyEdits, complementIndices, measure, pickPoint, remapOffsets, removeIndices, restoreIndices, selectInRect, selectOutsideHeight,
@@ -1421,6 +1423,7 @@ const computePlan = (points, trajectory) =>
   runTool({ tool: 'plan', points, trajectory, title: 'lidarslam wall plan' }, [points.buffer]);
 // Takes the walls off the map (the map they were found in changed).
 function clearPlan() {
+  $('plan-rooms').hidden = true;
   if (!planGeometry.getAttribute('position')) return;
   planGeometry.deleteAttribute('position');
   planEdgeGeometry.deleteAttribute('position');
@@ -3089,7 +3092,7 @@ async function savePlan(kind) {
   const placed = geo && geo.valid ? geo : null;
   const state = JSON.stringify([mapRevision, pointCount, fullMap ? fullMap.count : 0, editHistory.length,
     placed ? [placed.yaw, placed.tx, placed.ty, placed.tz || 0] : null]);
-  for (const id of ['plan-svg', 'plan-dxf', 'plan-ifc']) $(id).disabled = true;
+  for (const id of ['plan-svg', 'plan-dxf', 'plan-ifc', 'plan-rooms']) $(id).disabled = true;
   $('plan-note').textContent = t('plan_running');
   try {
     if (!planCache || planCache.state !== state) {
@@ -3104,12 +3107,14 @@ async function savePlan(kind) {
     if (!kind) return;
     // A storey's files say which (…_storey2.svg).
     const suffix = floor ? `_storey${floors.indexOf(floor) + 1}` : '';
-    if (kind === 'ifc') {
+    if (kind === 'rooms') {
+      downloadBlob(new Blob([roomsCsv(chosenRooms(plan, floor, floors))], { type: 'text/csv' }), `lidarslam_rooms${suffix}.csv`);
+    } else if (kind === 'ifc') {
       // Scan to BIM: the walls as IfcWall solids, in the saved frame; the GNSS origin on the site.
       // A building of several storeys: one IfcBuildingStorey each.
       const thickness = Math.min(1, Math.max(0.05, Number($('plan-thickness').value) || 0.2));
       const ifc = wallsIfc(segments, { thickness, origin: placed ? placed.origin : null, timestamp: new Date().toISOString().slice(0, 19),
-        storeys: floors && !floor ? floors.map((f) => f.z) : null });
+        storeys: floors && !floor ? floors.map((f) => f.z) : null, rooms: chosenRooms(plan, floor, floors) });
       downloadBlob(new Blob([ifc], { type: 'application/x-step' }), `lidarslam_walls${suffix}.ifc`);
     } else {
       downloadBlob(new Blob([kind === 'svg' ? plan.svg : plan.dxf], { type: kind === 'svg' ? 'image/svg+xml' : 'application/dxf' }),
@@ -3118,18 +3123,27 @@ async function savePlan(kind) {
   } catch (e) {
     $('plan-note').textContent = e.message;
   } finally {
-    for (const id of ['plan-svg', 'plan-dxf', 'plan-ifc']) $(id).disabled = false;
+    for (const id of ['plan-svg', 'plan-dxf', 'plan-ifc', 'plan-rooms']) $(id).disabled = false;
   }
+}
+// The rooms of the plan chosen: a storey's, all the storeys', or the building's.
+function chosenRooms(plan, floor, floors) {
+  if (floor) return floor.rooms || [];
+  if (floors) return floors.flatMap((f) => f.rooms || []);
+  return plan.rooms || [];
 }
 // The chosen plan's walls on the map, and the note.
 function showPlan(placed) {
   const chosen = chosenPlan(planCache.plan);
+  const rooms = chosenRooms(chosen.plan, chosen.floor, chosen.floors);
+  $('plan-rooms').hidden = !rooms.length;
   drawPlan(chosen.segments, placed);
   const total = chosen.segments.reduce((sum, w) => sum + w.length, 0);
   const number = (v) => v.toLocaleString(language() === 'ja' ? 'ja-JP' : 'en-US');
   const building = planCache.plan.indoor || (planCache.plan.floors || []).length >= 2;
   $('plan-note').textContent = t('plan_note', { walls: chosen.segments.length, length: number(Math.round(total)) }) + ' ' +
     t(building ? 'plan_indoor_note' : 'plan_street_note') +
+    (rooms.length ? ' ' + t('plan_rooms_note', { n: rooms.length, area: number(Math.round(rooms.reduce((sum, r) => sum + r.area, 0))) }) : '') +
     (chosen.floors ? ' ' + t('plan_floors_note', { n: chosen.floors.length, z: chosen.floors.map((f) => f.z.toFixed(2)).join(' / ') }) : '');
   return chosen;
 }
@@ -3142,6 +3156,7 @@ $('plan-floor').onchange = () => {
 $('plan-svg').onclick = () => savePlan('svg');
 $('plan-dxf').onclick = () => savePlan('dxf');
 $('plan-ifc').onclick = () => savePlan('ifc');
+$('plan-rooms').onclick = () => savePlan('rooms');
 $('plan-show').onchange = () => { planWalls.visible = $('plan-show').checked; };
 
 // ---------------------------------------------------------------------------------- sections ---

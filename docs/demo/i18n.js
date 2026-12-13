@@ -275,6 +275,11 @@ const UI = {
     en: 'Inside a building: walls standing from 1.2 m above the floor to just under the ceiling, at least 2 m long (4 m if slanted), where the floor is.',
     ja: '建物の中として、床から 1.2 m〜天井の少し下に立つ、長さ 2 m 以上（斜めの壁は 4 m 以上）の床の上の壁です。',
   },
+  plan_rooms_note: {
+    en: '{n} rooms, {area} m² of floor in all (named on the plan with their areas; a gap in the walls under 0.9 m wide counts as a door).',
+    ja: '部屋 {n} 室、床面積の合計 {area} m²（平面図に番号と面積。壁の切れ目のうち幅 0.9 m 未満のものはドアとみなします）。',
+  },
+  plan_save_rooms: { en: 'Rooms and areas (CSV)', ja: '部屋と面積（CSV）' },
   autoware_note: {
     en: '{n} points in {tiles} tiles of 20 m (pointcloud_map/, metadata, map_projector_info.yaml, map.pcd)',
     ja: '{n} 点、20 m タイル {tiles} 枚（pointcloud_map/、メタデータ、map_projector_info.yaml、map.pcd）',

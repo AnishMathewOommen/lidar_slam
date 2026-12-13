@@ -11,6 +11,7 @@
 // under its floor (`below`) to just under the next floor's.
 
 import { sitePlan, planSvg, planDxf } from './site_plan.js';
+import { findRooms } from './rooms.js';
 
 export const FLOOR_DEFAULTS = {
   cell: 0.5,        // m, columns
@@ -210,10 +211,15 @@ function storeyPlans(points, floors, o, options) {
     const area = grownCells(f.cells, o.cell, o.inside);
     // Each wall stands on this floor (moved by `offset`, the points' local origin).
     const [ox, oy] = options.offset || [0, 0];
-    const segments = plan.segments.filter((s) => onFloor(s, area, o.cell, o.insideShare) &&
-      (Math.hypot(s.x1 - s.x0, s.y1 - s.y0) >= o.slantedLength || square(s, plan.mainDirection, o.squareDeg))).map((s) => ({ ...s, x0: s.x0 + ox, x1: s.x1 + ox, y0: s.y0 + oy, y1: s.y1 + oy, z: f.z, storey: k }));
+    const walls = plan.segments.filter((s) => onFloor(s, area, o.cell, o.insideShare) &&
+      (Math.hypot(s.x1 - s.x0, s.y1 - s.y0) >= o.slantedLength || square(s, plan.mainDirection, o.squareDeg)));
+    const segments = walls.map((s) => ({ ...s, x0: s.x0 + ox, x1: s.x1 + ox, y0: s.y0 + oy, y1: s.y1 + oy, z: f.z, storey: k }));
+    // Its rooms: the floor split by these walls (rooms.js), named 1, 2, ... from the largest.
+    const rooms = findRooms(slice, f.z, walls, f.cells, o.cell, options.rooms).map((r, n) => ({
+      name: String(n + 1), area: r.area, x: r.x + ox, y: r.y + oy, outline: r.outline.map(([x, y]) => [x + ox, y + oy]),
+      z: f.z, height: Number.isFinite(f.ceiling) ? f.ceiling - f.z : null, storey: k }));
     const title = `${options.title || 'wall plan'}: storey ${k + 1} (floor at ${f.z.toFixed(2)} m)`;
-    return { z: f.z, top: k + 1 < floors.length ? floors[k + 1].z : Infinity, segments, title };
+    return { z: f.z, top: k + 1 < floors.length ? floors[k + 1].z : Infinity, segments, rooms, title };
   });
   // Every storey drawn over the walls of all of them: one scale, one place on the page.
   const extent = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
@@ -222,8 +228,8 @@ function storeyPlans(points, floors, o, options) {
     extent.minY = Math.min(extent.minY, s.y0, s.y1); extent.maxY = Math.max(extent.maxY, s.y0, s.y1);
   }
   return plans.map(({ title, ...p }) => ({ ...p,
-    svg: planSvg(p.segments, { title, trajectory: options.trajectory || null, extent: Number.isFinite(extent.minX) ? extent : null }),
-    dxf: planDxf(p.segments) }));
+    svg: planSvg(p.segments, { title, rooms: p.rooms, trajectory: options.trajectory || null, extent: Number.isFinite(extent.minX) ? extent : null }),
+    dxf: planDxf(p.segments, { rooms: p.rooms }) }));
 }
 
 // All the storeys in one: an SVG of their plans side by side (the lowest first), and a DXF with a
@@ -242,6 +248,7 @@ export function storeysFiles(plans) {
   });
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
     `<rect width="${width}" height="${height}" fill="#fff"/>${parts.join('')}</svg>`;
-  const dxf = planDxf(plans.flatMap((p) => p.segments), { layer: (s) => `WALLS_${s.storey + 1}`, stacked: true });
+  const dxf = planDxf(plans.flatMap((p) => p.segments), { layer: (s) => `WALLS_${s.storey + 1}`, stacked: true,
+    rooms: plans.flatMap((p) => p.rooms || []), roomLayer: (r) => `ROOMS_${r.storey + 1}` });
   return { svg, dxf };
 }

@@ -1,12 +1,14 @@
 // Checks the floors and per-storey wall plans (docs/demo/floors.js) on a made-up two-storey
 // building beside a sloping street with a tree: two floors found at their heights (not the street,
 // the tree's shade or a table top); each storey's plan holds the outer walls and its own inner wall,
-// not the other storey's; a one-storey hall and the street alone give no storeys.
+// not the other storey's, and its rooms (rooms.js) with their areas; a one-storey hall and the
+// street alone give no storeys.
 //
 //   node web/floors_check.mjs
 import assert from 'node:assert/strict';
 import { buildingPlans, findFloors, floorPlans, storeysFiles } from '../docs/demo/floors.js';
 import { wallsIfc } from '../docs/demo/ifc.js';
+import { roomsCsv } from '../docs/demo/rooms.js';
 
 let seed = 11;
 const random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -26,7 +28,8 @@ function scene({ storeys = 2, street = true, H = 2.8, building = true } = {}) {
     for (let y = 0; y <= D; y += 0.1) { add(0, y, z); add(W, y, z); }
   }
   // Inner walls: across at x = 8 on the ground floor, along at y = 6 upstairs.
-  if (building) for (let z = 0; z < H; z += 0.1) for (let y = 0; y <= D; y += 0.1) add(8, y, z);
+  // (A door 0.8 m wide, 2 m high, in the one at x = 8.)
+  if (building) for (let z = 0; z < H; z += 0.1) for (let y = 0; y <= D; y += 0.1) if (Math.abs(y - 6) > 0.4 || z > 2) add(8, y, z);
   if (storeys > 1) for (let z = H + SLAB; z < 2 * H + SLAB; z += 0.1) for (let x = 0; x <= W; x += 0.1) add(x, 6, z);
   // A table on the ground floor (1.6 m x 0.8 m at 0.75 m).
   if (building) for (let x = 14; x < 15.6; x += 0.05) for (let y = 3; y < 3.8; y += 0.05) add(x, y, 0.75);
@@ -111,5 +114,36 @@ assert.ok(hall.building.segments.filter(outer).length >= 2 && has(hall.building.
 assert.ok(Math.abs(hall.building.z) < 0.03, `its floor at ${hall.building.z.toFixed(3)} m`);
 const street = buildingPlans(scene({ building: false }));
 assert.ok(!street.building && street.floors.length === 0, 'a street is no building');
+// Rooms: the inner wall parts each storey in two (through the door downstairs), each named with
+// its area (to the walls' faces, a little less than between their lines).
+const areas = (plan) => plan.rooms.map((r) => r.area);
+const near = (a, b, tol) => Math.abs(a - b) <= tol * b;
+assert.equal(plans[0].rooms.length, 2, `two rooms downstairs: ${areas(plans[0])}`);
+assert.ok(near(plans[0].rooms[0].area, 144, 0.04) && near(plans[0].rooms[1].area, 96, 0.04), `downstairs 144 and 96 m²: ${areas(plans[0])}`);
+assert.ok(plans[0].rooms[0].x > 8 && plans[0].rooms[1].x < 8, 'each named inside it');
+assert.equal(plans[1].rooms.length, 2, `two rooms upstairs: ${areas(plans[1])}`);
+assert.ok(plans[1].rooms.every((r) => near(r.area, 120, 0.04)), `upstairs 120 m² each: ${areas(plans[1])}`);
+assert.ok(plans.every((p, k) => p.rooms.every((r) => r.storey === k && r.z === p.z && r.height > 2.5 && r.height < 3)), 'rooms know their storey');
+for (const r of plans[0].rooms) {
+  let a = 0;
+  for (let i = 0; i < r.outline.length; i++) {
+    const [x0, y0] = r.outline[i], [x1, y1] = r.outline[(i + 1) % r.outline.length];
+    a += x0 * y1 - x1 * y0;
+  }
+  assert.ok(near(a / 2, r.area, 0.03), `its outline holds its area (${(a / 2).toFixed(1)} / ${r.area.toFixed(1)} m²)`);
+}
+assert.ok(/<polygon /.test(plans[0].svg) && plans[0].svg.includes(`${plans[0].rooms[0].area.toFixed(1)} m²`), 'rooms drawn and named on the plan');
+assert.ok(plans[0].dxf.includes('POLYLINE') && plans[0].dxf.includes('ROOMS_NAMES'), 'rooms in the DXF');
+assert.ok(both.dxf.includes('ROOMS_2'), 'a room layer per storey');
+const csv = roomsCsv(plans.flatMap((p) => p.rooms)).trim().split('\n');
+assert.equal(csv[0], 'storey,room,area_m2,floor_z,x,y');
+assert.equal(csv.length, 5);
+assert.ok(csv[3].startsWith('2,1,'), csv[3]);
+const ifcRooms = wallsIfc(all, { storeys: plans.map((p) => p.z), rooms: plans.flatMap((p) => p.rooms) });
+assert.equal((ifcRooms.match(/IFCSPACE\(/g) || []).length, 4, 'an IfcSpace per room');
+assert.equal(hall.building.rooms.length, 2, 'the hall\'s rooms');
+assert.equal(buildingPlans(scene({ building: false })).floors.length, 0);
+
 console.log(`floors OK: floors at ${floors.map((f) => f.z.toFixed(2)).join(' and ')} m (${floors.map((f) => f.area.toFixed(0)).join(', ')} m²); ` +
-  `storey plans of ${plans.map((p) => p.segments.length).join(' and ')} walls with their own inner walls; one storey gives none`);
+  `storey plans of ${plans.map((p) => p.segments.length).join(' and ')} walls with their own inner walls; ` +
+  `rooms of ${plans.map((p) => areas(p).map((a) => a.toFixed(1)).join(' + ')).join(' / ')} m²; one storey gives none`);

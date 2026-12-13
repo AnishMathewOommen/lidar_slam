@@ -336,6 +336,41 @@ under 1.5 m from the ground model), the TUB2 basement was 72 % covered with
 one, parallel to it: the faces the scanner saw are not where the model
 puts the wall.
 
+**Rooms.** Inside a building the plan is also split into rooms, numbered
+from the largest, each drawn in a pale colour with its number and floor
+area, as a closed outline in the DXF (layer `ROOMS`, names on
+`ROOMS_NAMES`; `ROOMS_1`, `ROOMS_2`, … for all the storeys), as an
+`IfcSpace` in the IFC (its outline extruded from the floor to the ceiling,
+with its `NetFloorArea`), and listed by **Rooms and areas (CSV)** (storey,
+room, area, floor height, a point inside it). The floor is where the
+storey's points lie at its floor's height (on 10 cm squares, gaps under
+20 cm closed, holes under furniture up to 4 m² filled, within 1 m of the
+floor found); the walls cut it, and so does whatever stands between 1.0 m
+and 1.9 m above the floor (a wall not found as a line, a cupboard; under a
+door's head, so doorways stay open). A gap narrower than 0.9 m is taken for
+a door: the floor farther than 0.45 m from any wall or edge makes the
+rooms' cores, apart at doors, and each core grows back over the floor
+round it, under the furniture and up to the walls' lines. A room is at
+least 1.5 m². The logic is in `docs/demo/rooms.js`; `node
+web/floors_check.mjs` checks that a made-up building's inner wall, with a
+door in it, parts each storey into its two rooms at their areas.
+
+Checked against the rooms the reference walls of the ISPRS benchmark close
+in (their footprints' holes; doors close them, as the walls run over
+them), counting a reference room found when one of ours overlaps it with
+an intersection over union of 0.7 or more:
+
+| Data set | Storey | Reference rooms | Ours | Found | Area error (median, found ones) |
+|---|---|---|---|---|---|
+| TUB1 | 1 | 9 | 10 | 5 | 9.5 % |
+| TUB2 | basement | 13 | 20 | 8 | 2.9 % |
+| TUB2 | ground | 9 | 12 | 7 | 5.3 % |
+| UoM | 1 | 7 | 14 | 3 | 4.5 % |
+
+The rooms missed are mostly ones whose walls were not found (two rooms
+taken as one) or small rooms behind a narrow gap; ours include corridors
+and open areas, which the reference walls do not close in.
+
 ## Sections
 
 **Sections** (in **Drawings**) cut the map and save the cut as SVG or DXF:

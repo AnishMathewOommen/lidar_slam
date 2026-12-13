@@ -1,6 +1,6 @@
 // The wall plan as an IFC4 model (Scan to BIM): a project in metres with a site, a building and
-// one storey holding an IfcWall per wall of the plan (site_plan.js segments), each a rectangle of
-// the wall's length and `thickness` (a scan sees a wall's faces, not its core: 0.2 m by default)
+// one storey holding an IfcWall per wall of the plan (site_plan.js segments; and an IfcSpace per
+// room, when given), each a rectangle of the wall's length and `thickness` (a scan sees a wall's faces, not its core: 0.2 m by default)
 // along its line, extruded up its measured height from the ground at its foot, with its axis
 // line. Coordinates are those of the segments (the saved frame); with a GNSS origin the site
 // carries its latitude, longitude and height. Global ids come from the content, so the same plan
@@ -47,7 +47,9 @@ export function compoundAngle(deg) {
 
 // The IFC file (text) of the walls: segments [{x0, y0, x1, y1, z, height, storey}]. storeys: the
 // floor heights of a building of several storeys (a segment's `storey` indexes them); none, one.
-export function wallsIfc(segments, { thickness = 0.2, name = 'lidarslam scan', origin = null, timestamp = '1970-01-01T00:00:00', minHeight = 0.5, storeys = null } = {}) {
+// rooms: [{name, area, outline: [[x, y], ...], z, height, storey}] as IfcSpace solids (their outline
+// from the floor up to the ceiling) with their net floor area.
+export function wallsIfc(segments, { thickness = 0.2, name = 'lidarslam scan', origin = null, timestamp = '1970-01-01T00:00:00', minHeight = 0.5, storeys = null, rooms = null } = {}) {
   const lines = [];
   let id = 0;
   const add = (entity) => { lines.push(`#${++id}=${entity};`); return `#${id}`; };
@@ -103,6 +105,26 @@ export function wallsIfc(segments, { thickness = 0.2, name = 'lidarslam scan', o
     const shape = add(`IFCPRODUCTDEFINITIONSHAPE($,$,(${axisShape},${bodyShape}))`);
     const at = levels.length > 1 ? Math.min(levels.length - 1, Math.max(0, s.storey | 0)) : 0;
     walls[at].push(add(`IFCWALL(${guid(`wall ${k}`)},$,${stepString(`Wall ${k + 1}`)},${stepString(`${stepReal(length, 2)} m long, ${stepReal(height, 2)} m high (measured)`)},$,${placement},${shape},$,.STANDARD.)`));
+  });
+  const spaces = levels.map(() => []);
+  (rooms || []).forEach((r, k) => {
+    if (!r.outline || r.outline.length < 3) return;
+    const z = r.z || 0, height = Math.max(minHeight, r.height || 2.5);
+    const placement = add(`IFCLOCALPLACEMENT(${storeyPlacement},${add(`IFCAXIS2PLACEMENT3D(${point3(0, 0, z)},${up},${east})`)})`);
+    const ring = r.outline.map(([x, y]) => point2(x, y));
+    const profile = add(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${add(`IFCPOLYLINE((${[...ring, ring[0]].join(',')}))`)})`);
+    const solid = add(`IFCEXTRUDEDAREASOLID(${profile},${world},${up},${stepReal(height)})`);
+    const shape = add(`IFCPRODUCTDEFINITIONSHAPE($,$,(${add(`IFCSHAPEREPRESENTATION(${body},'Body','SweptSolid',(${solid}))`)}))`);
+    const at = levels.length > 1 ? Math.min(levels.length - 1, Math.max(0, r.storey | 0)) : 0;
+    const what = `space ${k}|${stepReal(r.area, 2)}|${stepReal(z, 3)}`;
+    const space = add(`IFCSPACE(${guid(what)},$,${stepString(r.name)},${stepString(`${stepReal(r.area, 2)} m2 (measured)`)},$,${placement},${shape},$,.ELEMENT.,.INTERNAL.,$)`);
+    const area = add(`IFCQUANTITYAREA('NetFloorArea',$,$,${stepReal(r.area, 2)},$)`);
+    const quantities = add(`IFCELEMENTQUANTITY(${guid(`${what} quantities`)},$,'Qto_SpaceBaseQuantities',$,$,(${area}))`);
+    add(`IFCRELDEFINESBYPROPERTIES(${guid(`${what} area`)},$,$,$,(${space}),${quantities})`);
+    spaces[at].push(space);
+  });
+  spaces.forEach((ids, k) => {
+    if (ids.length) add(`IFCRELAGGREGATES(${guid(k ? `storey-spaces ${k}` : 'storey-spaces')},$,$,$,${storeyIds[k]},(${ids.join(',')}))`);
   });
   walls.forEach((ids, k) => {
     if (ids.length) add(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${guid(k ? `storey-walls ${k}` : 'storey-walls')},$,$,$,(${ids.join(',')}),${storeyIds[k]})`);

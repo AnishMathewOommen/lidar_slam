@@ -2,7 +2,7 @@
 // one standing on a 0.5 m step, one 3 m high) as IFC4. The file is ISO-10303-21 with every
 // reference defined, one IfcWall per wall in the storey, reals written as reals, ids that are
 // 22-character IFC GUIDs, unique and the same for the same plan; each wall is placed at its foot,
-// along its line, extruded its height; a GNSS origin lands on the site. (The file was also checked
+// along its line, extruded its height; a GNSS origin lands on the site; a room is an IfcSpace. (The file was also checked
 // with IfcOpenShell 0.9: no schema or rule issues, and its geometry matches.)
 //
 //   node web/ifc_check.mjs
@@ -63,6 +63,18 @@ const site = ofType('IFCSITE')[0].args;
 check(site.includes('(35,40,52,449600)') && site.includes('(139,46,1,650000)') && site.includes(',40.,'), 'the site carries the origin');
 check(JSON.stringify(compoundAngle(-33.5)) === JSON.stringify([-33, -30, 0, 0]), 'a southern latitude keeps its sign');
 check(wallsIfc(segments).includes("IFCSITE(") && /IFCSITE\([^;]*\.ELEMENT\.,\$,\$,\$/.test(wallsIfc(segments)), 'without an origin the site has none');
+
+// Rooms: an IfcSpace each, in the storey, its outline extruded to the ceiling, with its area.
+const room = { name: '1', area: 239.04, outline: [[0.1, 0.1], [19.9, 0.1], [19.9, 11.9], [0.1, 11.9]], z: 0, height: 2.7, storey: 0 };
+const withRoom = wallsIfc(segments, { rooms: [room] });
+check((withRoom.match(/IFCSPACE\(/g) || []).length === 1 && /IFCSPACE\('[^']{22}',\$,'1','239\.04 m2 \(measured\)'/.test(withRoom), 'a room is an IfcSpace, named with its area');
+check(/IFCPOLYLINE\(\((#\d+),#\d+,#\d+,#\d+,\1\)\)/.test(withRoom) && withRoom.includes('IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,'), 'its outline is a closed profile');
+check(/IFCEXTRUDEDAREASOLID\(#\d+,#\d+,#\d+,2\.7\)/.test(withRoom), 'extruded to its ceiling');
+check(withRoom.includes("IFCQUANTITYAREA('NetFloorArea',$,$,239.04,$)") && withRoom.includes("'Qto_SpaceBaseQuantities'"), 'with its net floor area');
+check((withRoom.match(/IFCRELAGGREGATES\(/g) || []).length === 4, 'aggregated in the storey');
+const roomRefs = [...withRoom.matchAll(/#(\d+)/g)].map((m) => Number(m[1]));
+const roomIds = new Set([...withRoom.matchAll(/^#(\d+)=/gm)].map((m) => Number(m[1])));
+check(roomRefs.every((r) => roomIds.has(r)), 'every reference of the rooms is defined');
 
 if (failures.length) {
   console.error(`ifc_check: ${failures.length} failure(s)`);

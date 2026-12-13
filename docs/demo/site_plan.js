@@ -530,12 +530,14 @@ export function sitePlan(points, options = {}) {
 }
 
 const fmt = v => (Math.round(v * 1000) / 1000).toString();
+const ROOM_FILLS = ['#93c5fd', '#fcd34d', '#86efac', '#f9a8d4', '#c4b5fd', '#fdba74', '#5eead4', '#d9f99d'];
 
 // An SVG plan in metres (1 user unit = 1 m, y up as in the map): walls, the trajectory (optional,
 // [x, y, ...]) and a scale bar over an optional background image ({href, minX, minY, maxX, maxY},
 // e.g. the map seen from above); walls at least `labelLength` long carry their length.
 // extent: {minX, minY, maxX, maxY} drawn at least (plans of one building's storeys at one scale).
-export function planSvg(segments, { trajectory = null, labelLength = 8, title = '', background = null, extent = null } = {}) {
+// rooms: [{name, area, x, y, outline: [[x, y], ...]}], drawn under the walls, named with their area.
+export function planSvg(segments, { trajectory = null, labelLength = 8, title = '', background = null, extent = null, rooms = null } = {}) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   const grow = (x, y) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); };
   for (const s of segments) { grow(s.x0, s.y0); grow(s.x1, s.y1); }
@@ -559,6 +561,13 @@ export function planSvg(segments, { trajectory = null, labelLength = 8, title = 
     for (let k = 0; k < trajectory.length; k += 2) pts.push(`${fmt(trajectory[k])},${fmt(-trajectory[k + 1])}`);
     parts.push(`<polyline points="${pts.join(' ')}" fill="none" stroke="#3b82f6" stroke-width="${fmt(stroke)}" stroke-dasharray="${fmt(4 * stroke)} ${fmt(3 * stroke)}" opacity="0.7"/>`);
   }
+  if (rooms && rooms.length) {
+    parts.push(`<g stroke="none" fill-opacity="0.35">`);
+    rooms.forEach((r, k) => {
+      parts.push(`<polygon fill="${ROOM_FILLS[k % ROOM_FILLS.length]}" points="${r.outline.map(([x, y]) => `${fmt(x)},${fmt(-y)}`).join(' ')}"/>`);
+    });
+    parts.push('</g>');
+  }
   parts.push(`<g stroke="#111" stroke-width="${fmt(2.5 * stroke)}" stroke-linecap="square">`);
   for (const s of segments) parts.push(`<line x1="${fmt(s.x0)}" y1="${fmt(-s.y0)}" x2="${fmt(s.x1)}" y2="${fmt(-s.y1)}"/>`);
   parts.push('</g>');
@@ -571,6 +580,14 @@ export function planSvg(segments, { trajectory = null, labelLength = 8, title = 
     parts.push(`<text x="${fmt(mx)}" y="${fmt(my)}" dy="${fmt(-0.6 * font)}" transform="rotate(${fmt(deg)} ${fmt(mx)} ${fmt(my)})">${s.length.toFixed(1)} m</text>`);
   }
   parts.push('</g>');
+  if (rooms && rooms.length) {
+    parts.push(`<g font-family="sans-serif" font-size="${fmt(0.8 * font)}" fill="#1e3a8a" text-anchor="middle">`);
+    for (const r of rooms) {
+      parts.push(`<text x="${fmt(r.x)}" y="${fmt(-r.y)}"><tspan x="${fmt(r.x)}" font-weight="bold">${r.name}</tspan>` +
+        `<tspan x="${fmt(r.x)}" dy="${fmt(font)}">${r.area.toFixed(1)} m²</tspan></text>`);
+    }
+    parts.push('</g>');
+  }
   // Scale bar: the largest of 1, 2, 5 x 10^k under a fifth of the width.
   const step = [1, 2, 5].flatMap(m => [1, 10, 100, 1000].map(p => m * p)).filter(v => v <= w / 5).sort((a, b) => b - a)[0] || 1;
   const bx = minX + pad / 2, by = -minY - pad / 3;
@@ -585,9 +602,17 @@ export function planSvg(segments, { trajectory = null, labelLength = 8, title = 
 // The same walls as a DXF (R12, metres): one LINE per segment on layer WALLS, its thickness the
 // wall's height (when known), so that a CAD program can show the walls standing.
 // layer: a segment's layer (WALLS); stacked: each wall at its height z (the storeys of a building).
-export function planDxf(segments, { layer = () => 'WALLS', stacked = false } = {}) {
+// rooms: their outlines as closed polylines on roomLayer (ROOMS), named (with the area) on its _NAMES.
+export function planDxf(segments, { layer = () => 'WALLS', stacked = false, rooms = null, roomLayer = () => 'ROOMS' } = {}) {
   const out = ['0', 'SECTION', '2', 'HEADER', '9', '$INSUNITS', '70', '6', '0', 'ENDSEC',
     '0', 'SECTION', '2', 'ENTITIES'];
+  for (const r of rooms || []) {
+    const z = stacked ? fmt(r.z || 0) : '0', name = roomLayer(r);
+    out.push('0', 'POLYLINE', '8', name, '66', '1', '10', '0', '20', '0', '30', z, '70', '1');
+    for (const [x, y] of r.outline) out.push('0', 'VERTEX', '8', name, '10', fmt(x), '20', fmt(y), '30', z);
+    out.push('0', 'SEQEND', '8', name);
+    out.push('0', 'TEXT', '8', `${name}_NAMES`, '10', fmt(r.x), '20', fmt(r.y), '30', z, '40', '0.3', '1', `${r.name} ${r.area.toFixed(1)} m2`);
+  }
   for (const s of segments) {
     out.push('0', 'LINE', '8', layer(s));
     if (s.height) out.push('39', fmt(s.height));  // thickness: CAD shows the wall extruded this high
