@@ -536,8 +536,10 @@ const ROOM_FILLS = ['#93c5fd', '#fcd34d', '#86efac', '#f9a8d4', '#c4b5fd', '#fdb
 // [x, y, ...]) and a scale bar over an optional background image ({href, minX, minY, maxX, maxY},
 // e.g. the map seen from above); walls at least `labelLength` long carry their length.
 // extent: {minX, minY, maxX, maxY} drawn at least (plans of one building's storeys at one scale).
-// rooms: [{name, area, x, y, outline: [[x, y], ...]}], drawn under the walls, named with their area.
-export function planSvg(segments, { trajectory = null, labelLength = 8, title = '', background = null, extent = null, rooms = null } = {}) {
+// rooms: [{name, area, x, y, outline: [[x, y], ...]}], drawn under the walls, named with their area;
+// openings: [{kind: 'door' | 'window', x0, y0, x1, y1}], gaps in the walls (a door with its leaf and
+// swing, a window as two thin lines).
+export function planSvg(segments, { trajectory = null, labelLength = 8, title = '', background = null, extent = null, rooms = null, openings = null } = {}) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   const grow = (x, y) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); };
   for (const s of segments) { grow(s.x0, s.y0); grow(s.x1, s.y1); }
@@ -571,6 +573,27 @@ export function planSvg(segments, { trajectory = null, labelLength = 8, title = 
   parts.push(`<g stroke="#111" stroke-width="${fmt(2.5 * stroke)}" stroke-linecap="square">`);
   for (const s of segments) parts.push(`<line x1="${fmt(s.x0)}" y1="${fmt(-s.y0)}" x2="${fmt(s.x1)}" y2="${fmt(-s.y1)}"/>`);
   parts.push('</g>');
+  if (openings && openings.length) {
+    const gap = [], marks = [];
+    for (const op of openings) {
+      const w = Math.hypot(op.x1 - op.x0, op.y1 - op.y0);
+      if (!(w > 0)) continue;
+      const ux = (op.x1 - op.x0) / w, uy = (op.y1 - op.y0) / w;
+      gap.push(`<line x1="${fmt(op.x0)}" y1="${fmt(-op.y0)}" x2="${fmt(op.x1)}" y2="${fmt(-op.y1)}"/>`);
+      if (op.kind === 'door') {
+        // The leaf open square to the wall at its start, and its swing to the other side.
+        const lx = op.x0 - uy * w, ly = op.y0 + ux * w;
+        marks.push(`<path stroke="#92400e" d="M${fmt(op.x0)},${fmt(-op.y0)} L${fmt(lx)},${fmt(-ly)} A${fmt(w)},${fmt(w)} 0 0 1 ${fmt(op.x1)},${fmt(-op.y1)}"/>`);
+      } else {
+        const d = 0.8 * stroke;
+        for (const k of [-1, 1]) {
+          marks.push(`<line stroke="#1d4ed8" x1="${fmt(op.x0 - k * uy * d)}" y1="${fmt(-(op.y0 + k * ux * d))}" x2="${fmt(op.x1 - k * uy * d)}" y2="${fmt(-(op.y1 + k * ux * d))}"/>`);
+        }
+      }
+    }
+    parts.push(`<g stroke="#fff" stroke-width="${fmt(3.5 * stroke)}">${gap.join('')}</g>`);
+    parts.push(`<g fill="none" stroke-width="${fmt(0.8 * stroke)}">${marks.join('')}</g>`);
+  }
   parts.push(`<g font-family="sans-serif" font-size="${fmt(font)}" fill="#b91c1c" text-anchor="middle">`);
   for (const s of segments) {
     if (s.length < labelLength) continue;
@@ -602,10 +625,18 @@ export function planSvg(segments, { trajectory = null, labelLength = 8, title = 
 // The same walls as a DXF (R12, metres): one LINE per segment on layer WALLS, its thickness the
 // wall's height (when known), so that a CAD program can show the walls standing.
 // layer: a segment's layer (WALLS); stacked: each wall at its height z (the storeys of a building).
-// rooms: their outlines as closed polylines on roomLayer (ROOMS), named (with the area) on its _NAMES.
-export function planDxf(segments, { layer = () => 'WALLS', stacked = false, rooms = null, roomLayer = () => 'ROOMS' } = {}) {
+// rooms: their outlines as closed polylines on roomLayer (ROOMS), named (with the area) on its _NAMES;
+// openings: a line each across the opening on openingLayer (DOORS, WINDOWS), at its bottom, as high
+// as it is.
+export function planDxf(segments, { layer = () => 'WALLS', stacked = false, rooms = null, roomLayer = () => 'ROOMS', openings = null,
+  openingLayer = (op) => (op.kind === 'door' ? 'DOORS' : 'WINDOWS') } = {}) {
   const out = ['0', 'SECTION', '2', 'HEADER', '9', '$INSUNITS', '70', '6', '0', 'ENDSEC',
     '0', 'SECTION', '2', 'ENTITIES'];
+  for (const op of openings || []) {
+    const z = fmt(stacked ? op.bottom : op.bottom - (op.z || 0));
+    out.push('0', 'LINE', '8', openingLayer(op), '39', fmt(op.top - op.bottom),
+      '10', fmt(op.x0), '20', fmt(op.y0), '30', z, '11', fmt(op.x1), '21', fmt(op.y1), '31', z);
+  }
   for (const r of rooms || []) {
     const z = stacked ? fmt(r.z || 0) : '0', name = roomLayer(r);
     out.push('0', 'POLYLINE', '8', name, '66', '1', '10', '0', '20', '0', '30', z, '70', '1');

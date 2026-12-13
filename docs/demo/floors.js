@@ -12,6 +12,7 @@
 
 import { sitePlan, planSvg, planDxf } from './site_plan.js';
 import { findRooms } from './rooms.js';
+import { findOpenings } from './openings.js';
 
 export const FLOOR_DEFAULTS = {
   cell: 0.5,        // m, columns
@@ -218,8 +219,11 @@ function storeyPlans(points, floors, o, options) {
     const rooms = findRooms(slice, f.z, walls, f.cells, o.cell, options.rooms).map((r, n) => ({
       name: String(n + 1), area: r.area, x: r.x + ox, y: r.y + oy, outline: r.outline.map(([x, y]) => [x + ox, y + oy]),
       z: f.z, height: Number.isFinite(f.ceiling) ? f.ceiling - f.z : null, storey: k }));
+    // Its doors and windows: the openings in these walls (openings.js).
+    const openings = findOpenings(slice, walls, f.z, f.ceiling, options.openings).map((op) => ({
+      ...op, x0: op.x0 + ox, x1: op.x1 + ox, y0: op.y0 + oy, y1: op.y1 + oy, z: f.z, storey: k }));
     const title = `${options.title || 'wall plan'}: storey ${k + 1} (floor at ${f.z.toFixed(2)} m)`;
-    return { z: f.z, top: k + 1 < floors.length ? floors[k + 1].z : Infinity, segments, rooms, title };
+    return { z: f.z, top: k + 1 < floors.length ? floors[k + 1].z : Infinity, segments, rooms, openings, title };
   });
   // Every storey drawn over the walls of all of them: one scale, one place on the page.
   const extent = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
@@ -228,8 +232,8 @@ function storeyPlans(points, floors, o, options) {
     extent.minY = Math.min(extent.minY, s.y0, s.y1); extent.maxY = Math.max(extent.maxY, s.y0, s.y1);
   }
   return plans.map(({ title, ...p }) => ({ ...p,
-    svg: planSvg(p.segments, { title, rooms: p.rooms, trajectory: options.trajectory || null, extent: Number.isFinite(extent.minX) ? extent : null }),
-    dxf: planDxf(p.segments, { rooms: p.rooms }) }));
+    svg: planSvg(p.segments, { title, rooms: p.rooms, openings: p.openings, trajectory: options.trajectory || null, extent: Number.isFinite(extent.minX) ? extent : null }),
+    dxf: planDxf(p.segments, { rooms: p.rooms, openings: p.openings }) }));
 }
 
 // All the storeys in one: an SVG of their plans side by side (the lowest first), and a DXF with a
@@ -249,6 +253,7 @@ export function storeysFiles(plans) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
     `<rect width="${width}" height="${height}" fill="#fff"/>${parts.join('')}</svg>`;
   const dxf = planDxf(plans.flatMap((p) => p.segments), { layer: (s) => `WALLS_${s.storey + 1}`, stacked: true,
-    rooms: plans.flatMap((p) => p.rooms || []), roomLayer: (r) => `ROOMS_${r.storey + 1}` });
+    rooms: plans.flatMap((p) => p.rooms || []), roomLayer: (r) => `ROOMS_${r.storey + 1}`,
+    openings: plans.flatMap((p) => p.openings || []), openingLayer: (op) => `${op.kind === 'door' ? 'DOORS' : 'WINDOWS'}_${op.storey + 1}` });
   return { svg, dxf };
 }

@@ -371,6 +371,39 @@ The rooms missed are mostly ones whose walls were not found (two rooms
 taken as one) or small rooms behind a narrow gap; ours include corridors
 and open areas, which the reference walls do not close in.
 
+**Doors and windows.** Each wall is also looked at face on: the storey's
+points within 20 cm of it, on 10 cm squares along it and up from its floor
+to its ceiling. A hole there, nearly rectangular, inside the wall, is an
+opening: standing on the floor, 0.6–2.5 m wide and at least 1.8 m high, a
+door; with a sill at least 0.3 m up and at least 0.4 m by 0.4 m, a window.
+A gap of 0.4–4 m between two walls in line (a window or door taller than
+the height the walls are found at parts the wall's line) is looked at the
+same way. Something in front of the wall (a cupboard) fills the hole, so it
+is not taken for one; a closed door, and a window whose glass the scanner
+saw, look like wall and are missed. On the plan a door is a gap with its
+leaf and swing, a window a gap with two thin lines; the DXF has a line
+across each on `DOORS` / `WINDOWS` (`DOORS_1`, … per storey) at its sill,
+as high as it is; the IFC has an `IfcOpeningElement` voiding the wall,
+filled by an `IfcDoor` or `IfcWindow` of its measured size (checked with
+IfcOpenShell: every wall voided by its openings). The logic is in
+`docs/demo/openings.js`; `node web/floors_check.mjs` finds the made-up
+building's door and window.
+
+Against the doors and windows of the ISPRS reference models (one of ours
+found when its centre is within 0.6 m of one of theirs):
+
+| Data set | Storey | Doors: reference / ours / found | Windows: reference / ours / found |
+|---|---|---|---|
+| TUB1 | 1 | 24 / 12 / 9 | 7 / 0 / 0 |
+| TUB2 | basement | 23 / 20 / 14 | 9 / 1 / 1 |
+| TUB2 | ground | 30 / 23 / 18 | 14 / 5 / 5 |
+| UoM | 1 | 14 / 3 / 2 | 0 / 2 / 0 |
+
+Three doors in four of ours are real, and about half the doors are found;
+most windows are missed (their glass, blinds or the light well behind them
+return points). A door found is 0.2 m narrower than the reference's (which
+counts the frame) and its centre within 0.2 m.
+
 ## Sections
 
 **Sections** (in **Drawings**) cut the map and save the cut as SVG or DXF:

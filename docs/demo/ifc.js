@@ -48,8 +48,10 @@ export function compoundAngle(deg) {
 // The IFC file (text) of the walls: segments [{x0, y0, x1, y1, z, height, storey}]. storeys: the
 // floor heights of a building of several storeys (a segment's `storey` indexes them); none, one.
 // rooms: [{name, area, outline: [[x, y], ...], z, height, storey}] as IfcSpace solids (their outline
-// from the floor up to the ceiling) with their net floor area.
-export function wallsIfc(segments, { thickness = 0.2, name = 'lidarslam scan', origin = null, timestamp = '1970-01-01T00:00:00', minHeight = 0.5, storeys = null, rooms = null } = {}) {
+// from the floor up to the ceiling) with their net floor area. openings: [{kind: 'door' | 'window',
+// x0, y0, x1, y1, bottom, top, storey}] as an IfcOpeningElement in the wall they lie on (voiding it)
+// filled by an IfcDoor or IfcWindow (on no wall, between two: the door or window alone).
+export function wallsIfc(segments, { thickness = 0.2, name = 'lidarslam scan', origin = null, timestamp = '1970-01-01T00:00:00', minHeight = 0.5, storeys = null, rooms = null, openings = null } = {}) {
   const lines = [];
   let id = 0;
   const add = (entity) => { lines.push(`#${++id}=${entity};`); return `#${id}`; };
@@ -87,7 +89,7 @@ export function wallsIfc(segments, { thickness = 0.2, name = 'lidarslam scan', o
   add(`IFCRELAGGREGATES(${guid('site-building')},$,$,$,${site},(${building}))`);
   add(`IFCRELAGGREGATES(${guid('building-storey')},$,$,$,${building},(${storeyIds.join(',')}))`);
 
-  const walls = levels.map(() => []);
+  const walls = levels.map(() => []), placed = [];
   segments.forEach((s, k) => {
     const length = Math.hypot(s.x1 - s.x0, s.y1 - s.y0);
     const height = Math.max(minHeight, s.height || 0);
@@ -104,7 +106,45 @@ export function wallsIfc(segments, { thickness = 0.2, name = 'lidarslam scan', o
     const bodyShape = add(`IFCSHAPEREPRESENTATION(${body},'Body','SweptSolid',(${solid}))`);
     const shape = add(`IFCPRODUCTDEFINITIONSHAPE($,$,(${axisShape},${bodyShape}))`);
     const at = levels.length > 1 ? Math.min(levels.length - 1, Math.max(0, s.storey | 0)) : 0;
-    walls[at].push(add(`IFCWALL(${guid(`wall ${k}`)},$,${stepString(`Wall ${k + 1}`)},${stepString(`${stepReal(length, 2)} m long, ${stepReal(height, 2)} m high (measured)`)},$,${placement},${shape},$,.STANDARD.)`));
+    const wall = add(`IFCWALL(${guid(`wall ${k}`)},$,${stepString(`Wall ${k + 1}`)},${stepString(`${stepReal(length, 2)} m long, ${stepReal(height, 2)} m high (measured)`)},$,${placement},${shape},$,.STANDARD.)`);
+    walls[at].push(wall);
+    placed.push({ s, at, wall, placement, length, ux: (s.x1 - s.x0) / length, uy: (s.y1 - s.y0) / length });
+  });
+  // Openings: each in the wall of its storey it lies on (within 5 cm of its line, inside its length).
+  (openings || []).forEach((op, k) => {
+    const width = Math.hypot(op.x1 - op.x0, op.y1 - op.y0), height = op.top - op.bottom;
+    if (!(width > 0.05) || !(height > 0.05)) return;
+    const at = levels.length > 1 ? Math.min(levels.length - 1, Math.max(0, op.storey | 0)) : 0;
+    const host = placed.find((w) => w.at === at && [[op.x0, op.y0], [op.x1, op.y1]].every(([x, y]) => {
+      const dx = x - w.s.x0, dy = y - w.s.y0, along = dx * w.ux + dy * w.uy;
+      return Math.abs(dx * w.uy - dy * w.ux) < 0.05 && along > -0.05 && along < w.length + 0.05;
+    }));
+    let where;
+    if (host) {
+      const start = (op.x0 - host.s.x0) * host.ux + (op.y0 - host.s.y0) * host.uy;
+      const end = (op.x1 - host.s.x0) * host.ux + (op.y1 - host.s.y0) * host.uy;
+      // In the wall's frame: from its start along it, at its height above the wall's foot.
+      where = add(`IFCLOCALPLACEMENT(${host.placement},${add(`IFCAXIS2PLACEMENT3D(${point3(Math.min(start, end), 0, op.bottom - (host.s.z || 0))},$,$)`)})`);
+    } else {
+      // Between walls (none to void): in its own frame, at its start, x along it.
+      const along = add(`IFCDIRECTION((${stepReal((op.x1 - op.x0) / width, 6)},${stepReal((op.y1 - op.y0) / width, 6)},0.))`);
+      where = add(`IFCLOCALPLACEMENT(${storeyPlacement},${add(`IFCAXIS2PLACEMENT3D(${point3(op.x0, op.y0, op.bottom)},${up},${along})`)})`);
+    }
+    const box = (depth, high) => {
+      const centre = add(`IFCAXIS2PLACEMENT2D(${point2(width / 2, 0)},$)`);
+      const profile = add(`IFCRECTANGLEPROFILEDEF(.AREA.,$,${centre},${stepReal(width)},${stepReal(depth)})`);
+      const solid = add(`IFCEXTRUDEDAREASOLID(${profile},${world},${up},${stepReal(high)})`);
+      return add(`IFCPRODUCTDEFINITIONSHAPE($,$,(${add(`IFCSHAPEREPRESENTATION(${body},'Body','SweptSolid',(${solid}))`)}))`);
+    };
+    const what = `${op.kind} ${k}|${[op.x0, op.y0, op.x1, op.y1, op.bottom, op.top].map((v) => stepReal(v, 3)).join(',')}`;
+    const opening = host ? add(`IFCOPENINGELEMENT(${guid(`${what} opening`)},$,${stepString(`Opening ${k + 1}`)},$,$,${where},${box(thickness + 0.2, height)},$,.OPENING.)`) : null;
+    if (host) add(`IFCRELVOIDSELEMENT(${guid(`${what} voids`)},$,$,$,${host.wall},${opening})`);
+    const size = `${stepReal(width, 2)} m wide, ${stepReal(height, 2)} m high (measured)`;
+    const fill = op.kind === 'door'
+      ? add(`IFCDOOR(${guid(what)},$,${stepString(`Door ${k + 1}`)},${stepString(size)},$,${add(`IFCLOCALPLACEMENT(${where},${world})`)},${box(0.05, height)},$,${stepReal(height)},${stepReal(width)},.DOOR.,$,$)`)
+      : add(`IFCWINDOW(${guid(what)},$,${stepString(`Window ${k + 1}`)},${stepString(size)},$,${add(`IFCLOCALPLACEMENT(${where},${world})`)},${box(0.05, height)},$,${stepReal(height)},${stepReal(width)},.WINDOW.,$,$)`);
+    if (host) add(`IFCRELFILLSELEMENT(${guid(`${what} fills`)},$,$,$,${opening},${fill})`);
+    walls[at].push(fill);
   });
   const spaces = levels.map(() => []);
   (rooms || []).forEach((r, k) => {

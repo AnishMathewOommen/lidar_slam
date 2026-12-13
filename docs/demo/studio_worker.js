@@ -1,9 +1,10 @@
 // The finishing tools' heavy work off the page's thread (the map can hold millions of points).
 //   in:  {tool: 'plan', points: Float32Array (transferred), trajectory: Float64Array [x, y, ...] | null, title}
-//   out: {segments, mainDirection, svg, dxf, rooms, floors: [{z, top, segments, rooms, svg, dxf}], storeys: {svg, dxf}}
+//   out: {segments, mainDirection, svg, dxf, rooms, openings, floors: [{z, top, segments, rooms, openings, svg, dxf}],
+//         storeys: {svg, dxf}}
 //        (floors and storeys: a building of several storeys, else [] and null; indoor: the walls of a
 //        building of one storey, found as a storey's; rooms: [{name, area, x, y, outline, z, height,
-//        storey}] of the building, rooms.js)
+//        storey}] of the building, rooms.js; openings: its doors and windows, openings.js)
 //                                                                    the wall plan (site_plan.js, floors.js)
 //   in:  {tool: 'stray', points, trajectory: Float64Array [x, y, z, ...] | null, level}
 //   out: {flags: Uint8Array}                                         stray points (noise_filter.js)
@@ -195,6 +196,7 @@ async function wallPlan(data) {
   if (!building.building) for (const s of plan.segments) { s.x0 += ox; s.x1 += ox; s.y0 += oy; s.y1 += oy; }
   // The rooms: of the building of one storey, else of every storey (none in a street).
   const rooms = building.building ? building.building.rooms : building.floors.flatMap((f) => f.rooms);
+  const openings = building.building ? building.building.openings : building.floors.flatMap((f) => f.openings);
   let background = null;
   const view = topView(points);
   if (view && typeof OffscreenCanvas !== 'undefined') {
@@ -207,9 +209,10 @@ async function wallPlan(data) {
   return {
     segments: plan.segments,
     mainDirection: plan.mainDirection,
-    svg: planSvg(plan.segments, { trajectory: data.trajectory, title: data.title || '', background, rooms }),
-    dxf: planDxf(plan.segments, { rooms }),
+    svg: planSvg(plan.segments, { trajectory: data.trajectory, title: data.title || '', background, rooms, openings }),
+    dxf: planDxf(plan.segments, { rooms, openings }),
     rooms,
+    openings,
     indoor: !!building.building,
     floors: building.floors,
     storeys: building.floors.length ? storeysFiles(building.floors) : null,

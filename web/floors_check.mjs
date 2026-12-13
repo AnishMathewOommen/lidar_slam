@@ -1,8 +1,8 @@
 // Checks the floors and per-storey wall plans (docs/demo/floors.js) on a made-up two-storey
 // building beside a sloping street with a tree: two floors found at their heights (not the street,
 // the tree's shade or a table top); each storey's plan holds the outer walls and its own inner wall,
-// not the other storey's, and its rooms (rooms.js) with their areas; a one-storey hall and the
-// street alone give no storeys.
+// not the other storey's, its rooms (rooms.js) with their areas, its door and window
+// (openings.js); a one-storey hall and the street alone give no storeys.
 //
 //   node web/floors_check.mjs
 import assert from 'node:assert/strict';
@@ -22,15 +22,17 @@ function scene({ storeys = 2, street = true, H = 2.8, building = true } = {}) {
     const floor = s * (H + SLAB);
     for (let x = 0.1; x < W; x += 0.1) for (let y = 0.1; y < D; y += 0.1) { add(x, y, floor); add(x, y, floor + H); }
   }
-  // Outer walls, full height.
-  for (let z = 0; z < (building ? top : 0); z += 0.1) {
-    for (let x = 0; x <= W; x += 0.1) { add(x, 0, z); add(x, D, z); }
-    for (let y = 0; y <= D; y += 0.1) { add(0, y, z); add(W, y, z); }
+  // Walls, a point every 5 cm (finer than the openings' 10 cm squares). Outer walls, full height
+  // (a window 2 m wide, 0.9 m to 2.1 m up, in the ground floor's at y = 0).
+  const window = (x, z) => x > 3 && x < 5 && z > 0.9 && z < 2.1;
+  for (let z = 0; z < (building ? top : 0); z += 0.05) {
+    for (let x = 0; x <= W; x += 0.05) { if (!window(x, z)) add(x, 0, z); add(x, D, z); }
+    for (let y = 0; y <= D; y += 0.05) { add(0, y, z); add(W, y, z); }
   }
   // Inner walls: across at x = 8 on the ground floor, along at y = 6 upstairs.
   // (A door 0.8 m wide, 2 m high, in the one at x = 8.)
-  if (building) for (let z = 0; z < H; z += 0.1) for (let y = 0; y <= D; y += 0.1) if (Math.abs(y - 6) > 0.4 || z > 2) add(8, y, z);
-  if (storeys > 1) for (let z = H + SLAB; z < 2 * H + SLAB; z += 0.1) for (let x = 0; x <= W; x += 0.1) add(x, 6, z);
+  if (building) for (let z = 0; z < H; z += 0.05) for (let y = 0; y <= D; y += 0.05) if (Math.abs(y - 6) > 0.4 || z > 2) add(8, y, z);
+  if (storeys > 1) for (let z = H + SLAB; z < 2 * H + SLAB; z += 0.05) for (let x = 0; x <= W; x += 0.05) add(x, 6, z);
   // A table on the ground floor (1.6 m x 0.8 m at 0.75 m).
   if (building) for (let x = 14; x < 15.6; x += 0.05) for (let y = 3; y < 3.8; y += 0.05) add(x, y, 0.75);
   if (street) {
@@ -139,6 +141,28 @@ const csv = roomsCsv(plans.flatMap((p) => p.rooms)).trim().split('\n');
 assert.equal(csv[0], 'storey,room,area_m2,floor_z,x,y');
 assert.equal(csv.length, 5);
 assert.ok(csv[3].startsWith('2,1,'), csv[3]);
+// Doors and windows (openings.js): the door in the wall at x = 8 and the window downstairs, on the
+// plan, in the DXF and in the IFC (voiding their walls); none upstairs.
+const [door, win] = ['door', 'window'].map((kind) => plans[0].openings.filter((op) => op.kind === kind));
+assert.equal(door.length, 1, `one door: ${JSON.stringify(plans[0].openings)}`);
+assert.ok(Math.abs(door[0].x0 - 8) < 0.15 && Math.abs((door[0].y0 + door[0].y1) / 2 - 6) < 0.15 &&
+  Math.abs(door[0].width - 0.8) < 0.25 && Math.abs(door[0].top - 2) < 0.15 && door[0].bottom === plans[0].z, `the door: ${JSON.stringify(door[0])}`);
+assert.equal(win.length, 1, 'one window');
+assert.ok(Math.abs((win[0].x0 + win[0].x1) / 2 - 4) < 0.15 && Math.abs(win[0].y0) < 0.15 && Math.abs(win[0].width - 2) < 0.25 &&
+  Math.abs(win[0].bottom - 0.9) < 0.15 && Math.abs(win[0].top - 2.1) < 0.15, `the window: ${JSON.stringify(win[0])}`);
+assert.equal(plans[1].openings.length, 0, `none upstairs: ${JSON.stringify(plans[1].openings)}`);
+assert.ok(plans[0].svg.includes('stroke="#92400e"') && plans[0].svg.includes('stroke="#1d4ed8"'), 'drawn on the plan');
+assert.ok(plans[0].dxf.includes('\nDOORS\n') && plans[0].dxf.includes('\nWINDOWS\n') && both.dxf.includes('\nDOORS_1\n'), 'in the DXF');
+const ifcOpen = wallsIfc(all, { storeys: plans.map((p) => p.z), openings: plans.flatMap((p) => p.openings) });
+// (The window parts the wall's line, so it lies between two walls: there alone, voiding none.)
+assert.equal(win[0].wall, -1, 'the window between two walls');
+assert.equal((ifcOpen.match(/IFCOPENINGELEMENT\(/g) || []).length, 1, 'an opening in the wall the door is in');
+assert.equal((ifcOpen.match(/IFCRELVOIDSELEMENT\(/g) || []).length, 1, 'voiding it');
+assert.ok(/IFCDOOR\(/.test(ifcOpen) && /IFCWINDOW\(/.test(ifcOpen) && (ifcOpen.match(/IFCRELFILLSELEMENT\(/g) || []).length === 1, 'a door filling it, and the window');
+assert.ok(ifcOpen.split('\n').some((l) => l.includes('IFCRELCONTAINEDINSPATIALSTRUCTURE(') && (l.match(/#\d+/g) || []).length === plans[0].segments.length + 4), 'both in the storey');  // itself, the walls, the two, the storey
+const ids = new Set([...ifcOpen.matchAll(/^#(\d+)=/gm)].map((m) => Number(m[1])));
+assert.ok([...ifcOpen.matchAll(/#(\d+)/g)].every((m) => ids.has(Number(m[1]))), 'every reference defined');
+
 const ifcRooms = wallsIfc(all, { storeys: plans.map((p) => p.z), rooms: plans.flatMap((p) => p.rooms) });
 assert.equal((ifcRooms.match(/IFCSPACE\(/g) || []).length, 4, 'an IfcSpace per room');
 assert.equal(hall.building.rooms.length, 2, 'the hall\'s rooms');
@@ -146,4 +170,5 @@ assert.equal(buildingPlans(scene({ building: false })).floors.length, 0);
 
 console.log(`floors OK: floors at ${floors.map((f) => f.z.toFixed(2)).join(' and ')} m (${floors.map((f) => f.area.toFixed(0)).join(', ')} m²); ` +
   `storey plans of ${plans.map((p) => p.segments.length).join(' and ')} walls with their own inner walls; ` +
-  `rooms of ${plans.map((p) => areas(p).map((a) => a.toFixed(1)).join(' + ')).join(' / ')} m²; one storey gives none`);
+  `rooms of ${plans.map((p) => areas(p).map((a) => a.toFixed(1)).join(' + ')).join(' / ')} m²; ` +
+  `a door ${door[0].width.toFixed(1)} x ${(door[0].top - door[0].bottom).toFixed(1)} m and a window ${win[0].width.toFixed(1)} x ${(win[0].top - win[0].bottom).toFixed(1)} m; one storey gives none`);
