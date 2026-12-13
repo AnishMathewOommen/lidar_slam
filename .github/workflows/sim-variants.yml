@@ -1,0 +1,102 @@
+name: sim-variants
+
+# LiDAR scans simulated from a Gaussian splat of a real drive, on the recorded path and 1 m to either side, with an
+# exactly known ground truth (scripts/sim_variants/README.md). Each variant goes through the ROS-free
+# `python3 -m lidarslam map`; its odometry ATE against the truth must stay within the contract's tolerance.
+# The pinned archive's URL comes from the repository variable SIM_VARIANTS_URL; without it, or without the
+# contract's sha256, the job only reports that the data is not configured.
+
+on:
+  schedule:
+    - cron: '41 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sim-variants-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  kitti0018-e:
+    name: simulated variants (KITTI 0018 segment e)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      CXXFLAGS: -g1
+      CONTRACT: configs/sim_variants/kitti0018_e_v1.json
+      DATA_URL: ${{ vars.SIM_VARIANTS_URL }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Data configured?
+        id: data
+        shell: bash
+        run: |
+          sha="$(python3 -c "import json,os;print(json.load(open(os.environ['CONTRACT']))['archive']['sha256'])")"
+          if [[ -z "${DATA_URL}" || -z "${sha}" ]]; then
+            echo "configured=false" >> "${GITHUB_OUTPUT}"
+            echo "## Simulated variants: data not configured (SIM_VARIANTS_URL or the contract's sha256 is empty)" \
+              >> "${GITHUB_STEP_SUMMARY}"
+          else
+            echo "configured=true" >> "${GITHUB_OUTPUT}"
+            echo "sha=${sha}" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Download and verify the pinned archive
+        if: steps.data.outputs.configured == 'true'
+        shell: bash
+        run: |
+          mkdir -p "${RUNNER_TEMP}/variants"
+          curl -fL --retry 3 -o "${RUNNER_TEMP}/variants.tar.gz" "${DATA_URL}"
+          echo "${{ steps.data.outputs.sha }}  ${RUNNER_TEMP}/variants.tar.gz" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/variants.tar.gz" -C "${RUNNER_TEMP}/variants"
+
+      - name: Install build dependencies (Ubuntu packages only, no ROS)
+        if: steps.data.outputs.configured == 'true'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake libeigen3-dev libpcl-dev libg2o-dev libzstd-dev \
+            libtbb-dev robin-map-dev python3-venv
+
+      - name: pip install the Python package
+        if: steps.data.outputs.configured == 'true'
+        shell: bash
+        run: |
+          python3 -m venv "${RUNNER_TEMP}/venv"
+          "${RUNNER_TEMP}/venv/bin/pip" install ./lidarslam_core scipy
+
+      - name: Map every variant and judge it against the exact truth
+        if: steps.data.outputs.configured == 'true'
+        shell: bash
+        run: |
+          "${RUNNER_TEMP}/venv/bin/python" scripts/sim_variants/check_variants.py "${CONTRACT}" \
+            "${RUNNER_TEMP}/variants" output/sim-variants --markdown output/sim-variants/summary.md
+
+      - name: Publish summary
+        if: always() && steps.data.outputs.configured == 'true'
+        shell: bash
+        run: |
+          if [[ -f output/sim-variants/summary.md ]]; then
+            cat output/sim-variants/summary.md >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+      - name: Upload trajectories and logs
+        if: always() && steps.data.outputs.configured == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: sim-variants-kitti0018-e
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            output/sim-variants/summary.md
+            output/sim-variants/*.log
+            output/sim-variants/*/odometry_tum.txt
+            output/sim-variants/*/trajectory_optimized.tum
