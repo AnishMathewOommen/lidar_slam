@@ -6,6 +6,7 @@
 // - the sensor and settings;
 // - the GNSS origin;
 // - the ground control points: each point's residual and the RMSE of the control and check points;
+// - the rooms with their areas, and the doors and windows (when a wall plan was made);
 // - what the Autoware export holds.
 // The page gathers the values and renders the images (index.html); this builds the text, in the
 // page's language, for the HTML page here and for the PDF (report_pdf.js).
@@ -15,6 +16,8 @@
 //       stats: { scans, seconds, distance, points, submaps, loops, drift }, quality: { verdict, profile?, lines[] } | null,
 //       issues: [{ text, next, image }], overview (data URL) | null, origin: { latitude, longitude } | null,
 //       autoware: { lanes, width, speed } | null,
+//       plan: { storeys, rooms: [{ storey, name, area }], doors, windows } | null (the wall plan's rooms
+//         (rooms.js) and doors and windows (openings.js), when a plan was made of the map as it is),
 //       gcp: { name, applied, northFirst, controls, checks, control, check, yaw, scalePpm,
 //         residuals: [{ name, check, de, dn, dz, horizontal }], unpicked: [name] } | null }
 //       (gcp: fitGcp's result in gcp.js, metres and radians)
@@ -72,6 +75,8 @@ export function reportContent(data, t, lang = 'en') {
 
   if (data.gcp) sections.push({ heading: t('gcp_title'), blocks: gcpBlocks(data.gcp, t) });
 
+  if (data.plan) sections.push({ heading: t('rep_rooms'), blocks: planBlocks(data.plan, t, lang) });
+
   if (data.autoware) {
     sections.push({ heading: t('rep_autoware'), blocks: [{ kind: 'text', text: t('rep_autoware_text', {
       lanes: data.autoware.lanes, width: data.autoware.width, speed: data.autoware.speed }) }] });
@@ -88,6 +93,31 @@ export function reportContent(data, t, lang = 'en') {
     footer: `${t('rep_footer')} — https://rsasaki0109.github.io/lidar_slam/`,
     sections,
   };
+}
+
+// The rooms section: how many rooms, doors and windows, the floor area of each storey, and each
+// room's area (the largest first in each storey, as named on the plan), at most MAX_ROOMS of them.
+const MAX_ROOMS = 60;
+function planBlocks(p, t, lang) {
+  const rooms = p.rooms || [];
+  const number = (v) => Number(v).toLocaleString(lang === 'ja' ? 'ja-JP' : 'en-US', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+  const total = rooms.reduce((sum, r) => sum + Number(r.area), 0);
+  const blocks = [{ kind: 'text', text: t('rep_rooms_text', { n: rooms.length, area: number(total), doors: p.doors || 0, windows: p.windows || 0 }) }];
+  const storeys = Math.max(1, p.storeys | 0);
+  if (storeys > 1) {
+    blocks.push({ kind: 'rows', rows: Array.from({ length: storeys }, (_, k) => {
+      const own = rooms.filter((r) => (r.storey | 0) === k);
+      return [t('rep_storey', { k: k + 1 }), t('rep_storey_value', { n: own.length, area: number(own.reduce((sum, r) => sum + Number(r.area), 0)) })];
+    }) });
+  }
+  if (rooms.length) {
+    blocks.push({ kind: 'rows', small: true, rows: rooms.slice(0, MAX_ROOMS).map((r) => [
+      storeys > 1 ? t('rep_room_in', { k: (r.storey | 0) + 1, name: String(r.name) }) : t('rep_room', { name: String(r.name) }),
+      `${number(r.area)} m²`]) });
+    if (rooms.length > MAX_ROOMS) blocks.push({ kind: 'note', text: t('rep_rooms_more', { n: rooms.length - MAX_ROOMS }) });
+  }
+  blocks.push({ kind: 'note', text: t('rep_rooms_note') });
+  return blocks;
 }
 
 // The GCP section: the fit, each point's residual (X and Y as the points were given) and whether

@@ -1928,7 +1928,7 @@ function reportData() {
       loops: stats.loops ? loopCount : null, drift: maxLoopCorrection, voxel: mapVoxel,
     },
     quality: qualityReport ? { verdict: qualityVerdict(qualityReport), profile: QUALITY_PROFILE.name, lines: [...$('quality-lines').querySelectorAll('li')].map((li) => li.textContent) } : null,
-    issues, overview, origin: g && g.valid ? g.origin : null, autoware,
+    issues, overview, origin: g && g.valid ? g.origin : null, autoware, plan: reportPlan(),
     gcp: gcpFit && gcpFit.valid ? { ...gcpFit, name: gcpName, applied: $('gcp-apply').checked, northFirst: $('gcp-north').checked,
       unpicked: gcpPairs.filter((p) => !p.map).map((p) => p.name) } : null,
   };
@@ -3090,8 +3090,7 @@ $('speed').onchange = () => worker.postMessage({ type: 'speed', speed: Number($(
 async function savePlan(kind) {
   const geo = georef();
   const placed = geo && geo.valid ? geo : null;
-  const state = JSON.stringify([mapRevision, pointCount, fullMap ? fullMap.count : 0, editHistory.length,
-    placed ? [placed.yaw, placed.tx, placed.ty, placed.tz || 0] : null]);
+  const state = planState(placed);
   for (const id of ['plan-svg', 'plan-dxf', 'plan-ifc', 'plan-rooms']) $(id).disabled = true;
   $('plan-note').textContent = t('plan_running');
   try {
@@ -3126,6 +3125,25 @@ async function savePlan(kind) {
   } finally {
     for (const id of ['plan-svg', 'plan-dxf', 'plan-ifc', 'plan-rooms']) $(id).disabled = false;
   }
+}
+// What the wall plan depends on: the map as edited, and where it is placed.
+function planState(placed) {
+  return JSON.stringify([mapRevision, pointCount, fullMap ? fullMap.count : 0, editHistory.length,
+    placed ? [placed.yaw, placed.tx, placed.ty, placed.tz || 0] : null]);
+}
+// The report's rooms, doors and windows: those of the plan chosen, when one was made of the map as
+// it is (saving a plan makes it; the report does not wait for one).
+function reportPlan() {
+  const geo = georef();
+  if (!planCache || planCache.state !== planState(geo && geo.valid ? geo : null)) return null;
+  const chosen = chosenPlan(planCache.plan);
+  const rooms = chosenRooms(chosen.plan, chosen.floor, chosen.floors);
+  const openings = chosenRooms(chosen.plan, chosen.floor, chosen.floors, 'openings');
+  if (!rooms.length && !openings.length) return null;
+  const doors = openings.filter((op) => op.kind === 'door').length;
+  const storeys = chosen.floor ? 1 : chosen.floors ? chosen.floors.length : 1;
+  return { storeys, doors, windows: openings.length - doors,
+    rooms: rooms.map((r) => ({ storey: chosen.floor ? 0 : r.storey | 0, name: r.name, area: r.area })) };
 }
 // The rooms (or the doors and windows: what = 'openings') of the plan chosen: a storey's, all the
 // storeys', or the building's.

@@ -228,6 +228,9 @@ install, and holds:
 - what may have gone wrong while mapping, with a close-up of each place;
 - the LiDAR model and the settings used;
 - the GNSS origin with a link to OpenStreetMap;
+- the rooms with their areas (each storey's total, then each room as numbered
+  on the plan, at most 60), and how many doors and windows, once a wall plan
+  of the map as it is was made in **Drawings** (of the storey chosen there);
 - what the Autoware export holds.
 
 To show it on a phone, use **Save the report as PDF**: the same report as an A4
