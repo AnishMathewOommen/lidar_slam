@@ -3229,6 +3229,7 @@ const editable = (plan) => !!plan && (plan.indoor || (plan.floors || []).length 
 function setWallEdit(mode) {
   wallEdit = mode && phase === 'done' && planCache && editable(planCache.base) ? mode : null;
   wallStart = null;
+  wallDraft.visible = wallDraftEnds.visible = false;
   if (wallEdit) {
     if (measureMode) setMeasureMode(false);
     if (boxMode) setBoxMode(false);
@@ -3297,31 +3298,99 @@ function projectWallEdits() {
   if (planCache && planCache.edits.length && planCache.state === planState(placed)) return planCache.edits.map((e) => editTo(e, placed));
   return restoredWallEdits;
 }
-// A click on the map while adding or removing walls (p: map frame).
-function editWallAt(p) {
+// Where a click or the pointer is on the storey's floor (the plane the walls stand on; a wall's foot
+// is on it), in the saved frame, with the storey: {x, y, storey, floor, chosen} or null.
+function onFloorAt(e) {
   const geo = georef();
   const placed = geo && geo.valid ? geo : null;
-  const [x, y] = placed ? placePoint(placed, p[0], p[1], p[2]) : p;
   const chosen = chosenPlan(planCache.plan);
   const storey = chosen.floor ? chosen.floors.indexOf(chosen.floor) : chosen.floors ? -1 : 0;
+  const floor = chosen.floor || planCache.plan;
+  const z = Number.isFinite(floor.z) ? floor.z : (chosen.segments[0] || { z: 0 }).z;
+  const b = renderer.domElement.getBoundingClientRect();
+  camera.updateMatrixWorld();
+  world.updateMatrixWorld();
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2), camera);
+  // In the map's frame (the world group's), the plane at the floor's height there.
+  const inverse = new THREE.Matrix4().copy(world.matrixWorld).invert();
+  const o = ray.ray.origin.clone().applyMatrix4(inverse), d = ray.ray.direction.clone().transformDirection(inverse);
+  const zMap = z - ((placed && placed.tz) || 0);
+  if (Math.abs(d.z) < 1e-6) return null;
+  const u = (zMap - o.z) / d.z;
+  if (!(u > 0)) return null;
+  const [x, y] = placed ? placePoint(placed, o.x + u * d.x, o.y + u * d.y, zMap) : [o.x + u * d.x, o.y + u * d.y];
+  return { x, y, z, storey, floor, chosen, placed };
+}
+// A new wall's end, snapped: to a wall's end within WALL_SNAP m, else (its second end) square to the
+// plan (the longest wall's direction, every 90°) within WALL_SQUARE_DEG. {x, y, snapped: 'end' | 'square' | null}
+const WALL_SNAP = 0.4, WALL_SQUARE_DEG = 7;
+function snapWallEnd(x, y, segments, start) {
+  let best = null, bestD = WALL_SNAP;
+  for (const w of segments) {
+    for (const [ex, ey] of [[w.x0, w.y0], [w.x1, w.y1]]) {
+      const dd = Math.hypot(x - ex, y - ey);
+      if (dd < bestD) { bestD = dd; best = [ex, ey]; }
+    }
+  }
+  if (best) return { x: best[0], y: best[1], snapped: 'end' };
+  if (start && segments.length) {
+    const longest = segments.reduce((a, w) => (Math.hypot(w.x1 - w.x0, w.y1 - w.y0) > Math.hypot(a.x1 - a.x0, a.y1 - a.y0) ? w : a));
+    const main = Math.atan2(longest.y1 - longest.y0, longest.x1 - longest.x0);
+    const dx = x - start[0], dy = y - start[1], L = Math.hypot(dx, dy);
+    if (L > 0.1) {
+      const a = Math.atan2(dy, dx), q = Math.PI / 2;
+      const k = Math.round((a - main) / q), target = main + k * q;
+      if (Math.abs(a - target) <= WALL_SQUARE_DEG * Math.PI / 180) {
+        return { x: start[0] + L * Math.cos(target), y: start[1] + L * Math.sin(target), snapped: 'square' };
+      }
+    }
+  }
+  return { x, y, snapped: null };
+}
+// The wall being drawn: its first end and a line to the pointer (map frame, over everything).
+const wallDraft = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xfbbf24, depthTest: false }));
+const wallDraftEnds = new THREE.Points(wallDraft.geometry, new THREE.PointsMaterial({ color: 0xfbbf24, size: 10, sizeAttenuation: false, depthTest: false }));
+wallDraft.renderOrder = wallDraftEnds.renderOrder = 5;
+world.add(wallDraft, wallDraftEnds);
+function drawWallDraft(ends, placed, z) {
+  const zMap = z - ((placed && placed.tz) || 0) + 0.02;
+  const xyz = ends.flatMap(([x, y]) => {
+    const [mx, my] = placed ? unplacePoint(placed, x, y, z) : [x, y];
+    return [mx, my, zMap];
+  });
+  wallDraft.geometry.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(xyz), 3));
+  wallDraft.geometry.computeBoundingSphere();
+  wallDraft.visible = wallDraftEnds.visible = ends.length > 0;
+}
+// A click on the map while adding or removing walls.
+function editWallAt(e) {
+  const at = onFloorAt(e);
+  if (!at) {
+    $('plan-note').textContent = t('measure_miss');
+    return;
+  }
+  const { storey, floor, chosen, placed } = at;
   if (storey < 0) {
     $('plan-note').textContent = t('plan_edit_storey');
     return;
   }
-  const floor = chosen.floor || planCache.plan;
   if (wallEdit === 'add') {
+    const end = snapWallEnd(at.x, at.y, chosen.segments, wallStart);
     if (!wallStart) {
-      wallStart = [x, y];
+      wallStart = [end.x, end.y];
+      drawWallDraft([wallStart], placed, at.z);
       $('plan-note').textContent = t('plan_add_next');
       return;
     }
     const [x0, y0] = wallStart;
     wallStart = null;
-    if (Math.hypot(x - x0, y - y0) < 0.3) return;
-    const z = Number.isFinite(floor.z) ? floor.z : (chosen.segments[0] || { z: 0 }).z;
-    planCache.edits.push({ op: 'add', storey, x0, y0, x1: x, y1: y, z, height: floor.height || 2.5 });
+    drawWallDraft([], placed, at.z);
+    if (Math.hypot(end.x - x0, end.y - y0) < 0.3) return;
+    planCache.edits.push({ op: 'add', storey, x0, y0, x1: end.x, y1: end.y, z: at.z, height: floor.height || 2.5 });
   } else {
     // The wall nearest the click, within 0.7 m.
+    const { x, y } = at;
     let best = null, bestD = 0.7;
     for (const w of chosen.segments) {
       const dx = w.x1 - w.x0, dy = w.y1 - w.y0, len2 = dx * dx + dy * dy;
@@ -3337,13 +3406,25 @@ function editWallAt(p) {
   }
   replanWalls();
 }
-let wallDown = null;
+let wallDown = null, draftFrame = 0;
 renderer.domElement.addEventListener('pointerdown', (e) => { wallDown = wallEdit ? [e.clientX, e.clientY] : null; });
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (!wallEdit || !wallDown || Math.hypot(e.clientX - wallDown[0], e.clientY - wallDown[1]) > 5) return;
-  const p = pickAt(e);
-  if (p) editWallAt(p);
-  else $('plan-note').textContent = t('measure_miss');
+  editWallAt(e);
+});
+// The line follows the pointer (once a frame), snapped as the click would be; its length on the note.
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (wallEdit !== 'add' || !wallStart || draftFrame) return;
+  draftFrame = requestAnimationFrame(() => {
+    draftFrame = 0;
+    if (wallEdit !== 'add' || !wallStart) return;
+    const at = onFloorAt(e);
+    if (!at || at.storey < 0) return;
+    const end = snapWallEnd(at.x, at.y, at.chosen.segments, wallStart);
+    drawWallDraft([wallStart, [end.x, end.y]], at.placed, at.z);
+    $('plan-note').textContent = t('plan_add_length', { m: Math.hypot(end.x - wallStart[0], end.y - wallStart[1]).toFixed(2) }) +
+      (end.snapped ? ' ' + t(end.snapped === 'end' ? 'plan_snap_end' : 'plan_snap_square') : '');
+  });
 });
 $('plan-floor').onchange = () => {
   applyHeightPreview();

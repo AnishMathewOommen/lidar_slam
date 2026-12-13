@@ -289,6 +289,9 @@ const UI = {
   plan_remove_on: { en: 'Removing walls: click one', ja: '壁を消す：壁をクリック' },
   plan_undo: { en: 'Undo', ja: '元に戻す' },
   plan_add_next: { en: 'Now click the other end of the wall.', ja: '壁のもう一方の端をクリックしてください。' },
+  plan_add_length: { en: 'The wall: {m} m.', ja: '壁の長さ {m} m。' },
+  plan_snap_end: { en: '(on a wall’s end)', ja: '（壁の端に合わせています）' },
+  plan_snap_square: { en: '(square to the plan)', ja: '（平面図の向きに合わせています）' },
   plan_edit_storey: { en: 'Choose a storey above to edit its walls.', ja: '壁を直す階を上で選んでください。' },
   plan_edit_miss: { en: 'No wall there (within 0.7 m of the click).', ja: 'そこに壁はありません（クリックから 0.7 m 以内）。' },
   plan_edited: {
