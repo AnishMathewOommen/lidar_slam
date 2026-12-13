@@ -15,7 +15,8 @@ from typing import Any, Callable
 
 from lidarslam import _core
 from lidarslam.io import NAV_SAT_FIX, ODOMETRY, POINT_CLOUD2, SensorLog
-from lidarslam.params import load_parameters as _load_parameters
+from lidarslam.params import (
+    load_parameters as _load_parameters, overridden_names, warn_unread_overrides)
 
 NODE_NAME = 'graph_based_slam'
 
@@ -33,6 +34,7 @@ def run(log_path: str | Path, params: dict[str, Any], out_dir: str | Path | None
     ``log_path`` and, when given, ``output_dir`` to ``out_dir``. ``log(level, message)``
     receives the runner's messages (default: stderr).
     """
+    overrides = overridden_names(params)
     params = dict(params)
     params['bag_path'] = str(log_path)
     if out_dir is not None:
@@ -42,6 +44,7 @@ def run(log_path: str | Path, params: dict[str, Any], out_dir: str | Path | None
     pipeline = _core.BackendPipeline(params, log)
     if not pipeline.configure():
         raise RuntimeError('the backend could not be configured (see its log)')
+    warn_unread_overrides(overrides, pipeline.requested_parameters, log)
     counts = {'odometry': 0, 'clouds': 0, 'gnss_fixes': 0}
     with SensorLog(log_path) as sensor_log:
         types = {t.name: t.msgtype for t in sensor_log.topics()}

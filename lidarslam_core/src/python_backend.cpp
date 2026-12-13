@@ -322,6 +322,7 @@ public:
   }
 
   const graphslam::offline::OfflinePipeline & pipeline() const {return *pipeline_;}
+  const graphslam::offline::Parameters & parameters() const {return parameters_;}
 
 private:
   graphslam::offline::Parameters parameters_;
@@ -874,6 +875,12 @@ void bind_backend(py::module_ & m)
   .def("configure", &BackendPipeline::configure,
     "Reads the parameters and activates the loop registration; False (after logging why) when "
     "that fails.")
+  .def_property_readonly("requested_parameters", [](const BackendPipeline & b) {
+      return std::vector<std::string>(
+        b.parameters().requested().begin(), b.parameters().requested().end());
+    },
+    "The parameter names the backend has asked for, sorted (after configure(): all of them). A "
+    "parameter of params that is not among them has no effect.")
   .def_property_readonly("input_path", [](const BackendPipeline & b) {
       return b.pipeline().inputPath();
     })

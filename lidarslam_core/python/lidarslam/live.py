@@ -30,6 +30,7 @@ from lidarslam import _core
 from lidarslam.io import IMU, NAV_SAT_FIX, POINT_CLOUD2, SensorLog
 from lidarslam.mapping import deskewed_cloud, odometry_message
 from lidarslam.odometry import make_driver
+from lidarslam.params import overridden_names, warn_unread_overrides
 from lidarslam.store import SessionRefused, Store
 
 # An update whose submaps stand more than this far above or below the stored sessions' (95th
@@ -109,6 +110,7 @@ class Session:
         self.out.mkdir(parents=True, exist_ok=True)
         odometry_params = dict(odometry_params)
         odometry_params['publish_deskewed_scan'] = True
+        overrides = overridden_names(backend_params)
         backend_params = dict(backend_params)
         extrinsic = odometry_params.get('extrinsic_lidar2base_quat_xyzw_xyz')
         if extrinsic is not None:
@@ -169,6 +171,7 @@ class Session:
         self._pipeline = _core.BackendPipeline(backend_params, log)
         if not self._pipeline.configure():
             raise RuntimeError('the backend could not be configured (see its log)')
+        warn_unread_overrides(overrides, self._pipeline.requested_parameters, log)
         self._on_pose = on_pose
         self._pipeline.set_live_pose_listener(self._pose)
         if self._store is not None:

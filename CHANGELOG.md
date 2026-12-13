@@ -463,6 +463,10 @@
 
 ### Changed
 
+- `python -m lidarslam backend|map|live -p NAME:=VALUE` warns about a name the backend never
+  reads instead of ignoring it without a word, with the closest parameter names. A node-qualified
+  name (`graph_based_slam:threshold_loop_closure_score`) is the common case: `-p` takes the bare
+  name, as in ROS 2. `BackendPipeline.requested_parameters` lists the names the backend asked for.
 - KITTI parameters (`lidarslam_kitti_velodyne.yaml`): loop registration uses `SMALL_GICP` with
   `gicp_max_correspondence_distance: 3.0` instead of NDT at 1 m. Late in KITTI 05 the odometry has
   drifted over 4 m, mostly in height, and NDT never converged on the revisits from there: the end of
