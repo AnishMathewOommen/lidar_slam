@@ -12,7 +12,7 @@
 
 export const ROOM_DEFAULTS = {
   cell: 0.1, layer: 0.1, reach: 1.0, wallHalf: 0.03, door: 0.9, close: 0.2, maxHole: 4, minCore: 0.5, minArea: 1.5, simplify: 0.12,
-  solid: 5, solidFrom: 1.0, solidTo: 1.9, ceilingFrom: 1.9, ceilingShare: 0.3,
+  solid: 5, solidFrom: 1.0, solidTo: 1.9, removed: null, removedHalf: 0.25, ceilingFrom: 1.9, ceilingShare: 0.3,
 };
 
 const SQRT2 = Math.SQRT2;
@@ -179,19 +179,21 @@ export function findRooms(points, z, segments, floorCells, floorCell, options = 
   const shrunk = distanceTo(Uint8Array.from(dilated, (v) => 1 - v), W, H);
   const floor = new Uint8Array(W * H);
   for (let c = 0; c < W * H; c++) floor[c] = shrunk[c] > close && near[c] ? 1 : 0;
-  // The walls cut it.
-  const wall = new Uint8Array(W * H);
-  const half = o.wallHalf + o.cell / 2;
-  for (const s of segments) {
+  // The cells within `half` of a segment, each given to fn.
+  const raster = (s, half, fn) => {
     const dx = s.x1 - s.x0, dy = s.y1 - s.y0, len2 = dx * dx + dy * dy;
     const ax = Math.floor((Math.min(s.x0, s.x1) - half - x0) / o.cell), bx = Math.ceil((Math.max(s.x0, s.x1) + half - x0) / o.cell);
     const ay = Math.floor((Math.min(s.y0, s.y1) - half - y0) / o.cell), by = Math.ceil((Math.max(s.y0, s.y1) + half - y0) / o.cell);
     for (let cy = Math.max(0, ay); cy <= Math.min(H - 1, by); cy++) for (let cx = Math.max(0, ax); cx <= Math.min(W - 1, bx); cx++) {
       const px = x0 + (cx + 0.5) * o.cell, py = y0 + (cy + 0.5) * o.cell;
       const t = len2 > 0 ? Math.max(0, Math.min(1, ((px - s.x0) * dx + (py - s.y0) * dy) / len2)) : 0;
-      if (Math.hypot(px - s.x0 - t * dx, py - s.y0 - t * dy) <= half) wall[cy * W + cx] = 1;
+      if (Math.hypot(px - s.x0 - t * dx, py - s.y0 - t * dy) <= half) fn(cy * W + cx);
     }
-  }
+  };
+  // The walls cut it.
+  const wall = new Uint8Array(W * H);
+  const half = o.wallHalf + o.cell / 2;
+  for (const s of segments) raster(s, half, (c) => { wall[c] = 1; });
   for (let c = 0; c < W * H; c++) if (wall[c]) floor[c] = 0;
   // Holes in the floor (under furniture) that the floor and walls close in.
   const maxHole = o.maxHole / (o.cell * o.cell);
@@ -212,6 +214,12 @@ export function findRooms(points, z, segments, floorCells, floorCell, options = 
       if (c >= 0 && hits[c] < 65535) hits[c]++;
     }
     for (let c = 0; c < W * H; c++) if (hits[c] >= o.solid && near[c] && !wall[c]) solid[c] = 1;
+  }
+  // Walls removed by hand (o.removed: segments): what stands there no longer parts rooms, and the floor
+  // under it is theirs.
+  for (const sg of o.removed || []) {
+    raster(sg, o.removedHalf + o.cell / 2, (c) => { solid[c] = 0; });
+    raster(sg, half, (c) => { if (near[c] && !wall[c]) floor[c] = 1; });
   }
   const open = Uint8Array.from(floor, (v, c) => (v && !solid[c] ? 1 : 0));
   // The cores, apart at doorways; each grown back over the open floor (nearest core first), then

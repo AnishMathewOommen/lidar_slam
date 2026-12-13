@@ -186,14 +186,18 @@ function onFloor(s, area, cell, share) {
 
 // A building's plans: {floors: a plan per storey (two storeys or more, else []), building: the plan
 // of a building of one storey (else null)}.
+// found: the floors (findFloors with their cells), when already found for these points; walls: each
+// storey's walls (in the plans' frame: moved by `offset`) in place of the ones found (a plan edited by
+// hand): its rooms, doors and windows are found again in them; removed: each storey's walls taken away
+// by hand (what stands there then parts no rooms). The floors found are kept on the result.
 export function buildingPlans(points, options = {}) {
   const o = { ...FLOOR_DEFAULTS, ...STOREY_DEFAULTS, ...options };
-  const floors = findFloors(points, { ...o, withCells: true });
+  const floors = options.found || findFloors(points, { ...o, withCells: true });
   if (floors.length === 1 && floors[0].share >= o.buildingShare) {
     const [plan] = storeyPlans(points, floors, o, options);
-    return { floors: [], building: plan };
+    return { floors: [], building: plan, found: floors };
   }
-  return { floors: floors.length < 2 ? [] : storeyPlans(points, floors, o, options), building: null };
+  return { floors: floors.length < 2 ? [] : storeyPlans(points, floors, o, options), building: null, found: floors };
 }
 export const floorPlans = (points, options = {}) => buildingPlans(points, options).floors;
 
@@ -210,22 +214,32 @@ function storeyPlans(points, floors, o, options) {
     }
     // The walls are looked for between the furniture and the ceiling: in a low storey (a basement
     // 2.2 m high) the street's bands (1.5 m to 3.5 m above the ground) would be in its ceiling.
-    const plan = sitePlan(slice, { minLength: o.minLength, ...wallBands(f.ceiling - f.z), ...(options.sitePlan || {}) });
-    const area = grownCells(f.cells, o.cell, o.inside);
-    // Each wall stands on this floor (moved by `offset`, the points' local origin).
     const [ox, oy] = options.offset || [0, 0];
-    const walls = plan.segments.filter((s) => onFloor(s, area, o.cell, o.insideShare) &&
-      (Math.hypot(s.x1 - s.x0, s.y1 - s.y0) >= o.slantedLength || square(s, plan.mainDirection, o.squareDeg)));
+    let walls;
+    if (options.walls) {
+      // Given (edited by hand), in the plans' frame.
+      walls = (options.walls[k] || []).map((s) => ({ ...s, x0: s.x0 - ox, x1: s.x1 - ox, y0: s.y0 - oy, y1: s.y1 - oy,
+        length: Math.hypot(s.x1 - s.x0, s.y1 - s.y0) }));
+    } else {
+      const plan = sitePlan(slice, { minLength: o.minLength, ...wallBands(f.ceiling - f.z), ...(options.sitePlan || {}) });
+      const area = grownCells(f.cells, o.cell, o.inside);
+      // Each wall stands on this floor (moved by `offset`, the points' local origin).
+      walls = plan.segments.filter((s) => onFloor(s, area, o.cell, o.insideShare) &&
+        (Math.hypot(s.x1 - s.x0, s.y1 - s.y0) >= o.slantedLength || square(s, plan.mainDirection, o.squareDeg)));
+    }
     const segments = walls.map((s) => ({ ...s, x0: s.x0 + ox, x1: s.x1 + ox, y0: s.y0 + oy, y1: s.y1 + oy, z: f.z, storey: k }));
     // Its rooms: the floor split by these walls (rooms.js), named 1, 2, ... from the largest.
-    const rooms = findRooms(slice, f.z, walls, f.cells, o.cell, options.rooms).map((r, n) => ({
+    // Walls removed by hand (options.removed, per storey, in the plans' frame) no longer part rooms.
+    const removed = options.removed && options.removed[k] ? options.removed[k].map((w) => ({ x0: w.x0 - ox, y0: w.y0 - oy, x1: w.x1 - ox, y1: w.y1 - oy })) : null;
+    const rooms = findRooms(slice, f.z, walls, f.cells, o.cell, { ...options.rooms, removed }).map((r, n) => ({
       name: String(n + 1), area: r.area, x: r.x + ox, y: r.y + oy, outline: r.outline.map(([x, y]) => [x + ox, y + oy]),
       z: f.z, height: r.height ?? (Number.isFinite(f.ceiling) ? Math.round((f.ceiling - f.z) * 100) / 100 : null), storey: k }));
     // Its doors and windows: the openings in these walls (openings.js).
     const openings = findOpenings(slice, walls, f.z, f.ceiling, { floorCells: f.cells, floorCell: o.cell, ...options.openings }).map((op) => ({
       ...op, x0: op.x0 + ox, x1: op.x1 + ox, y0: op.y0 + oy, y1: op.y1 + oy, z: f.z, storey: k }));
     const title = `${options.title || 'wall plan'}: storey ${k + 1} (floor at ${f.z.toFixed(2)} m)`;
-    return { z: f.z, top: k + 1 < floors.length ? floors[k + 1].z : Infinity, segments, rooms, openings, title };
+    return { z: f.z, top: k + 1 < floors.length ? floors[k + 1].z : Infinity, height: Number.isFinite(f.ceiling) ? f.ceiling - f.z : null,
+      segments, rooms, openings, title };
   });
   // Every storey drawn over the walls of all of them: one scale, one place on the page.
   const extent = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };

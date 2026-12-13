@@ -185,6 +185,24 @@ assert.equal((ifcRooms.match(/IFCSPACE\(/g) || []).length, 4, 'an IfcSpace per r
 assert.equal(hall.building.rooms.length, 2, 'the hall\'s rooms');
 assert.equal(buildingPlans(scene({ building: false })).floors.length, 0);
 
+// Walls edited by hand (the floors found kept): without the wall at x = 8 the ground floor is one
+// room; a wall drawn at x = 14 instead parts it again, with no door in it.
+{
+  const first = buildingPlans(points, {});
+  const walls = first.floors.map((f) => f.segments.slice());
+  const removed = [walls[0].filter(across), []];
+  walls[0] = walls[0].filter((w) => !across(w));
+  const without = buildingPlans(points, { found: first.found, walls, removed });
+  assert.equal(without.floors[0].rooms.length, 1, `one room without the wall: ${areas(without.floors[0])}`);
+  assert.ok(near(without.floors[0].rooms[0].area, 240, 0.04), `all of the floor: ${areas(without.floors[0])}`);
+  assert.equal(without.floors[0].openings.filter((op) => op.kind === 'door').length, 0, 'its door gone with it');
+  assert.deepEqual(areas(without.floors[1]), areas(plans[1]), 'the other storey as it was');
+  walls[0].push({ x0: 14, y0: 0, x1: 14, y1: 12, z: 0, height: 2.8 });
+  const drawn = buildingPlans(points, { found: first.found, walls, removed });
+  assert.equal(drawn.floors[0].rooms.length, 2, `two rooms with a wall drawn: ${areas(drawn.floors[0])}`);
+  assert.ok(near(drawn.floors[0].rooms[0].area, 168, 0.04) && near(drawn.floors[0].rooms[1].area, 72, 0.04), `168 and 72 m²: ${areas(drawn.floors[0])}`);
+  assert.ok(drawn.floors[0].segments.some((w) => w.x0 === 14 && w.storey === 0 && w.z === drawn.floors[0].z), 'the drawn wall on the plan');
+}
 // A thick wall found as its two faces (0.3 m apart), a doorway through both: one door. A gap
 // smaller than 0.6 m either way with a sill is no window.
 {

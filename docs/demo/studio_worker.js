@@ -6,6 +6,8 @@
 //        building of one storey, found as a storey's; rooms: [{name, area, x, y, outline, z, height,
 //        storey}] of the building, rooms.js; openings: its doors and windows, openings.js)
 //                                                                    the wall plan (site_plan.js, floors.js)
+//   in:  {tool: 'replan', walls: [[{x0, y0, x1, y1, z, height}, ...] per storey (one: a building of one storey)], removed: (the same)}
+//   out: as 'plan', of the last building planned with these walls (its rooms, doors and windows found again)
 //   in:  {tool: 'stray', points, trajectory: Float64Array [x, y, z, ...] | null, level}
 //   out: {flags: Uint8Array}                                         stray points (noise_filter.js)
 //   in:  {tool: 'map', points, revision}                              keep the map for the sections
@@ -186,19 +188,15 @@ function poles(data) {
   return { items, csv: polesCsv(items, { T: data.placed, frame: data.placed ? 'saved (georeferenced)' : 'map', title: data.title || '' }) };
 }
 
+// The last building's plan: its points (about their local origin), its floors and picture, to find its
+// rooms, doors and windows again in walls edited by hand ('replan').
+let lastPlan = null;
 async function wallPlan(data) {
   // Made about a local origin, the walls and the picture moved back. A building of several storeys:
   // a plan of each, and all of them in one SVG / DXF; of one storey (a floor under a ceiling over
   // much of the map): its walls as a storey's (floors.js), not a street's.
   const { points, ox, oy } = aboutLocalOrigin(data.points);
   const building = buildingPlans(points, { offset: [ox, oy], trajectory: data.trajectory, title: data.title || '' });
-  const plan = building.building ? { segments: building.building.segments, mainDirection: null } : sitePlan(points);
-  if (!building.building) for (const s of plan.segments) { s.x0 += ox; s.x1 += ox; s.y0 += oy; s.y1 += oy; }
-  // The rooms: of the building of one storey, else of every storey (none in a street).
-  const rooms = building.building ? building.building.rooms : building.floors.flatMap((f) => f.rooms);
-  const openings = building.building ? building.building.openings : building.floors.flatMap((f) => f.openings);
-  // A building's walls get dimension lines; a street's keep their length labels.
-  const dimensions = building.building ? STOREY_DEFAULTS.dimensions : null;
   let background = null;
   const view = topView(points);
   if (view && typeof OffscreenCanvas !== 'undefined') {
@@ -208,6 +206,26 @@ async function wallPlan(data) {
     const href = new FileReaderSync().readAsDataURL(blob);
     background = { href, minX: view.minX + ox, minY: view.minY + oy, maxX: view.maxX + ox, maxY: view.maxY + oy };
   }
+  const indoor = building.building || building.floors.length;
+  lastPlan = indoor ? { points, ox, oy, found: building.found, trajectory: data.trajectory, title: data.title || '', background } : null;
+  return planResult(building, building.building ? null : sitePlan(points), ox, oy, data, background);
+}
+// The plan again with each storey's walls as given (edited): {walls: [[{x0, y0, x1, y1, z, height}, ...] per storey]}.
+function replan(data) {
+  if (!lastPlan) throw new Error('make the plan first');
+  const { points, ox, oy, found, background } = lastPlan;
+  const building = buildingPlans(points, { offset: [ox, oy], trajectory: lastPlan.trajectory, title: lastPlan.title, found, walls: data.walls, removed: data.removed });
+  return planResult(building, null, ox, oy, lastPlan, background);
+}
+function planResult(building, street, ox, oy, data, background) {
+  const plan = building.building ? { segments: building.building.segments, mainDirection: null }
+    : street || { segments: building.floors.flatMap((f) => f.segments), mainDirection: null };
+  if (street) for (const s of plan.segments) { s.x0 += ox; s.x1 += ox; s.y0 += oy; s.y1 += oy; }
+  // The rooms: of the building of one storey, else of every storey (none in a street).
+  const rooms = building.building ? building.building.rooms : building.floors.flatMap((f) => f.rooms);
+  const openings = building.building ? building.building.openings : building.floors.flatMap((f) => f.openings);
+  // A building's walls get dimension lines; a street's keep their length labels.
+  const dimensions = building.building ? STOREY_DEFAULTS.dimensions : null;
   return {
     segments: plan.segments,
     mainDirection: plan.mainDirection,
@@ -216,6 +234,8 @@ async function wallPlan(data) {
     rooms,
     openings,
     indoor: !!building.building,
+    z: building.building ? building.building.z : null,
+    height: building.building ? building.building.height : null,
     floors: building.floors,
     storeys: building.floors.length ? storeysFiles(building.floors) : null,
   };
@@ -225,6 +245,8 @@ self.onmessage = async ({ data }) => {
   try {
     if (data.tool === 'plan') {
       self.postMessage(await wallPlan(data));
+    } else if (data.tool === 'replan') {
+      self.postMessage(replan(data));
     } else if (data.tool === 'floors') {
       self.postMessage({ floors: findFloors(keptMap(data.revision).points) });
     } else if (data.tool === 'map') {

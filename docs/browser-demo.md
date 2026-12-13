@@ -373,6 +373,20 @@ least 1.5 m². The logic is in `docs/demo/rooms.js`; `node
 web/floors_check.mjs` checks that a made-up building's inner wall, with a
 door in it, parts each storey into its two rooms at their areas.
 
+**Editing the walls.** A wall the plan missed (a closed door looks like
+wall, so two rooms can come out as one; a thin partition) or one it took
+wrongly (a cupboard's side) can be put right by hand: in **Drawings**, with
+a storey chosen (or in a building of one storey), **Add a wall** and a
+click at each end on the map draws one; **Remove a wall** and a click on one
+(within 0.7 m) takes it away, and what stood there no longer parts rooms; **Undo** takes back the last edit. After each
+edit the storey's rooms, doors and windows are found again in the walls as
+edited (the floors and points found before are reused, so it takes about a
+second), and the SVG, DXF, IFC, rooms CSV and report follow. The edits last
+until the map changes; a new plan is made then. `node web/floors_check.mjs`
+checks that removing the made-up building's inner wall makes its ground
+floor one room, its door gone, and that a wall drawn elsewhere parts it
+again at the right areas.
+
 Checked against the rooms the reference walls of the ISPRS benchmark close
 in (their footprints' holes; doors close them, as the walls run over
 them), counting a reference room found when one of ours overlaps it with

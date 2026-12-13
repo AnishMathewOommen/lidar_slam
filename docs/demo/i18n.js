@@ -283,6 +283,18 @@ const UI = {
     en: '{doors} doors and {windows} windows: holes in the walls standing on the floor (doors) or with a sill (windows), and windows in outer walls seen through their glass; a closed door shows as wall.',
     ja: 'ドア {doors} か所、窓 {windows} か所（壁の穴のうち、床から立つものをドア、下に壁が残るものを窓とし、外壁ではガラス越しに外が見えた所も窓としています。閉じたドアは壁に見えます）。',
   },
+  plan_add: { en: 'Add a wall', ja: '壁を足す' },
+  plan_add_on: { en: 'Adding walls: click each end', ja: '壁を足す：両端をクリック' },
+  plan_remove: { en: 'Remove a wall', ja: '壁を消す' },
+  plan_remove_on: { en: 'Removing walls: click one', ja: '壁を消す：壁をクリック' },
+  plan_undo: { en: 'Undo', ja: '元に戻す' },
+  plan_add_next: { en: 'Now click the other end of the wall.', ja: '壁のもう一方の端をクリックしてください。' },
+  plan_edit_storey: { en: 'Choose a storey above to edit its walls.', ja: '壁を直す階を上で選んでください。' },
+  plan_edit_miss: { en: 'No wall there (within 0.7 m of the click).', ja: 'そこに壁はありません（クリックから 0.7 m 以内）。' },
+  plan_edited: {
+    en: '{n} edits by hand: rooms, doors and windows found again in the walls as edited (until the map changes).',
+    ja: '手で {n} か所直しました。部屋・ドア・窓は直した壁で求め直しています（地図が変わると元に戻ります）。',
+  },
   plan_save_rooms: { en: 'Rooms and areas (CSV)', ja: '部屋と面積（CSV）' },
   autoware_note: {
     en: '{n} points in {tiles} tiles of 20 m (pointcloud_map/, metadata, map_projector_info.yaml, map.pcd)',
