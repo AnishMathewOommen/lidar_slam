@@ -463,6 +463,13 @@
 
 ### Changed
 
+- KITTI parameters (`lidarslam_kitti_velodyne.yaml`): loop registration uses `SMALL_GICP` with
+  `gicp_max_correspondence_distance: 3.0` instead of NDT at 1 m. Late in KITTI 05 the odometry has
+  drifted over 4 m, mostly in height, and NDT never converged on the revisits from there: the end of
+  the drive and its return to the start were never closed. With `lidarslam map` on KITTI raw 0018
+  (odometry 05, 2.2 km), APE against the OXTS ground truth goes from 2.06 m (5 loop edges) to
+  1.73 m (17 edges; 2.53 m without loop closure). Every accepted edge agrees with the ground truth.
+  On drive 0027 (odometry 07) both close the same single loop (0.455 m / 0.457 m).
 - Odometry: voxel downsampling keeps the point closest to each voxel's centre
   (`centered_voxel_downsample: true`, rko_lio fork submodule bump) instead of the first point seen.
   The representative no longer depends on the order the sensor returns points in or on the
