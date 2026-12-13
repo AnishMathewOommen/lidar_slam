@@ -11,7 +11,7 @@
 // under its floor (`below`) to just under the next floor's.
 
 import { sitePlan, planSvg, planDxf } from './site_plan.js';
-import { findRooms } from './rooms.js';
+import { findRooms, nameRooms } from './rooms.js';
 import { findOpenings } from './openings.js';
 
 export const FLOOR_DEFAULTS = {
@@ -234,6 +234,8 @@ function storeyPlans(points, floors, o, options) {
     const rooms = findRooms(slice, f.z, walls, f.cells, o.cell, { ...options.rooms, removed }).map((r, n) => ({
       name: String(n + 1), area: r.area, x: r.x + ox, y: r.y + oy, outline: r.outline.map(([x, y]) => [x + ox, y + oy]),
       z: f.z, height: r.height ?? (Number.isFinite(f.ceiling) ? Math.round((f.ceiling - f.z) * 100) / 100 : null), storey: k }));
+    // Named by hand (options.names, per storey: [{x, y, name}] in the plans' frame).
+    nameRooms(rooms, options.names && options.names[k]);
     // Its doors and windows: the openings in these walls (openings.js).
     const openings = findOpenings(slice, walls, f.z, f.ceiling, { floorCells: f.cells, floorCell: o.cell, ...options.openings }).map((op) => ({
       ...op, x0: op.x0 + ox, x1: op.x1 + ox, y0: op.y0 + oy, y1: op.y1 + oy, z: f.z, storey: k }));

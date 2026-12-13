@@ -202,6 +202,19 @@ assert.equal(buildingPlans(scene({ building: false })).floors.length, 0);
   assert.equal(drawn.floors[0].rooms.length, 2, `two rooms with a wall drawn: ${areas(drawn.floors[0])}`);
   assert.ok(near(drawn.floors[0].rooms[0].area, 168, 0.04) && near(drawn.floors[0].rooms[1].area, 72, 0.04), `168 and 72 m²: ${areas(drawn.floors[0])}`);
   assert.ok(drawn.floors[0].segments.some((w) => w.x0 === 14 && w.storey === 0 && w.z === drawn.floors[0].z), 'the drawn wall on the plan');
+  // Rooms named by hand: a click's point in a room names it (the last name given holds; an empty
+  // one gives back its number; one outside every room names none), in every file.
+  const names = [[{ x: 17, y: 6, name: 'first' }, { x: 17, y: 6, name: ' 台所 & <1> ' }, { x: 5, y: 6, name: 'Hall' },
+    { x: 5, y: 6, name: '' }, { x: 100, y: 100, name: 'nowhere' }], []];
+  const named = buildingPlans(points, { found: first.found, walls, removed, names });
+  const small = named.floors[0].rooms.find((r) => near(r.area, 72, 0.04)), large = named.floors[0].rooms.find((r) => near(r.area, 168, 0.04));
+  assert.equal(small.name, '台所 & <1>', 'the room named');
+  assert.equal(large.name, '1', 'its number back');
+  assert.ok(named.floors[0].svg.includes('台所 &amp; &lt;1&gt;'), 'the name in the SVG, escaped');
+  assert.ok(named.floors[0].dxf.includes('\\U+53F0\\U+6240 & <1> 72.0 m2'), 'the name in the DXF, as \\U+');
+  assert.ok(roomsCsv([{ ...small, name: 'Hall, "east"' }]).includes(',"Hall, ""east""",'), 'a name with a comma quoted in the CSV');
+  assert.ok(wallsIfc(named.floors[0].segments, { rooms: named.floors[0].rooms }).includes("'\\X2\\53F06240\\X0\\ & <1>'"), 'the name in the IFC, as \\X2\\');
+  assert.deepEqual(areas(named.floors[0]), areas(drawn.floors[0]), 'the rooms as they were');
 }
 // A thick wall found as its two faces (0.3 m apart), a doorway through both: one door. A gap
 // smaller than 0.6 m either way with a sill is no window.

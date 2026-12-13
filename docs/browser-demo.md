@@ -381,7 +381,10 @@ click at each end on the map draws one (the clicks land on that storey's
 floor; the first end is marked, a line follows the pointer with its length,
 and an end snaps onto a wall's end within 0.4 m, or else the wall is turned
 square to the plan's walls when within 7°); **Remove a wall** and a click on one
-(within 0.7 m) takes it away, and what stood there no longer parts rooms; **Undo** takes back the last edit. After each
+(within 0.7 m) takes it away, and what stood there no longer parts rooms; **Name a room** and a click in
+one asks for its name (empty gives back its number), which the SVG, DXF, IFC (as the space's
+name), rooms CSV and report then use: the name stays with the place clicked, so it follows the
+room when walls are edited later; **Undo** takes back the last edit. After each
 edit the storey's rooms, doors and windows are found again in the walls as
 edited (the floors and points found before are reused, so it takes about a
 second), and the SVG, DXF, IFC, rooms CSV and report follow. The edits last
@@ -389,8 +392,9 @@ until the map changes (a new plan is made then); a project (and the work kept
 in the browser) keeps them, in the map's frame, and the plan made after
 opening it has them again. `node web/floors_check.mjs`
 checks that removing the made-up building's inner wall makes its ground
-floor one room, its door gone, and that a wall drawn elsewhere parts it
-again at the right areas.
+floor one room, its door gone, that a wall drawn elsewhere parts it
+again at the right areas, and that a room's name (Japanese and `&`, `<` in it) is written
+escaped in the SVG, as `\U+` in the DXF, as `\X2\` in the IFC and quoted in the CSV.
 
 Checked against the rooms the reference walls of the ISPRS benchmark close
 in (their footprints' holes; doors close them, as the walls run over

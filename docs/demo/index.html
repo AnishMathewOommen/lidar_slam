@@ -438,7 +438,8 @@
         <label class="field" id="plan-floor-field" hidden><span data-i18n="plan_floor">Storey</span><select id="plan-floor"></select></label>
         <label class="switch"><input type="checkbox" id="plan-show" checked> <span data-i18n="plan_show">Show the walls on the map</span></label>
         <div class="row" id="plan-edit-row" hidden><button id="plan-add" data-i18n="plan_add">Add a wall</button>
-          <button id="plan-remove" data-i18n="plan_remove">Remove a wall</button><button id="plan-undo" data-i18n="plan_undo" disabled>Undo</button></div>
+          <button id="plan-remove" data-i18n="plan_remove">Remove a wall</button><button id="plan-name" data-i18n="plan_name">Name a room</button>
+          <button id="plan-undo" data-i18n="plan_undo" disabled>Undo</button></div>
         <div id="plan-note" class="muted geo-note"></div>
         <div class="edit-head" data-i18n="sec_title" style="margin-top:14px">Sections</div>
         <div class="muted geo-note" data-i18n="sec_hint">Cut the map: across at a height above the ground (a floor plan of what stands there), or upright along a line drawn on the map.</div>
@@ -582,7 +583,7 @@ import { reportPdf } from './report_pdf.js';
 import { projectZip, readProject } from './project.js';
 import { wallsIfc } from './ifc.js';
 import { FLOOR_DEFAULTS } from './floors.js';
-import { roomsCsv } from './rooms.js';
+import { roomsCsv, insideRing, roomName } from './rooms.js';
 import { forgetWork, keepWork, keptWork } from './autosave.js';
 import {
   applyEdits, complementIndices, measure, pickPoint, remapOffsets, removeIndices, restoreIndices, selectInRect, selectOutsideHeight,
@@ -3223,7 +3224,7 @@ function showPlan(placed) {
 // Inside a building, walls can be added (a click at each end on the map) and removed (a click on one)
 // in the storey chosen; its rooms, doors and windows are then found again in the walls as edited
 // (the worker's 'replan'). The edits hold until the map changes (a new plan is made then).
-let wallEdit = null;  // 'add' | 'remove' | null
+let wallEdit = null;  // 'add' | 'remove' | 'name' | null
 let wallStart = null;  // the first end of a wall being added (export frame)
 const editable = (plan) => !!plan && (plan.indoor || (plan.floors || []).length >= 2);
 function setWallEdit(mode) {
@@ -3236,7 +3237,7 @@ function setWallEdit(mode) {
     if (sectionPick) setSectionPick(false);
     if (loopPick) { loopPick = null; $('loop-note').textContent = ''; renderLoops(); }
   }
-  for (const [id, key] of [['plan-add', 'plan_add'], ['plan-remove', 'plan_remove']]) {
+  for (const [id, key] of [['plan-add', 'plan_add'], ['plan-remove', 'plan_remove'], ['plan-name', 'plan_name']]) {
     const on = wallEdit === key.slice(5);
     $(id).classList.toggle('on', on);
     $(id).textContent = t(on ? `${key}_on` : key);
@@ -3246,23 +3247,25 @@ function setWallEdit(mode) {
 }
 $('plan-add').onclick = () => setWallEdit(wallEdit === 'add' ? null : 'add');
 $('plan-remove').onclick = () => setWallEdit(wallEdit === 'remove' ? null : 'remove');
+$('plan-name').onclick = () => setWallEdit(wallEdit === 'name' ? null : 'name');
 $('plan-undo').onclick = () => { if (planCache && planCache.edits.length) { planCache.edits.pop(); replanWalls(); } };
-// Each storey's walls: those found, with the edits made; and those removed.
+// Each storey's walls: those found, with the edits made; those removed; and the rooms' names given.
 function editedWalls() {
   const base = planCache.base;
   const walls = base.floors.length ? base.floors.map((f) => f.segments.slice()) : [base.segments.slice()];
-  const removed = walls.map(() => []);
+  const removed = walls.map(() => []), names = walls.map(() => []);
   const same = (w, e) => Math.hypot(w.x0 - e.x0, w.y0 - e.y0) + Math.hypot(w.x1 - e.x1, w.y1 - e.y1) < 0.02;
   for (const e of planCache.edits) {
     const list = walls[e.storey];
     if (!list) continue;
     if (e.op === 'add') list.push({ x0: e.x0, y0: e.y0, x1: e.x1, y1: e.y1, z: e.z, height: e.height, storey: e.storey });
+    else if (e.op === 'name') names[e.storey].push({ x: e.x, y: e.y, name: e.name });
     else {
       const k = list.findIndex((w) => same(w, e));
       if (k >= 0) removed[e.storey].push(...list.splice(k, 1));
     }
   }
-  return { walls, removed };
+  return { walls, removed, names };
 }
 let replanGeneration = 0;
 async function replanWalls() {
@@ -3283,11 +3286,13 @@ async function replanWalls() {
 let restoredWallEdits = null;  // an opened project's, until the plan is made
 function editTo(e, placed) {
   if (!placed) return { ...e };
+  if (e.op === 'name') { const [x, y] = unplacePoint(placed, e.x, e.y); return { ...e, x, y }; }
   const [x0, y0, z] = unplacePoint(placed, e.x0, e.y0, e.z || 0), [x1, y1] = unplacePoint(placed, e.x1, e.y1);
   return { ...e, x0, y0, x1, y1, ...(e.op === 'add' ? { z } : {}) };
 }
 function editFrom(e, placed) {
   if (!placed) return { ...e };
+  if (e.op === 'name') { const [x, y] = placePoint(placed, e.x, e.y); return { ...e, x, y }; }
   const [x0, y0, z] = placePoint(placed, e.x0, e.y0, e.z || 0), [x1, y1] = placePoint(placed, e.x1, e.y1);
   return { ...e, x0, y0, x1, y1, ...(e.op === 'add' ? { z } : {}) };
 }
@@ -3375,7 +3380,19 @@ function editWallAt(e) {
     $('plan-note').textContent = t('plan_edit_storey');
     return;
   }
-  if (wallEdit === 'add') {
+  if (wallEdit === 'name') {
+    // The room clicked in (on its outline), and the name asked for.
+    const rooms = chosen.floor ? chosen.floor.rooms || [] : planCache.plan.rooms || [];
+    const room = rooms.find((r) => r.outline && insideRing(at.x, at.y, r.outline));
+    if (!room) {
+      $('plan-note').textContent = t('plan_name_miss');
+      return;
+    }
+    const given = window.prompt(t('plan_name_ask', { name: room.name }), room.name);
+    if (given === null) return;
+    const name = roomName(given);
+    planCache.edits.push({ op: 'name', storey, x: at.x, y: at.y, name });
+  } else if (wallEdit === 'add') {
     const end = snapWallEnd(at.x, at.y, chosen.segments, wallStart);
     if (!wallStart) {
       wallStart = [end.x, end.y];
@@ -3836,8 +3853,9 @@ async function applyProject(project) {
     renderMeasure();
   }
   // The wall plan's edits: made again when the plan is next made.
-  restoredWallEdits = Array.isArray(st.walls) && st.walls.length ? st.walls.filter((e) => e && (e.op === 'add' || e.op === 'remove') &&
-    [e.x0, e.y0, e.x1, e.y1].every(Number.isFinite) && Number.isInteger(e.storey)) : null;
+  restoredWallEdits = Array.isArray(st.walls) && st.walls.length ? st.walls.filter((e) => e && Number.isInteger(e.storey) &&
+    ((e.op === 'add' || e.op === 'remove') ? [e.x0, e.y0, e.x1, e.y1].every(Number.isFinite)
+      : e.op === 'name' && [e.x, e.y].every(Number.isFinite) && typeof e.name === 'string')) : null;
   if (restoredWallEdits && !restoredWallEdits.length) restoredWallEdits = null;
   if (st.section && Array.isArray(st.section.path) && st.section.path.length) {
     sectionPath.push(...st.section.path);
