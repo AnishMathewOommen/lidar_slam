@@ -100,6 +100,12 @@ const svg = planSvg(walls, { trajectory: [-30, -30, 30, -30], title: 'a <test> &
 check(svg.startsWith('<svg') && svg.trimEnd().endsWith('</svg>'), 'SVG is one <svg> element');
 check((svg.match(/<line /g) || []).length === walls.length + 3, 'SVG has one line per wall (and three for the scale bar)');
 check((svg.match(/ m<\/text>/g) || []).length === walls.length + 1, 'SVG labels every wall over 8 m (and the scale bar)');
+const size = (text) => text.match(/width="(\d+)" height="(\d+)"/).slice(1).map(Number);
+check(Math.max(...size(svg)) >= 1200 && Math.max(...size(svg)) <= 2000, `SVG shown 1200-2000 px on its longer side (${size(svg)})`);
+const huge = size(planSvg([{ x0: 0, y0: 0, x1: 5000, y1: 0, length: 5000 }]));
+check(huge[0] === 2000, `a large plan at most 2000 px (${huge})`);
+const vb = svg.match(/viewBox="[^ ]+ [^ ]+ ([^ ]+) ([^"]+)"/).slice(1).map(Number);
+check(Math.abs(size(svg)[0] / size(svg)[1] - vb[0] / vb[1]) < 0.02, 'its shape that of the plan');
 check(svg.includes('a &lt;test&gt; &amp; plan') && svg.includes('<polyline') && svg.includes('<image'), 'SVG has the title, trajectory and background');
 const dxf = planDxf(walls).split('\n');
 check(dxf.filter((l) => l === 'LINE').length === walls.length, 'DXF has one LINE per wall');

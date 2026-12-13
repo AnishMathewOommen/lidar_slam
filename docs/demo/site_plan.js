@@ -551,7 +551,10 @@ export function planSvg(segments, { trajectory = null, labelLength = 8, title = 
   minX -= pad; minY -= pad; maxX += pad; maxY += pad;
   const w = maxX - minX, h = maxY - minY;
   const stroke = Math.max(0.15, w / 600), font = Math.max(1.2, w / 90);
-  const parts = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${fmt(minX)} ${fmt(-maxY)} ${fmt(w)} ${fmt(h)}" width="${Math.round(Math.min(2000, w * 8))}" height="${Math.round(Math.min(2000, w * 8) * h / w)}">`,
+  // Its size on screen: 8 px a metre, but the longer side 1200 px at least (a building's plan is
+  // small) and 2000 px at most.
+  const side = Math.max(w, h), pxPerM = Math.min(2000 / side, Math.max(8, 1200 / side));
+  const parts = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${fmt(minX)} ${fmt(-maxY)} ${fmt(w)} ${fmt(h)}" width="${Math.round(w * pxPerM)}" height="${Math.round(h * pxPerM)}">`,
     `<rect x="${fmt(minX)}" y="${fmt(-maxY)}" width="${fmt(w)}" height="${fmt(h)}" fill="#fff"/>`];
   if (background) {
     parts.push(`<image href="${background.href}" x="${fmt(background.minX)}" y="${fmt(-background.maxY)}" ` +
