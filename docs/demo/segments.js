@@ -184,3 +184,27 @@ export function eigenSymmetric3([a, b, c, d, e, f]) {
   const order = [0, 1, 2].sort((i, j) => m[j][j] - m[i][i]);
   return { values: order.map((i) => m[i][i]), vectors: order.map((i) => [v[0][i], v[1][i], v[2][i]]) };
 }
+
+// The kinds a person names pieces by (others can be used: a model learns whatever names it is given).
+export const OBJECT_KINDS = ['car', 'tree', 'pole', 'person', 'vegetation', 'sign', 'fence', 'building', 'other'];
+
+// The pieces as CSV, in the saved frame when `T` ({yaw, tx, ty, tz}) is given: where each stands
+// (its points' middle, the ground there), its top above the ground, its points, and its kind, named
+// by hand or guessed (with the model's chance).
+export function piecesCsv(pieces, kinds, { T = null, frame = 'map', title = '' } = {}) {
+  const f = (v, d = 3) => (Math.round(v * 10 ** d) / 10 ** d).toFixed(d);
+  const c = T ? Math.cos(T.yaw) : 1, s = T ? Math.sin(T.yaw) : 0;
+  const rows = [];
+  if (title) rows.push(`# ${title}`);
+  rows.push(`# frame: ${frame}`);
+  rows.push('id,x,y,ground_z,top,points,kind,named,chance');
+  pieces.forEach((p, k) => {
+    const x = T ? c * p.x - s * p.y + T.tx : p.x, y = T ? s * p.x + c * p.y + T.ty : p.y;
+    const z = p.ground + (T ? T.tz || 0 : 0);
+    const kind = kinds[k] || {};
+    const name = String(kind.kind || '').replace(/[",\n]/g, ' ');
+    rows.push([k + 1, f(x), f(y), f(z), f(p.top, 2), p.points, name, kind.named ? 'yes' : kind.kind ? 'no' : '',
+      kind.named || kind.chance === undefined ? '' : f(kind.chance, 2)].join(','));
+  });
+  return rows.join('\n') + '\n';
+}

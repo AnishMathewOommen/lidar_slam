@@ -410,6 +410,17 @@
         <div class="row"><button id="poles-run" data-i18n="poles_run">Find poles and trees</button><button id="poles-csv" disabled>CSV</button></div>
         <div id="poles-note" class="muted geo-note"></div>
         <ul id="poles-list" class="loop-list" hidden></ul>
+        <div class="edit-head" data-i18n="objects_title" style="margin-top:14px">Objects by kind</div>
+        <div class="muted geo-note" data-i18n="objects_hint">The map's objects (cars, trees, poles, people, bushes, signs...) as pieces: name a few of each kind by clicking them, and a model learnt from them names the rest. The model can be saved and used on another map.</div>
+        <div class="row"><button id="objects-run" data-i18n="objects_run">Find objects</button>
+          <button id="objects-model-open" data-i18n="objects_model_open">Open model</button><input type="file" id="objects-model-file" accept=".json,application/json" hidden></div>
+        <div class="row" id="objects-name-row" hidden><select id="objects-kind"></select>
+          <button id="objects-name" data-i18n="objects_name">Name by clicking</button></div>
+        <div class="row" id="objects-learn-row" hidden><button id="objects-learn" data-i18n="objects_learn" disabled>Learn and name the rest</button>
+          <button id="objects-csv" disabled>CSV</button><button id="objects-model-save" data-i18n="objects_model_save" disabled>Save model</button></div>
+        <label class="switch" id="objects-color-row" hidden><input type="checkbox" id="objects-color" checked> <span data-i18n="objects_color">Colour the map by kind</span></label>
+        <div id="objects-note" class="muted geo-note"></div>
+        <ul id="objects-list" class="loop-list" hidden></ul>
         <div class="quality">
           <div class="row" style="align-items:center"><button id="quality-run" data-i18n="quality_run">Check map quality</button>
             <span id="quality-badge" class="badge" hidden></span></div>
@@ -956,6 +967,7 @@ function applyLanguage(lang) {
   renderLoops();
   renderDiffObjects();
   renderPoles();
+  renderObjects();
   renderGcp();
   renderMapInfo();
   $('guide-link').href = guideUrl();
@@ -1460,6 +1472,13 @@ let planCache = null;
 // The map against a design (set below): its comparison and the map coloured by it.
 let designResult = null, designCloud = null;
 const designColoured = () => !!(designResult && designCloud && $('design-color').checked);
+// The map's objects by kind (set below): the pieces found, whether clicks name them, the map
+// coloured by kind.
+let objectsResult = null;   // { revision, of, pieces }
+let objectsNaming = false, objectsCloud = null;
+const objectsColoured = () => !!(objectsResult && objectsCloud && $('objects-color').checked);
+// A map coloured over the cloud (by the design, or by kind): the cloud itself hidden.
+const overlayColoured = () => designColoured() || objectsColoured();
 // The plan of `points` (export frame, handed over) with `trajectory` ([x, y, ...]): {segments, svg, dxf}.
 const computePlan = (points, trajectory) =>
   runTool({ tool: 'plan', points, trajectory, title: 'lidarslam wall plan' }, [points.buffer]);
@@ -1881,6 +1900,7 @@ function clearQuality() {
   clearDiff();
   clearDesign();
   clearPoles();
+  clearObjects();
   if (!qualityReport && !qualityCloud) return;
   qualityReport = null;
   qualityYaml = '';
@@ -2084,7 +2104,7 @@ function showQuality(m) {
 function applyQualityColor() {
   const on = $('quality-color').checked && !!qualityCloud;
   if (qualityCloud) qualityCloud.visible = on;
-  cloudPoints.visible = !on && !designColoured();
+  cloudPoints.visible = !on && !overlayColoured();
   $('quality-legend').hidden = !on;
 }
 $('quality-color').onchange = applyQualityColor;
@@ -2438,6 +2458,7 @@ $('vol-height').oninput = () => {
 };
 function setMeasureMode(on) {
   measureMode = on && phase === 'done';
+  if (measureMode && objectsNaming) setObjectsNaming(false);
   if (measureMode && boxMode) setBoxMode(false);
   if (measureMode && sectionPick) setSectionPick(false);
   if (measureMode && wallEdit) setWallEdit(null);
@@ -2473,9 +2494,10 @@ $('measure-mode').onclick = () => setMeasureMode(!measureMode);
 $('measure-back').onclick = () => { measurePoints.pop(); renderMeasure(); };
 $('measure-clear').onclick = () => { measurePoints.length = 0; renderMeasure(); };
 let measureDown = null;
-renderer.domElement.addEventListener('pointerdown', (e) => { measureDown = measureMode || sectionPick || gcpPick >= 0 ? [e.clientX, e.clientY] : null; });
+renderer.domElement.addEventListener('pointerdown', (e) => { measureDown = measureMode || sectionPick || gcpPick >= 0 || objectsNaming ? [e.clientX, e.clientY] : null; });
 renderer.domElement.addEventListener('pointerup', (e) => {
-  if (!(measureMode || sectionPick || gcpPick >= 0) || !measureDown || Math.hypot(e.clientX - measureDown[0], e.clientY - measureDown[1]) > 5) return;
+  if (!(measureMode || sectionPick || gcpPick >= 0 || objectsNaming) || !measureDown || Math.hypot(e.clientX - measureDown[0], e.clientY - measureDown[1]) > 5) return;
+  if (objectsNaming && !measureMode && !sectionPick && gcpPick < 0) { nameObjectAt(e); return; }
   const p = pickAt(e);
   if (gcpPick >= 0) {
     pickGcp(p);
@@ -2495,6 +2517,11 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 });
 // The map point under a click ([x, y, z], map frame), or null.
 function pickAt(e) {
+  const i = pickIndexAt(e);
+  return i < 0 ? null : [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]];
+}
+// The index of the map point under a click, or -1.
+function pickIndexAt(e) {
   const b = renderer.domElement.getBoundingClientRect();
   camera.updateMatrixWorld();
   world.updateMatrixWorld();
@@ -2504,18 +2531,22 @@ function pickAt(e) {
   const count = pointCount;
   const i = pickPoint(range ? clipToRange(range) : positions, range ? clipped.count : count, m.elements,
     ((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2, 16 / b.width, 16 / b.height);
-  if (i < 0) return null;
-  const src = range ? clipped.positions : positions;
-  return [src[i * 3], src[i * 3 + 1], src[i * 3 + 2]];
+  if (i < 0) return -1;
+  return range ? clipped.index[i] : i;
 }
-// The points within the height range, for picking while the preview hides the rest.
-const clipped = { positions: null, count: 0 };
+// The points within the height range, for picking while the preview hides the rest (and their
+// indices in the map).
+const clipped = { positions: null, index: null, count: 0 };
 function clipToRange([lo, hi]) {
-  if (!clipped.positions || clipped.positions.length < pointCount * 3) clipped.positions = new Float32Array(pointCount * 3);
+  if (!clipped.positions || clipped.positions.length < pointCount * 3) {
+    clipped.positions = new Float32Array(pointCount * 3);
+    clipped.index = new Int32Array(pointCount);
+  }
   let n = 0;
   for (let i = 0; i < pointCount; i++) {
     const z = positions[i * 3 + 2];
     if (z < lo || z > hi) continue;
+    clipped.index[n] = i;
     clipped.positions[n * 3] = positions[i * 3];
     clipped.positions[n * 3 + 1] = positions[i * 3 + 1];
     clipped.positions[n * 3 + 2] = z;
@@ -4050,6 +4081,219 @@ async function savePoles() {
 $('poles-run').onclick = () => runPoles();
 $('poles-csv').onclick = () => savePoles();
 
+// ------------------------------------------------------------------------- objects by kind ---
+// The map's pieces (segments.js, in the studio worker): named by clicking them with a kind picked,
+// and the rest named by a model learnt from those names (boosting.js), or by a model opened. The
+// map is coloured by kind: bright where named, fainter where guessed, grey where neither.
+const OBJECT_KINDS = ['car', 'tree', 'pole', 'person', 'vegetation', 'sign', 'fence', 'building', 'other'];
+const OBJECT_COLORS = { car: '#f97316', tree: '#22c55e', pole: '#38bdf8', person: '#f472b6', vegetation: '#a3e635',
+  sign: '#facc15', fence: '#a78bfa', building: '#94a3b8', other: '#e2e8f0' };
+let objectsKinds = null;    // the last learning's [{kind, chance, named}], or null
+let objectsCsv = '', objectsModel = null, objectsOpened = null, objectsGeneration = 0;
+const objectsNames = new Map();  // piece -> kind, named by hand
+const objectsFocus = {};
+const objectKind = (kind) => (OBJECT_KINDS.includes(kind) ? t(`objects_kind_${kind}`) : kind);
+const objectColor = (kind) => {
+  if (OBJECT_COLORS[kind]) return new THREE.Color(OBJECT_COLORS[kind]);
+  let h = 0;
+  for (const ch of kind) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return new THREE.Color().setHSL(h / 360, 0.7, 0.6);
+};
+$('objects-kind').replaceChildren(...OBJECT_KINDS.map((kind) => {
+  const o = document.createElement('option');
+  o.value = kind;
+  o.dataset.i18n = `objects_kind_${kind}`;
+  o.textContent = objectKind(kind);
+  return o;
+}));
+function setObjectsNaming(on) {
+  objectsNaming = on && !!objectsResult;
+  if (objectsNaming && measureMode) setMeasureMode(false);
+  $('objects-name').classList.toggle('on', objectsNaming);
+  renderer.domElement.style.cursor = objectsNaming || measureMode || boxMode || sectionPick ? 'crosshair' : '';
+}
+// Each piece's kind now: named, else guessed, else none ({kind, named, chance}).
+const pieceKind = (k) => (objectsNames.has(k) ? { kind: objectsNames.get(k), named: true, chance: 1 }
+  : objectsKinds && !objectsKinds[k].named ? objectsKinds[k] : null);
+function colourObjects() {
+  const r = objectsResult;
+  if (!r || r.of.length !== pointCount) return;
+  const colors = new Float32Array(pointCount * 3).fill(0.16);
+  const tint = r.pieces.map((_, k) => {
+    const kind = pieceKind(k);
+    if (!kind) return new THREE.Color().setHSL(((k * 0.618) % 1), 0.15, 0.55);
+    const c = objectColor(kind.kind);
+    return kind.named ? c : c.multiplyScalar(0.35 + 0.4 * kind.chance);
+  });
+  for (let p = 0; p < pointCount; p++) {
+    const k = r.of[p];
+    if (k < 0) continue;
+    const c = tint[k];
+    colors[3 * p] = c.r; colors[3 * p + 1] = c.g; colors[3 * p + 2] = c.b;
+  }
+  if (!objectsCloud) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions.slice(0, pointCount * 3), 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    objectsCloud = new THREE.Points(geometry, new THREE.PointsMaterial({ size: cloudPoints.material.size, sizeAttenuation: cloudPoints.material.sizeAttenuation, vertexColors: true }));
+    world.add(objectsCloud);
+  } else {
+    objectsCloud.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  }
+  applyObjectsView();
+}
+function applyObjectsView() {
+  if (objectsCloud) objectsCloud.visible = objectsColoured() && !designColoured();
+  cloudPoints.visible = !overlayColoured() && !$('quality-color').checked && !(diffResult && $('diff-only').checked);
+}
+function renderObjects() {
+  const r = objectsResult;
+  for (const id of ['objects-name-row', 'objects-learn-row', 'objects-color-row']) $(id).hidden = !r;
+  $('objects-list').hidden = !r;
+  if (!r) { $('objects-list').replaceChildren(); return; }
+  const kinds = new Set(objectsNames.values());
+  $('objects-learn').disabled = kinds.size < 2 && !objectsOpened;
+  $('objects-csv').disabled = !objectsKinds;
+  $('objects-model-save').disabled = !objectsModel;
+  const counts = new Map();
+  r.pieces.forEach((_, k) => {
+    const kind = pieceKind(k);
+    if (!kind) return;
+    const c = counts.get(kind.kind) || { named: 0, guessed: 0 };
+    c[kind.named ? 'named' : 'guessed']++;
+    counts.set(kind.kind, c);
+  });
+  const rows = [...counts].sort((a, b) => b[1].named + b[1].guessed - a[1].named - a[1].guessed).map(([kind, c]) => {
+    const li = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = t('objects_item', { kind: objectKind(kind), named: c.named, guessed: c.guessed });
+    label.style.color = '#' + objectColor(kind).getHexString();
+    label.onclick = () => focusObject(kind);
+    li.append(label);
+    return li;
+  });
+  $('objects-list').replaceChildren(...rows);
+}
+// The next piece of a kind, in turn.
+function focusObject(kind) {
+  const r = objectsResult;
+  const list = r.pieces.map((_, k) => k).filter((k) => (pieceKind(k) || {}).kind === kind);
+  if (!list.length) return;
+  const k = list[(objectsFocus[kind] = ((objectsFocus[kind] ?? -1) + 1) % list.length)];
+  const p = r.pieces[k];
+  flyTo([p.x, p.y, p.ground + p.top / 2], Math.max(0.3, p.top / 8));
+}
+function clearObjects() {
+  objectsGeneration += 1;
+  objectsResult = null;
+  objectsKinds = null;
+  objectsCsv = '';
+  objectsNames.clear();
+  setObjectsNaming(false);
+  if (objectsCloud) { world.remove(objectsCloud); objectsCloud.geometry.dispose(); objectsCloud = null; }
+  applyObjectsView();
+  renderObjects();
+  $('objects-note').textContent = '';
+}
+async function runObjects() {
+  if (phase !== 'done') return;
+  clearObjects();
+  const generation = objectsGeneration;
+  $('objects-run').disabled = true;
+  $('objects-note').textContent = t('objects_finding');
+  try {
+    if (sentRevision !== mapRevision) {
+      const points = positions.slice(0, pointCount * 3);
+      await runTool({ tool: 'map', points, revision: mapRevision }, [points.buffer]);
+      sentRevision = mapRevision;
+    }
+    const r = await runTool({ tool: 'objects', revision: sentRevision });
+    if (generation !== objectsGeneration) return;
+    objectsResult = { revision: sentRevision, ...r };
+    if ($('quality-color').checked && qualityCloud) { $('quality-color').checked = false; applyQualityColor(); }
+    colourObjects();
+    renderObjects();
+    $('objects-note').textContent = t('objects_found', { n: formatCount(r.pieces.length) });
+    if (objectsOpened) await learnObjects();
+  } catch (e) {
+    if (generation === objectsGeneration) $('objects-note').textContent = e.message;
+    if (/map changed/.test(e.message)) sentRevision = -1;
+  } finally {
+    $('objects-run').disabled = false;
+  }
+}
+async function learnObjects() {
+  const r = objectsResult;
+  if (!r) return;
+  const generation = objectsGeneration;
+  const labels = [...objectsNames];
+  const learning = new Set(objectsNames.values()).size >= 2;
+  $('objects-learn').disabled = true;
+  $('objects-note').textContent = t('objects_learning');
+  try {
+    const out = await runTool({ tool: 'objectsLearn', revision: r.revision, labels, model: learning ? null : objectsOpened,
+      placed: placedFrame(), title: 'lidarslam objects by kind' });
+    if (generation !== objectsGeneration) return;
+    objectsKinds = out.kinds;
+    objectsModel = out.model;
+    objectsCsv = out.csv;
+    colourObjects();
+    renderObjects();
+    const guessed = out.kinds.filter((k) => !k.named).length;
+    $('objects-note').textContent = learning
+      ? t('objects_learnt', { named: labels.length, kinds: new Set(objectsNames.values()).size, guessed: formatCount(guessed) })
+      : t('objects_model_used', { kinds: out.model.kinds.map(objectKind).join(', '), guessed: formatCount(guessed) });
+  } catch (e) {
+    if (generation === objectsGeneration) $('objects-note').textContent = e.message;
+  } finally {
+    renderObjects();
+  }
+}
+// A click on the map while naming: the piece under it gets the kind picked (again: no name).
+function nameObjectAt(e) {
+  const r = objectsResult;
+  const i = pickIndexAt(e);
+  const k = i < 0 || i >= r.of.length ? -1 : r.of[i];
+  if (k < 0) { $('objects-note').textContent = t('objects_miss'); return; }
+  const kind = $('objects-kind').value;
+  if (objectsNames.get(k) === kind) objectsNames.delete(k);
+  else objectsNames.set(k, kind);
+  colourObjects();
+  renderObjects();
+  const kinds = new Set(objectsNames.values()).size;
+  $('objects-note').textContent = t('objects_named', { kind: objectKind(kind), n: objectsNames.size,
+    more: kinds >= 2 ? t('objects_can_learn') : t('objects_need_two') });
+}
+$('objects-run').onclick = () => runObjects();
+$('objects-name').onclick = () => setObjectsNaming(!objectsNaming);
+$('objects-learn').onclick = () => learnObjects();
+$('objects-color').onchange = applyObjectsView;
+$('objects-csv').onclick = async () => {
+  if (!objectsKinds) return;
+  await learnObjects();  // in the saved frame as it is now
+  if (objectsCsv) downloadBlob(new Blob([objectsCsv], { type: 'text/csv' }), 'lidarslam_objects.csv');
+};
+$('objects-model-save').onclick = () => {
+  if (!objectsModel) return;
+  downloadBlob(new Blob([JSON.stringify(objectsModel)], { type: 'application/json' }), 'lidarslam_objects_model.json');
+};
+$('objects-model-open').onclick = () => $('objects-model-file').click();
+$('objects-model-file').onchange = async () => {
+  const file = $('objects-model-file').files[0];
+  $('objects-model-file').value = '';
+  if (!file) return;
+  try {
+    const model = JSON.parse(await file.text());
+    if (!Array.isArray(model.kinds) || !Array.isArray(model.trees)) throw new Error(t('objects_model_bad'));
+    objectsOpened = model;
+    if (objectsResult) await learnObjects();
+    else if (phase === 'done') await runObjects();
+    else $('objects-note').textContent = t('objects_model_opened', { kinds: model.kinds.map(objectKind).join(', ') });
+  } catch (e) {
+    $('objects-note').textContent = e.message;
+  }
+};
+
 // --------------------------------------------------------------------------- map comparison ---
 // Another map of the same place, opened here, compared with this one (map_diff.js, in the studio
 // worker, which keeps it): aligned onto this map unless it is already in its frame, then the points
@@ -4140,7 +4384,7 @@ function setDiffClouds(removed, added) {
     if (xyz) cloud.geometry.setAttribute('position', new THREE.BufferAttribute(xyz, 3));
     cloud.visible = !!xyz;
   }
-  cloudPoints.visible = !(removed && $('diff-only').checked) && !$('quality-color').checked && !designColoured();
+  cloudPoints.visible = !(removed && $('diff-only').checked) && !$('quality-color').checked && !overlayColoured();
 }
 function clearDiff() {
   diffGeneration += 1;
@@ -4215,7 +4459,7 @@ $('diff-threshold').oninput = () => {
   diffTimer = setTimeout(() => runDiff(true), 300);
 };
 $('diff-same').onchange = () => { if (diffSecond) runDiff(); };
-$('diff-only').onchange = () => { cloudPoints.visible = !(diffResult && $('diff-only').checked) && !$('quality-color').checked && !designColoured(); };
+$('diff-only').onchange = () => { cloudPoints.visible = !(diffResult && $('diff-only').checked) && !$('quality-color').checked && !overlayColoured(); };
 function diffKey() {
   const threshold = Math.min(2, Math.max(0.02, Number($('diff-threshold').value) || 0.2));
   return JSON.stringify({ revision: mapRevision, threshold, same: $('diff-same').checked, placed: placedFrame() });
@@ -4249,8 +4493,9 @@ function clearDesign() {
 }
 function applyDesignView() {
   if (designCloud) designCloud.visible = designColoured();
+  if (objectsCloud) objectsCloud.visible = objectsColoured() && !designColoured();
   designMesh.visible = !!designResult && $('design-show').checked;
-  cloudPoints.visible = !designColoured() && !$('quality-color').checked && !(diffResult && $('diff-only').checked);
+  cloudPoints.visible = !overlayColoured() && !$('quality-color').checked && !(diffResult && $('diff-only').checked);
 }
 // The map's points coloured by their distance (the map as it was compared).
 function colourDesign() {

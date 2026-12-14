@@ -607,6 +607,49 @@ is split about halfway between the stems), and a crown seen from one side is
 cut short there. The logic is in
 `docs/demo/tree_structure.js`; it takes about a second for 1.5 million points.
 
+## Objects by kind
+
+**Objects by kind** (in **Measure**) tells the map's objects apart: cars,
+trees, poles, people, bushes, signs, fences, parts of buildings, or anything
+else. Nothing is built in: you name a few of each kind and the page learns
+from them.
+
+1. **Find objects** cuts the map into pieces. Ground, walls and noise (as for
+   the LAS classes) are left out. The trees and poles found as in **Poles and
+   trees** each become one piece, so trees whose crowns touch, or a tree over
+   a parked car, are not one piece. The other points are joined into pieces
+   by touching 0.3 m cubes. The map shows each piece in grey.
+2. Pick a kind, press **Name by clicking**, and click objects of that kind on
+   the map. Clicking one again takes its name off. Name at least two kinds,
+   a few of each.
+3. **Learn and name the rest** trains a model on the named pieces and lets it
+   name the rest. The model is gradient-boosted decision trees: each round
+   adds, for each kind, a shallow tree fitted to how far the current guesses
+   are from the names, as XGBoost and LightGBM do. It reads 20 numbers about
+   each piece: its height above the ground, its length and width along its
+   own axis, whether its points lie along a line, on a plane or all round,
+   whether that line stands up, how its points are spread up its height, and
+   how full its box is.
+
+Named pieces show in their kind's colour. Guessed ones are fainter, the more
+so the less sure the model is. A wrong one can be named by hand and the model
+learnt again. **CSV** saves every piece: where it stands (in the saved frame
+when the map is georeferenced), its top, its points, its kind, whether that was
+named by hand, and the model's chance. **Save model** saves the model as JSON;
+**Open model** uses a saved model on another map, without naming anything
+there.
+
+On a made-up street (`node web/segments_check.mjs`) of 144 things of six kinds,
+of many sizes, turned every way, some seen from one side only, each thing is
+one piece. A model learnt from half of them names 70 of the other 71 right;
+one pole is taken for a sign. On a real map, how well it does depends on how
+many objects are named and how alike the kinds are. Objects that touch
+something not found as a tree or pole (a car under a hedge, people in a
+crowd) come out as one piece, and so do large stretches of vegetation. There
+is no labelled real map here to measure this against. The logic is in
+`docs/demo/segments.js` and `docs/demo/boosting.js`, both pure JavaScript and
+BSD-2-Clause. The names and the model are not yet kept in a project file.
+
 ## Ground and contours
 
 **Ground and contours** (in **Drawings**) models the bare ground and draws its
