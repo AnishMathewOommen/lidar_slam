@@ -2177,6 +2177,36 @@ def test_core_engine_maps_velodyne_packets_with_rko_lio(tmp_path: Path):
         module.build_execution_plan(profile_id='rko_lio_graph_public_path', **common)
 
 
+def test_core_engine_maps_a_livox_custom_msg_bag_with_the_livox_preset(tmp_path: Path):
+    """A Livox CustomMsg bag (xfer_format 1) maps with the Livox preset on the core engine."""
+    module = _load_module()
+    bag_dir = _write_metadata(
+        tmp_path,
+        'livox_bag',
+        [
+            ('/livox/lidar', 'livox_ros_driver2/msg/CustomMsg', 30),
+            ('/livox/imu', 'sensor_msgs/msg/Imu', 600),
+        ],
+    )
+    common = {
+        'bag_path': bag_dir,
+        'output_dir': tmp_path / 'out.partial',
+        'verify_map': True,
+        'timestamp_inspector': _monotonic_timestamp_inspection,
+    }
+
+    plan = module.build_execution_plan(profile_id=None, engine='core', **common)
+    command = plan['command']
+    assert plan['profile_id'] == 'rko_lio_graph_mid360_preset'
+    assert command[1] == str(REPO_ROOT / 'scripts' / 'run_rko_lio_graph_core.py')
+    assert command[command.index('--lidar-topic') + 1] == '/livox/lidar'
+    assert command[command.index('--imu-topic') + 1] == '/livox/imu'
+    assert command[command.index('--rko-param') + 1].endswith('rko_lio_mid360.yaml')
+
+    with pytest.raises(ValueError, match='--engine core'):
+        module.build_execution_plan(profile_id=None, engine='ros2', **common)
+
+
 def test_auto_engine_prefers_ros2_and_falls_back_to_the_core(monkeypatch):
     module = _load_module()
     monkeypatch.setattr(module, 'core_engine_status', lambda: (True, 'lidarslam test'))

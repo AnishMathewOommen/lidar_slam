@@ -506,6 +506,12 @@
   (rko_lio [#48](https://github.com/rsasaki0109/rko_lio/pull/48), off by default) and an MSVC
   build flag. Profiles that do not set the key are unchanged.
 
+### Fixed
+
+- `lidarslam-map doctor|run|start`: a bag whose LiDAR is a Livox `CustomMsg` (`xfer_format` 1)
+  was reported as having no range input, although the core engine reads that message. It now gets
+  the MID360/Livox preset on the core engine (`--engine core`), as a Livox PointCloud2 does.
+
 ## 0.13.0 - 2026-11-18
 
 The first release from the renamed repository `rsasaki0109/lidar_slam`. The
