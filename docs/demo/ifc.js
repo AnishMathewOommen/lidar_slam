@@ -32,7 +32,14 @@ export function stepReal(v, digits = 4) {
   if (/e/i.test(s)) s = Number(s).toFixed(digits);
   return s.includes('.') ? s : `${s}.`;
 }
-const stepString = (s) => `'${String(s).replace(/'/g, "''").replace(/[^\x20-\x7e]/g, '?')}'`;
+// A STEP string: ' doubled, \ doubled, a character past ASCII as \X2\hhhh\X0\ (one of the basic
+// plane) or \X4\hhhhhhhh\X0\ (past it; ISO 10303-21).
+const stepString = (s) => `'${String(s).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\\/g, '\\\\').replace(/'/g, "''")
+  .replace(/[^\x20-\x7e]+/g, (run) => [...run].map((c) => c.codePointAt(0)).reduce((parts, u) => {
+    const wide = u > 0xffff, last = parts[parts.length - 1];
+    if (last && last.wide === wide) last.codes.push(u); else parts.push({ wide, codes: [u] });
+    return parts;
+  }, []).map(({ wide, codes }) => `\\X${wide ? 4 : 2}\\${codes.map((u) => u.toString(16).toUpperCase().padStart(wide ? 8 : 4, '0')).join('')}\\X0\\`).join(''))}'`;
 
 // An angle in degrees as IfcCompoundPlaneAngleMeasure: (degrees, minutes, seconds, millionths),
 // all of the angle's sign.

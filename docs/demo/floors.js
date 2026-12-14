@@ -11,8 +11,8 @@
 // under its floor (`below`) to just under the next floor's.
 
 import { sitePlan, planSvg, planDxf } from './site_plan.js';
-import { findRooms } from './rooms.js';
-import { findOpenings } from './openings.js';
+import { findRooms, nameRooms } from './rooms.js';
+import { findOpenings, editOpenings } from './openings.js';
 
 export const FLOOR_DEFAULTS = {
   cell: 0.5,        // m, columns
@@ -234,12 +234,17 @@ function storeyPlans(points, floors, o, options) {
     const rooms = findRooms(slice, f.z, walls, f.cells, o.cell, { ...options.rooms, removed }).map((r, n) => ({
       name: String(n + 1), area: r.area, x: r.x + ox, y: r.y + oy, outline: r.outline.map(([x, y]) => [x + ox, y + oy]),
       z: f.z, height: r.height ?? (Number.isFinite(f.ceiling) ? Math.round((f.ceiling - f.z) * 100) / 100 : null), storey: k }));
+    // Named by hand (options.names, per storey: [{x, y, name}] in the plans' frame).
+    nameRooms(rooms, options.names && options.names[k]);
     // Its doors and windows: the openings in these walls (openings.js).
     const openings = findOpenings(slice, walls, f.z, f.ceiling, { floorCells: f.cells, floorCell: o.cell, ...options.openings }).map((op) => ({
       ...op, x0: op.x0 + ox, x1: op.x1 + ox, y0: op.y0 + oy, y1: op.y1 + oy, z: f.z, storey: k }));
+    // Put in or taken away by hand (options.openingEdits, per storey, in the plans' frame).
+    const edited = options.openingEdits && options.openingEdits[k] && options.openingEdits[k].length
+      ? editOpenings(openings, segments, options.openingEdits[k], f.z, f.ceiling) : openings;
     const title = `${options.title || 'wall plan'}: storey ${k + 1} (floor at ${f.z.toFixed(2)} m)`;
     return { z: f.z, top: k + 1 < floors.length ? floors[k + 1].z : Infinity, height: Number.isFinite(f.ceiling) ? f.ceiling - f.z : null,
-      segments, rooms, openings, title };
+      segments, rooms, openings: edited, title };
   });
   // Every storey drawn over the walls of all of them: one scale, one place on the page.
   const extent = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };

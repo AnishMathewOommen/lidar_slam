@@ -36,6 +36,15 @@ jobs:
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
+      # A fork does not carry the upstream release tags, which the release-publication
+      # readiness gate checks locally (v<minimum_release_candidate_version>).
+      - name: Fetch upstream release tags
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        shell: bash
+        run: |
+          git fetch --force --no-recurse-submodules "https://github.com/${GITHUB_REPOSITORY}.git" \
+            '+refs/tags/*:refs/tags/*'
+
       - name: Install Python test dependency
         shell: bash
         run: |
@@ -205,6 +214,15 @@ jobs:
       - name: Trust the container checkout
         shell: bash
         run: git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+
+      # A fork does not carry the upstream release tags, which test_check_g0_readiness checks.
+      - name: Fetch upstream release tags
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        shell: bash
+        run: |
+          git fetch --force --no-recurse-submodules "https://github.com/${GITHUB_REPOSITORY}.git" \
+            '+refs/tags/*:refs/tags/*'
+
       - name: Initialize rosdep
         shell: bash
         run: |

@@ -202,6 +202,38 @@ assert.equal(buildingPlans(scene({ building: false })).floors.length, 0);
   assert.equal(drawn.floors[0].rooms.length, 2, `two rooms with a wall drawn: ${areas(drawn.floors[0])}`);
   assert.ok(near(drawn.floors[0].rooms[0].area, 168, 0.04) && near(drawn.floors[0].rooms[1].area, 72, 0.04), `168 and 72 m²: ${areas(drawn.floors[0])}`);
   assert.ok(drawn.floors[0].segments.some((w) => w.x0 === 14 && w.storey === 0 && w.z === drawn.floors[0].z), 'the drawn wall on the plan');
+  // Rooms named by hand: a click's point in a room names it (the last name given holds; an empty
+  // one gives back its number; one outside every room names none), in every file.
+  const names = [[{ x: 17, y: 6, name: 'first' }, { x: 17, y: 6, name: ' 台所 & <1> ' }, { x: 5, y: 6, name: 'Hall' },
+    { x: 5, y: 6, name: '' }, { x: 100, y: 100, name: 'nowhere' }], []];
+  const named = buildingPlans(points, { found: first.found, walls, removed, names });
+  const small = named.floors[0].rooms.find((r) => near(r.area, 72, 0.04)), large = named.floors[0].rooms.find((r) => near(r.area, 168, 0.04));
+  assert.equal(small.name, '台所 & <1>', 'the room named');
+  assert.equal(large.name, '1', 'its number back');
+  assert.ok(named.floors[0].svg.includes('台所 &amp; &lt;1&gt;'), 'the name in the SVG, escaped');
+  assert.ok(named.floors[0].dxf.includes('\\U+53F0\\U+6240 & <1> 72.0 m2'), 'the name in the DXF, as \\U+');
+  assert.ok(roomsCsv([{ ...small, name: 'Hall, "east"' }]).includes(',"Hall, ""east""",'), 'a name with a comma quoted in the CSV');
+  assert.ok(wallsIfc(named.floors[0].segments, { rooms: named.floors[0].rooms }).includes("'\\X2\\53F06240\\X0\\ & <1>'"), 'the name in the IFC, as \\X2\\');
+  assert.deepEqual(areas(named.floors[0]), areas(drawn.floors[0]), 'the rooms as they were');
+  // Doors and windows by hand: a window in the drawn wall (centred on the click, on its sill), taken
+  // away and put in again further along; a door in the outer wall, which a window there replaces;
+  // a click far from any wall puts none in.
+  const openingEdits = [[{ op: 'window', x: 14.3, y: 6 }, { op: 'unopen', x: 14, y: 6.2 }, { op: 'window', x: 13.8, y: 3 },
+    { op: 'door', x: 10, y: 0.2 }, { op: 'window', x: 10.2, y: 0 }, { op: 'door', x: 10, y: 0.1 }, { op: 'door', x: 7, y: 6 }], []];
+  const opened = buildingPlans(points, { found: first.found, walls, removed, openingEdits });
+  const close = (u, v) => Math.abs(u - v) <= 0.01;
+  const hand = opened.floors[0].openings.filter((op) => op.hand);
+  assert.equal(hand.length, 2, `two put in by hand: ${JSON.stringify(hand)}`);
+  const win = hand.find((op) => op.kind === 'window'), door = hand.find((op) => op.kind === 'door');
+  assert.ok(close(win.x0, 14) && close((win.y0 + win.y1) / 2, 3) && close(win.width, 1.2), `the window at y = 3: ${JSON.stringify(win)}`);
+  assert.ok(close(win.bottom - opened.floors[0].z, 0.9) && close(win.height, 1.2), 'on its sill');
+  assert.ok(close(door.y0, 0) && close((door.x0 + door.x1) / 2, 10) && close(door.bottom, opened.floors[0].z) && close(door.height, 2),
+    `the door at x = 10, on the floor: ${JSON.stringify(door)}`);
+  assert.equal(door.storey, 0);
+  assert.equal(opened.floors[0].openings.length, drawn.floors[0].openings.length + 2, 'the others as they were');
+  assert.ok(opened.floors[0].dxf.includes('\nDOORS\n') && /class="door"|<line/.test(opened.floors[0].svg), 'in the drawings');
+  const voids = (f) => (wallsIfc(f.segments, { openings: f.openings }).match(/IFCOPENINGELEMENT/g) || []).length;
+  assert.equal(voids(opened.floors[0]), voids(drawn.floors[0]) + 2, 'each an opening in its wall in the IFC');
 }
 // A thick wall found as its two faces (0.3 m apart), a doorway through both: one door. A gap
 // smaller than 0.6 m either way with a sill is no window.

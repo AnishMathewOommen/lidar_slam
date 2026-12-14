@@ -21,7 +21,7 @@ if not hasattr(core, 'BackendPipeline'):
     pytest.skip('lidarslam built without the backend', allow_module_level=True)
 
 from lidarslam.backend import load_parameters, run  # noqa: E402
-from lidarslam.params import apply_overrides  # noqa: E402
+from lidarslam.params import apply_overrides, unread_overrides  # noqa: E402
 from rosbags.rosbag2 import StoragePlugin, Writer  # noqa: E402
 from rosbags.typesys import Stores, get_typestore  # noqa: E402
 
@@ -118,7 +118,10 @@ def test_walk_around_a_room(tmp_path: Path) -> None:
         '  ros__parameters:\n'
         '    registration_method: "NDT"\n',
         encoding='utf-8')
-    params = apply_overrides(load_parameters(params_file), ['causal_trajectory_output:=true'])
+    params = apply_overrides(load_parameters(params_file), [
+        'causal_trajectory_output:=true',
+        # Neither is read: the backend warns about each, and the output is the same as without.
+        'graph_based_slam:refine:=false', 'submap_distance_treshold:=3.0'])
     assert params['registration_method'] == 'SMALL_GICP'  # only the graph_based_slam section
 
     messages: list[tuple[str, str]] = []
@@ -128,6 +131,11 @@ def test_walk_around_a_room(tmp_path: Path) -> None:
                        'cloud_messages': 160, 'gnss_fixes': 0}
     assert any('Offline run complete: 160 pairs' in msg for _, msg in messages)
     assert not [msg for level, msg in messages if level == 'ERROR']
+    assert [msg for level, msg in messages if level == 'WARN' and '(set with -p)' in msg] == [
+        "parameter 'graph_based_slam:refine' (set with -p) is not read and has no effect; "
+        "-p takes the bare name: 'refine:=...'",
+        "parameter 'submap_distance_treshold' (set with -p) is not read and has no effect; "
+        "did you mean 'submap_distance_threshold'?"]
 
     out = tmp_path / 'out1'
     for name in ('trajectory_raw.tum', 'trajectory_optimized.tum', 'loop_edges.csv',
@@ -203,6 +211,20 @@ def test_pose_uncertainty_outputs(tmp_path: Path) -> None:
     decisions = (tmp_path / 'on1' / 'active_exploration_timeline.csv').read_text().splitlines()
     assert len(decisions) == 1 + len(steps)
     assert all(',exploration_done,' in row for row in decisions[1:])
+
+
+def test_unread_overrides() -> None:
+    requested = ['threshold_loop_closure_score', 'refine', 'registration_method']
+    assert unread_overrides(['refine', 'registration_method'], requested) == []
+    assert unread_overrides(['graph_based_slam:threshold_loop_closure_score'], requested) == [
+        "parameter 'graph_based_slam:threshold_loop_closure_score' (set with -p) is not read "
+        "and has no effect; -p takes the bare name: 'threshold_loop_closure_score:=...'"]
+    assert unread_overrides(['no_such_parameter_at_all'], requested) == [
+        "parameter 'no_such_parameter_at_all' (set with -p) is not read and has no effect"]
+    params = {'refine': True}
+    overridden = apply_overrides(params, ['refine:=false', 'x:=1', 'refine:=true'])
+    assert params == overridden == {'refine': True, 'x': 1}  # the given dict is changed too
+    assert overridden.overrides == ('refine', 'x')
 
 
 def test_parameter_types_follow_rclcpp(tmp_path: Path) -> None:

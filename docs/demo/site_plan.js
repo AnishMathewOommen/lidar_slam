@@ -556,6 +556,11 @@ export function wallDimensions(segments, minLength = 1, offset = 0.5) {
   return dims;
 }
 
+// Text in SVG; and in a DXF TEXT (one line, a character past ASCII as \\U+XXXX, which CAD reads).
+const xmlText = (v) => String(v).replace(/[<&>"]/g, (c) => ({ '<': '&lt;', '&': '&amp;', '>': '&gt;', '"': '&quot;' })[c]);
+const dxfText = (v) => [...String(v).replace(/[\u0000-\u001f\u007f]+/g, ' ')]
+  .map((c) => (c.codePointAt(0) < 128 ? c : c.codePointAt(0) < 0x10000 ? `\\U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}` : '?')).join('');
+
 // An SVG plan in metres (1 user unit = 1 m, y up as in the map): walls, the trajectory (optional,
 // [x, y, ...]) and a scale bar over an optional background image ({href, minX, minY, maxX, maxY},
 // e.g. the map seen from above); walls at least `labelLength` long carry their length.
@@ -655,7 +660,7 @@ export function planSvg(segments, { trajectory = null, labelLength = 8, title = 
   if (rooms && rooms.length) {
     parts.push(`<g font-family="sans-serif" font-size="${fmt(0.6 * font)}" fill="#1e3a8a" text-anchor="middle">`);
     for (const r of rooms) {
-      parts.push(`<text x="${fmt(r.x)}" y="${fmt(-r.y)}"><tspan x="${fmt(r.x)}" font-weight="bold">${r.name}</tspan>` +
+      parts.push(`<text x="${fmt(r.x)}" y="${fmt(-r.y)}"><tspan x="${fmt(r.x)}" font-weight="bold">${xmlText(r.name)}</tspan>` +
         `<tspan x="${fmt(r.x)}" dy="${fmt(0.7 * font)}">${r.area.toFixed(1)} m²</tspan>` +
         (Number.isFinite(r.height) ? `<tspan x="${fmt(r.x)}" dy="${fmt(0.6 * font)}" font-size="${fmt(0.45 * font)}">h ${r.height.toFixed(2)} m</tspan>` : '') + '</text>');
     }
@@ -667,7 +672,7 @@ export function planSvg(segments, { trajectory = null, labelLength = 8, title = 
   parts.push(`<g stroke="#111" stroke-width="${fmt(stroke)}"><line x1="${fmt(bx)}" y1="${fmt(by)}" x2="${fmt(bx + step)}" y2="${fmt(by)}"/>` +
     `<line x1="${fmt(bx)}" y1="${fmt(by - font / 2)}" x2="${fmt(bx)}" y2="${fmt(by)}"/><line x1="${fmt(bx + step)}" y1="${fmt(by - font / 2)}" x2="${fmt(bx + step)}" y2="${fmt(by)}"/></g>`);
   parts.push(`<text x="${fmt(bx + step / 2)}" y="${fmt(by - 0.4 * font)}" font-family="sans-serif" font-size="${fmt(font)}" text-anchor="middle">${step} m</text>`);
-  if (title) parts.push(`<text x="${fmt(minX + pad / 2)}" y="${fmt(-maxY + 1.5 * font)}" font-family="sans-serif" font-size="${fmt(1.2 * font)}">${title.replace(/[<&>]/g, c => ({ '<': '&lt;', '&': '&amp;', '>': '&gt;' })[c])}</text>`);
+  if (title) parts.push(`<text x="${fmt(minX + pad / 2)}" y="${fmt(-maxY + 1.5 * font)}" font-family="sans-serif" font-size="${fmt(1.2 * font)}">${xmlText(title)}</text>`);
   parts.push('</svg>');
   return parts.join('\n');
 }
@@ -717,7 +722,7 @@ export function planDxf(segments, { layer = () => 'WALLS', stacked = false, room
     for (const [x, y] of r.outline) out.push('0', 'VERTEX', '8', name, '10', fmt(x), '20', fmt(y), '30', z);
     out.push('0', 'SEQEND', '8', name);
     out.push('0', 'TEXT', '8', `${name}_NAMES`, '10', fmt(r.x), '20', fmt(r.y), '30', z, '40', '0.3', '1',
-      `${r.name} ${r.area.toFixed(1)} m2${Number.isFinite(r.height) ? ` h ${r.height.toFixed(2)} m` : ''}`);
+      `${dxfText(r.name)} ${r.area.toFixed(1)} m2${Number.isFinite(r.height) ? ` h ${r.height.toFixed(2)} m` : ''}`);
   }
   for (const s of segments) {
     out.push('0', 'LINE', '8', layer(s));

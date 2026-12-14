@@ -314,3 +314,100 @@ TEST_F(LidarUndistortionTest, GyroOnlyRotationDeskewMatchesOrientationPath)
   EXPECT_NEAR(cloud_orientation->points[1].y, cloud_gyro->points[1].y, 1e-4f);
   EXPECT_NEAR(cloud_orientation->points[1].z, cloud_gyro->points[1].z, 1e-4f);
 }
+
+TEST_F(LidarUndistortionTest, ImuStartingDuringScanKeepsPointsFinite)
+{
+  // The IMU stream starts 0.15 s after the scan stamp: the first point has no IMU sample within
+  // the lookup tolerance (0.1 s), the later ones do. They are deskewed against the first point
+  // that has one, and a static IMU moves nothing.
+  undistortion_.setScanPeriod(0.1);
+  const Eigen::Vector3f angular_velo(0.0f, 0.0f, 0.0f);
+  const Eigen::Vector3f acc(0.0f, 0.0f, 0.0f);
+  for (int k = 0; k < 5; ++k) {
+    undistortion_.getImu(angular_velo, acc, Eigen::Quaternionf::Identity(), 1.15 + 0.01 * k);
+  }
+
+  pcl::PointCloud<pcl::PointXYZI>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZI>());
+  for (int i = 0; i < 3; ++i) {
+    pcl::PointXYZI p;
+    p.x = 5.0f;
+    p.y = static_cast<float>(i);
+    p.z = 0.5f;
+    p.intensity = 100.0f;
+    cloud->push_back(p);
+  }
+  const auto original = *cloud;
+  const std::vector<float> point_times {0.0f, 0.06f, 0.1f};
+  undistortion_.adjustDistortion(cloud, 1.0, &point_times);
+
+  for (size_t i = 0; i < cloud->size(); ++i) {
+    EXPECT_NEAR(cloud->points[i].x, original.points[i].x, 1e-5f);
+    EXPECT_NEAR(cloud->points[i].y, original.points[i].y, 1e-5f);
+    EXPECT_NEAR(cloud->points[i].z, original.points[i].z, 1e-5f);
+  }
+}
+
+TEST_F(LidarUndistortionTest, ScanBeforeOldestImuSampleUsesThatSample)
+{
+  // The scan starts 0.05 s before the oldest IMU sample: there is nothing older to interpolate
+  // with, so the oldest sample is used. A constant attitude moves nothing.
+  undistortion_.setScanPeriod(0.1);
+  const Eigen::Vector3f angular_velo(0.0f, 0.0f, 0.0f);
+  const Eigen::Vector3f acc(0.0f, 0.0f, 0.0f);
+  const Eigen::Quaternionf yaw(Eigen::AngleAxisf(0.5f, Eigen::Vector3f::UnitZ()));
+  for (int k = 0; k < 15; ++k) {
+    undistortion_.getImu(angular_velo, acc, yaw, 1.05 + 0.01 * k);
+  }
+
+  pcl::PointCloud<pcl::PointXYZI>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZI>());
+  for (int i = 0; i < 3; ++i) {
+    pcl::PointXYZI p;
+    p.x = 5.0f;
+    p.y = static_cast<float>(i);
+    p.z = 0.5f;
+    p.intensity = 100.0f;
+    cloud->push_back(p);
+  }
+  const auto original = *cloud;
+  const std::vector<float> point_times {0.0f, 0.06f, 0.1f};
+  undistortion_.adjustDistortion(cloud, 1.0, &point_times);
+
+  for (size_t i = 0; i < cloud->size(); ++i) {
+    EXPECT_NEAR(cloud->points[i].x, original.points[i].x, 1e-5f);
+    EXPECT_NEAR(cloud->points[i].y, original.points[i].y, 1e-5f);
+    EXPECT_NEAR(cloud->points[i].z, original.points[i].z, 1e-5f);
+  }
+}
+
+TEST_F(LidarUndistortionTest, DeskewsWhenNewestImuSampleIsInFirstBufferSlot)
+{
+  // 1 rad/s yaw at 200 Hz. The 201st sample goes to slot 0 of the 200-sample ring buffer; the
+  // scan ending with it is deskewed like the scans before and after it.
+  for (const int samples : {200, 201, 202}) {
+    LidarUndistortion undistortion;
+    undistortion.setScanPeriod(0.1);
+    const Eigen::Vector3f angular_velo(0.0f, 0.0f, 1.0f);
+    const Eigen::Vector3f acc(0.0f, 0.0f, 0.0f);
+    for (int k = 0; k < samples; ++k) {
+      const double t = 0.005 * k;
+      undistortion.getImu(
+        angular_velo, acc,
+        Eigen::Quaternionf(Eigen::AngleAxisf(static_cast<float>(t), Eigen::Vector3f::UnitZ())), t);
+    }
+
+    pcl::PointCloud<pcl::PointXYZI>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZI>());
+    pcl::PointXYZI p;
+    p.x = 5.0f;
+    p.y = 0.0f;
+    p.z = 0.0f;
+    p.intensity = 100.0f;
+    cloud->push_back(p);
+    cloud->push_back(p);
+    const std::vector<float> point_times {0.0f, 0.05f};
+    undistortion.adjustDistortion(cloud, 0.005 * (samples - 1) - 0.1, &point_times);
+
+    SCOPED_TRACE(samples);
+    EXPECT_NEAR(cloud->points[1].x, 4.9937515f, 1e-3f);
+    EXPECT_NEAR(cloud->points[1].y, 0.24989584f, 1e-3f);
+  }
+}

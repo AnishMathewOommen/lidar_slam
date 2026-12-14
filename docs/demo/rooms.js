@@ -292,12 +292,35 @@ export function findRooms(points, z, segments, floorCells, floorCell, options = 
   });
 }
 
+// A room's name as given by hand: on one line, at most ROOM_NAME_MAX characters.
+export const ROOM_NAME_MAX = 40;
+export const roomName = (name) => [...String(name ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim()].slice(0, ROOM_NAME_MAX).join('').trim();
+// Whether (x, y) is inside the ring.
+export function insideRing(x, y, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > y) !== (yj > y) && x < xi + ((y - yi) * (xj - xi)) / (yj - yi)) inside = !inside;
+  }
+  return inside;
+}
+// Names given by hand ([{x, y, name}], in the order given): each names the room it is in (on its
+// outline); an empty one gives the room its number back. The rooms are named 1, 2, ... in order.
+export function nameRooms(rooms, names) {
+  for (const n of names || []) {
+    const k = rooms.findIndex((r) => r.outline && insideRing(n.x, n.y, r.outline));
+    if (k >= 0) rooms[k].name = roomName(n.name) || String(k + 1);
+  }
+  return rooms;
+}
+
 // Rooms (findRooms', named, each with its floor's height z and its storey) as CSV: storey, room,
 // area (m²), the floor's height and a point inside it (in the frame of the points: the saved one).
+const csvField = (v) => (/[",\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 export function roomsCsv(rooms) {
   const lines = ['storey,room,area_m2,height_m,floor_z,x,y'];
   for (const r of rooms) {
-    lines.push([(r.storey | 0) + 1, r.name, r.area.toFixed(2), Number.isFinite(r.height) ? r.height.toFixed(2) : '', (r.z || 0).toFixed(3),
+    lines.push([(r.storey | 0) + 1, csvField(r.name), r.area.toFixed(2), Number.isFinite(r.height) ? r.height.toFixed(2) : '', (r.z || 0).toFixed(3),
       r.x.toFixed(3), r.y.toFixed(3)].join(','));
   }
   return lines.join('\n') + '\n';

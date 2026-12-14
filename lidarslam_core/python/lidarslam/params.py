@@ -10,9 +10,11 @@ here as in ROS 2.
 
 from __future__ import annotations
 
+import difflib
 from pathlib import Path
 import re
-from typing import Any, Iterable
+import sys
+from typing import Any, Callable, Iterable
 
 import yaml
 
@@ -80,13 +82,69 @@ def load_parameters(paths: str | Path | Iterable[str | Path],
     return params
 
 
+class Overridden(dict):
+    """Parameters with the names that ``-p`` overrides set (:attr:`overrides`)."""
+
+    overrides: tuple[str, ...] = ()
+
+
 def apply_overrides(params: dict[str, Any], overrides: Iterable[str]) -> dict[str, Any]:
-    """``name:=value`` overrides (the ROS 2 ``-p`` syntax; ``name=value`` also works)."""
+    """``name:=value`` overrides (the ROS 2 ``-p`` syntax; ``name=value`` also works).
+
+    Sets them in ``params`` and returns a copy of it as an :class:`Overridden` dict whose
+    ``overrides`` are the names set here, so that :func:`warn_unread_overrides` can report the
+    ones a reader never asks for.
+    """
+    names = list(getattr(params, 'overrides', ()))
     for item in overrides:
         name, sep, value = item.partition(':=')
         if not sep:
             name, sep, value = item.partition('=')
         if not sep or not name:
             raise ValueError(f'expected name:=value, got {item!r}')
-        params[name.strip()] = parse_yaml_value(value)
-    return params
+        name = name.strip()
+        params[name] = parse_yaml_value(value)
+        if name not in names:
+            names.append(name)
+    result = Overridden(params)
+    result.overrides = tuple(names)
+    return result
+
+
+def overridden_names(params: dict[str, Any]) -> tuple[str, ...]:
+    """The names :func:`apply_overrides` set in ``params`` (none for a plain dict)."""
+    return tuple(getattr(params, 'overrides', ()))
+
+
+def unread_overrides(overrides: Iterable[str], requested: Iterable[str]) -> list[str]:
+    """One message for each override name a reader never asked for, with the closest names.
+
+    A node-qualified name (``graph_based_slam:threshold_loop_closure_score``) is such a name:
+    ``-p`` takes the bare parameter name, as ``ros2 run ... -p`` does.
+    """
+    requested = sorted(set(requested))
+    messages = []
+    for name in overrides:
+        if name in requested:
+            continue
+        bare = re.split(r'[:/]', name)[-1]
+        if bare != name and bare in requested:
+            hint = f"; -p takes the bare name: '{bare}:=...'"
+        else:
+            close = difflib.get_close_matches(bare, requested, n=3, cutoff=0.8)
+            hint = '; did you mean ' + ', '.join(f"'{c}'" for c in close) + '?' if close else ''
+        messages.append(f"parameter '{name}' (set with -p) is not read and has no effect{hint}")
+    return messages
+
+
+def warn_unread_overrides(overrides: Iterable[str], requested: Iterable[str],
+                          log: Callable[[str, str], None] | None = None,
+                          node: str = 'graph_based_slam') -> list[str]:
+    """Warns, as the backend's own log does, about the ``overrides`` that were never read."""
+    messages = unread_overrides(overrides, requested)
+    for message in messages:
+        if log is not None:
+            log('WARN', message)
+        else:
+            print(f'[WARN] [{node}]: {message}', file=sys.stderr)
+    return messages
