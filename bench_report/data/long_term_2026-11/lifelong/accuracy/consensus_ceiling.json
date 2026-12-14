@@ -1,0 +1,133 @@
+{
+ "sessions": [
+  {
+   "session": "0000",
+   "day": "2012-01-15",
+   "horizontal_rmse_m": 0.4751,
+   "ceiling_m": 0.4316
+  },
+  {
+   "session": "0001",
+   "day": "2012-01-22",
+   "horizontal_rmse_m": 0.4264,
+   "ceiling_m": 0.3447
+  },
+  {
+   "session": "0002",
+   "day": "2012-02-02",
+   "horizontal_rmse_m": 0.6463,
+   "ceiling_m": 0.4158
+  },
+  {
+   "session": "0003",
+   "day": "2012-02-05",
+   "horizontal_rmse_m": 0.4907,
+   "ceiling_m": 0.338
+  },
+  {
+   "session": "0004",
+   "day": "2012-02-18",
+   "horizontal_rmse_m": 0.3947,
+   "ceiling_m": 0.3875
+  },
+  {
+   "session": "0005",
+   "day": "2012-03-17",
+   "horizontal_rmse_m": 0.6168,
+   "ceiling_m": 0.4198
+  },
+  {
+   "session": "0006",
+   "day": "2012-03-25",
+   "horizontal_rmse_m": 0.7608,
+   "ceiling_m": 0.3578
+  },
+  {
+   "session": "0007",
+   "day": "2012-03-31",
+   "horizontal_rmse_m": 1.4917,
+   "ceiling_m": 0.6643
+  },
+  {
+   "session": "0008",
+   "day": "2012-05-11",
+   "horizontal_rmse_m": 0.4588,
+   "ceiling_m": 0.3568
+  },
+  {
+   "session": "0009",
+   "day": "2012-05-26",
+   "horizontal_rmse_m": 0.5725,
+   "ceiling_m": 0.331
+  },
+  {
+   "session": "0010",
+   "day": "2012-06-15",
+   "horizontal_rmse_m": 0.4566,
+   "ceiling_m": 0.3605
+  },
+  {
+   "session": "0011",
+   "day": "2012-08-04",
+   "horizontal_rmse_m": 0.5937,
+   "ceiling_m": 0.4198
+  },
+  {
+   "session": "0012",
+   "day": "2012-08-20",
+   "horizontal_rmse_m": 0.5003,
+   "ceiling_m": 0.437
+  },
+  {
+   "session": "0013",
+   "day": "2012-09-28",
+   "horizontal_rmse_m": 0.3742,
+   "ceiling_m": 0.3705
+  },
+  {
+   "session": "0014",
+   "day": "2012-10-28",
+   "horizontal_rmse_m": 0.3845,
+   "ceiling_m": 0.37
+  },
+  {
+   "session": "0015",
+   "day": "2012-11-04",
+   "horizontal_rmse_m": 0.4934,
+   "ceiling_m": 0.404
+  },
+  {
+   "session": "0016",
+   "day": "2012-11-16",
+   "horizontal_rmse_m": 0.9463,
+   "ceiling_m": 0.4261
+  },
+  {
+   "session": "0017",
+   "day": "2012-11-17",
+   "horizontal_rmse_m": 0.5999,
+   "ceiling_m": 0.3776
+  },
+  {
+   "session": "0018",
+   "day": "2012-12-01",
+   "horizontal_rmse_m": 1.0261,
+   "ceiling_m": 0.496
+  },
+  {
+   "session": "0019",
+   "day": "2013-02-23",
+   "horizontal_rmse_m": 0.7057,
+   "ceiling_m": 0.4337
+  }
+ ],
+ "summary": {
+  "median_now_m": 0.5364,
+  "median_ceiling_m": 0.3958,
+  "change": -0.2622,
+  "covered_fraction": 0.9718,
+  "error_correlation_x": 0.3215,
+  "error_correlation_y": 0.4185,
+  "worth_building": true
+ }
+}

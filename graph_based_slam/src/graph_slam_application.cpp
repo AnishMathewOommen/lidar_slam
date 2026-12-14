@@ -59,12 +59,16 @@ public:
     if (config.loop_edge_dedup_index_window < 0) {
       throw std::invalid_argument("loop_edge_dedup_index_window must not be negative");
     }
+    if (!(config.ndt_step_size > 0.0)) {
+      throw std::invalid_argument("ndt_step_size must be positive");
+    }
     if (!(config.voxel_leaf_size > 0.0)) {
       throw std::invalid_argument("voxel_leaf_size must be positive");
     }
     registration = backend_core::makeLoopRegistration(
       config.registration_method, config.ndt_resolution, config.ndt_num_threads,
-      config.gicp_max_correspondence_distance, config.gicp_transformation_epsilon);
+      config.gicp_max_correspondence_distance, config.gicp_transformation_epsilon,
+      config.ndt_step_size);
     if (!registration) {
       throw std::invalid_argument("unknown registration_method: " + config.registration_method);
     }

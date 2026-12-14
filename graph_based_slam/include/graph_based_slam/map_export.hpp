@@ -48,6 +48,7 @@
 
 #include "graph_based_slam/dynamic_object_filter.hpp"
 #include "graph_based_slam/external_io_ports.hpp"
+#include "graph_based_slam/map_file_formats.hpp"
 #include "graph_based_slam/map_point.hpp"
 #include "graph_based_slam/map_saver.hpp"
 #include "graph_based_slam/planar_map_filter.hpp"
@@ -70,6 +71,11 @@ struct MapExportConfig
   PlanarMapFilterConfig planar_map_filter;
   bool use_dynamic_object_filter {false};
   DynamicObjectFilterConfig dynamic_object_filter;
+  // Extra copies of map.pcd in other formats, as a comma-separated list of las, laz and ply
+  // (map_file_formats.hpp): map.las, map.laz, map.ply next to map.pcd. Empty: PCD only.
+  std::string map_export_formats;
+  // LAS/LAZ coordinate quantum (m).
+  double map_export_las_scale {0.001};
 
   map_saver::GridConfig gridConfig() const;
 };
@@ -115,8 +121,16 @@ void saveStreamedMap(
   std::size_t map_points, const std::string & save_dir, const MapExportConfig & config,
   const ProjectorOrigin & origin, ports::MapOutputPort & output, const MapExportLog & log);
 
-// Saves an already downsampled map: pointcloud_map/ cells and metadata, map.pcd and
-// map_projector_info.yaml (with the planar map filter first when it is on).
+// Writes map.las / map.laz / map.ply in save_dir for the formats in config.map_export_formats
+// (unknown names and encoding failures are logged and skipped; LAS/LAZ carry the GNSS origin as
+// a LIDARSLAM VLR when it is set).
+void writeExtraMapFormats(
+  const MapCloud & map, const std::string & save_dir, const MapExportConfig & config,
+  const ProjectorOrigin & origin, ports::MapOutputPort & output, const MapExportLog & log);
+
+// Saves an already downsampled map: pointcloud_map/ cells and metadata, map.pcd (plus the
+// map_export_formats copies) and map_projector_info.yaml (with the planar map filter first when
+// it is on).
 void saveDownsampledMap(
   MapCloud::Ptr downsampled, std::size_t map_points, const std::string & save_dir,
   const MapExportConfig & config, const ProjectorOrigin & origin,

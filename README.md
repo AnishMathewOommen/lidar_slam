@@ -6,9 +6,11 @@
 [![GitHub stars](https://img.shields.io/github/stars/rsasaki0109/lidar_slam?style=flat&logo=github)](https://github.com/rsasaki0109/lidar_slam/stargazers)
 [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/rsasaki0109)
 
+> **First, try it in your web browser, no install:** [**LiDAR SLAM in your browser**](https://rsasaki0109.github.io/lidar_slam/). The site opens on the app: drop in your own rosbag2 or map a demo drive (`.zip`, `.db3` or `.mcap`): a doctor checks it, odometry, loop closure and pose-graph optimization run on your device as WebAssembly, and you save the map as PCD, PLY, LAS or an Autoware `pointcloud_map/`. In English or Japanese ([日本語](https://rsasaki0109.github.io/lidar_slam/?lang=ja)). Nothing is uploaded. ([How it works](https://rsasaki0109.github.io/lidar_slam/browser-demo.html))
+
 **Turn a rosbag into a map you can actually drive on.** LiDAR SLAM that writes an Autoware-compatible map bundle: `pointcloud_map/`, `map_projector_info.yaml` and lanelet2. It runs as ROS 2 packages (Humble, Jazzy) or without ROS 2 from `pip install lidarslam`. `RKO-LIO` (MIT) + `graph_based_slam` (BSD-2), no GPL on the default workflow. [Try it in your browser](https://rsasaki0109.github.io/lidar_slam/browser-demo.html) · [Open in Colab](https://colab.research.google.com/github/rsasaki0109/lidar_slam/blob/develop/examples/colab/first_map.ipynb) · [日本語クイックスタート](docs/getting-started-ja.md) · release notes [v0.13.0](docs/releases/v0.13.0.md) · [v0.12.0](docs/releases/v0.12.0.md)
 
-[Documentation](https://rsasaki0109.github.io/lidar_slam/) · [Supported inputs and outputs](docs/product-contract.md) · [Workflow and benchmark comparison](docs/comparison.md)
+[Documentation](https://rsasaki0109.github.io/lidar_slam/home.html) · [Supported inputs and outputs](docs/product-contract.md) · [Workflow and benchmark comparison](docs/comparison.md)
 
 <p align="center">
   <img src="lidarslam/images/slam_koide_outdoor_hard_02a.gif" alt="Live map building on a handheld outdoor walk, coloured by when each part was mapped" width="56%">
@@ -21,7 +23,7 @@
   <img src="lidarslam/images/slam_vs_sfm_3dgs.gif" alt="Same KITTI photos and the same 3DGS trainer with camera poses from this LiDAR SLAM and from SfM (COLMAP): the renders look alike, but only the SLAM poses are in metres with gravity down, while the SfM path has no scale and bends up to 17 m" width="98%">
 </p>
 
-*Outdoor walk, APE 0.55 m ([Koide](https://zenodo.org/records/10122133), CC BY 4.0) · camera-coloured park ([RTK-SLAM](https://rtk-slam-dataset.github.io/), CC BY 4.0) · stairs, ATE 0.24 m on development data · held-out metro tunnel, 0.38 m like BIEVR-LIO and FAST-LIO2 ([GEODE](https://github.com/PengYu-Team/GEODE_dataset)) · three separate walks joined into one map with no position hint ([Oxford Spires](https://huggingface.co/datasets/ori-drs/oxford_spires_dataset), CC BY-NC-SA 4.0) · one map kept for a year: 19 visits, each relocalized from scratch and updated with change detection ([NCLT](https://robots.engin.umich.edu/nclt/), ODbL 1.0) · a 2.2 km [KITTI](https://www.cvlibs.net/datasets/kitti/raw_data.php) street rebuilt as 3D Gaussian Splatting from this SLAM's poses and driven in [RobotNativeEngine](https://github.com/rsasaki0109/RobotNativeEngine) (CC BY-NC-SA 3.0) · the same photos posed by this SLAM or by SfM: equal image quality, but only SLAM is metric and gravity-aligned. [How these were made](docs/readme-media.md).*
+*Outdoor walk, APE 0.55 m ([Koide](https://zenodo.org/records/10122133), CC BY 4.0) · camera-coloured park ([RTK-SLAM](https://rtk-slam-dataset.github.io/), CC BY 4.0) · stairs, ATE 0.24 m on development data · held-out metro tunnel, 0.38 m like BIEVR-LIO and FAST-LIO2 ([GEODE](https://github.com/PengYu-Team/GEODE_dataset)) · three separate walks joined into one map with no position hint ([Oxford Spires](https://huggingface.co/datasets/ori-drs/oxford_spires_dataset), CC BY-NC-SA 4.0) · one map kept for a year: 19 visits, each relocalized from scratch, fitted to the stored heights and updated with change detection ([NCLT](https://robots.engin.umich.edu/nclt/), ODbL 1.0; [guide](docs/long-term-maps.md)) · a 2.2 km [KITTI](https://www.cvlibs.net/datasets/kitti/raw_data.php) street rebuilt as 3D Gaussian Splatting from this SLAM's poses and driven in [RobotNativeEngine](https://github.com/rsasaki0109/RobotNativeEngine) (CC BY-NC-SA 3.0) · the same photos posed by this SLAM or by SfM: the usual held-out PSNR is equal, but only SLAM is metric and gravity-aligned, and rendered at the GPS/INS poses the SLAM splat keeps 15 dB where SfM's falls to 8-11 dB. [How these were made](docs/readme-media.md).*
 
 ## Quickstart
 
@@ -105,6 +107,19 @@ python -m lidarslam backend /path/to/backend_input \
 
 `lidarslam-map` is the same product command as the ROS 2 install (`run`, `start`, `view`, `sessions`, `report`, ...). Its map engine is chosen by `--engine auto`, the default: ROS 2 when the `ros2` command is found, else the pip package (`--engine core`). With the core engine the maps of an RKO-LIO profile are byte-identical to the ROS 2 offline path, and `--join-map` / `merge --place-recognition` run the multi-session join from the package. With a graph parameter file that sets `use_gnss` (e.g. `--lidarslam-param lidarslam_rtk_gnss.yaml`) the core engine anchors the map to the bag's RTK GNSS (RTK-SLAM Stadtgarten: 0.100 / 0.067 m absolute, the same as the ROS 2 `--bag-gnss` benchmark path). A Velodyne packet bag (VelodyneScan + Imu) maps with the RKO-LIO profile on the packets when you pass `--engine core` (with ROS 2 found, `auto` keeps the ROS 2 profiles); pass the bag's extrinsics as for any RKO-LIO bag. The classic GNSS and packet profiles still need ROS 2.
 
+Like the browser app, the pip package also:
+- writes a run report (`<run>_run_report.json`, also printed). It lists gaps in the data, sudden
+  jumps of the position, and stretches where the scans could not tell how far the sensor moved,
+  such as a corridor or open field (`lidarslam/run_report.py`);
+- takes an Ouster bag's extrinsics from its own `/ouster/metadata` when the parameter file gives
+  neither extrinsic (`lidarslam/ouster.py`);
+- reads Livox `livox_ros_driver2/msg/CustomMsg` clouds, with their per-point `offset_time`;
+- writes a report to share from a run's output directory:
+  `python -m lidarslam share-report OUT_DIR [--lang ja]` gives `report.html` and `report.pdf`, which
+  hold the map from above, gaps and jumps with close-ups, and the GNSS origin. A phone opens the PDF
+  in any mail or chat app. The images and the PDF need Pillow (`pip install "lidarslam[gsplat]"`),
+  and a Japanese PDF needs a Japanese font on the computer (`lidarslam/share_report.py`).
+
 `backend` runs `graph_slam_offline_runner` without ROS 2 on a backend input (the frontend's odometry and deskewed clouds, `/rko_lio/odometry` and `/rko_lio/frame`): it reads the `graph_based_slam` section of the parameter files, takes `-p name:=value` overrides like ROS 2, and writes the same files as the ROS 2 runner, byte for byte on the MapsHD checks. Registration plugins loaded through pluginlib still need ROS 2; the built-in NDT, GICP and SMALL_GICP do not.
 
 ## Use your own bag
@@ -178,7 +193,7 @@ Release-gate thresholds ([Benchmarking](docs/benchmarking.md#release-gate-accura
 ## Docs
 
 - **Getting started**: [Getting Started](docs/getting-started.md) · [Distribution](docs/distribution.md) · [Autoware quickstart](docs/autoware-quickstart.md) · [Operator workflows](docs/workflows.md) · [Autoware Foxglove](docs/autoware-foxglove.md)
-- **Pipelines**: [Autoware-compatible map authoring](docs/autoware-map-authoring.md)
+- **Pipelines**: [Autoware-compatible map authoring](docs/autoware-map-authoring.md) · [Keep one map over time](docs/long-term-maps.md) · [Review map updates](docs/map-review.md)
 - **Benchmarking**: [Benchmarking and release gate](docs/benchmarking.md) · [Comparison](docs/comparison.md)
 - **Project**: [Product contract](docs/product-contract.md) · [v1.0 readiness](docs/v1-readiness.md) · [Independent first-map validation](docs/external-first-map-validation.md) · [v0.11.0 notes](docs/releases/v0.11.0.md) · [v0.12.0 notes](docs/releases/v0.12.0.md) · [v0.13.0 notes](docs/releases/v0.13.0.md) · [v0.9 roadmap](docs/roadmap/v0.9.md) · [Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) · [Security](SECURITY.md) · [Governance](GOVERNANCE.md) · [Changelog](CHANGELOG.md) · [Releasing](RELEASING.md)
 

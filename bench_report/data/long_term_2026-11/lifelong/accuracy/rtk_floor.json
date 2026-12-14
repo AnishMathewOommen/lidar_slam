@@ -1,0 +1,373 @@
+{
+ "sessions": [
+  {
+   "session": "0000",
+   "day": "2012-01-15",
+   "rtk": {
+    "samples": 16828,
+    "kept": 22,
+    "modes": {
+     "0": 1,
+     "2": 2355,
+     "3": 14472
+    },
+    "error_quantiles": [
+     NaN,
+     NaN,
+     NaN
+    ]
+   },
+   "submaps_with_rtk": 0
+  },
+  {
+   "session": "0001",
+   "day": "2012-01-22",
+   "rtk": {
+    "samples": 13630,
+    "kept": 36,
+    "modes": {
+     "0": 1,
+     "2": 1252,
+     "3": 12377
+    },
+    "error_quantiles": [
+     NaN,
+     NaN,
+     NaN
+    ]
+   },
+   "submaps_with_rtk": 0
+  },
+  {
+   "session": "0002",
+   "day": "2012-02-02",
+   "rtk": {
+    "samples": 15348,
+    "kept": 127,
+    "modes": {
+     "2": 1794,
+     "3": 13554
+    },
+    "error_quantiles": [
+     0.8656,
+     2.3376,
+     6.6741
+    ]
+   },
+   "submaps_with_rtk": 0
+  },
+  {
+   "session": "0003",
+   "day": "2012-02-05",
+   "rtk": {
+    "samples": 13689,
+    "kept": 6,
+    "modes": {
+     "2": 2119,
+     "3": 11570
+    },
+    "error_quantiles": [
+     1.3196,
+     3.0567,
+     11.7511
+    ]
+   },
+   "submaps_with_rtk": 0
+  },
+  {
+   "session": "0004",
+   "day": "2012-02-18",
+   "rtk": {
+    "samples": 13218,
+    "kept": 13,
+    "modes": {
+     "2": 1837,
+     "3": 11381
+    },
+    "error_quantiles": [
+     0.866,
+     2.2705,
+     9.3986
+    ]
+   },
+   "submaps_with_rtk": 0
+  },
+  {
+   "session": "0005",
+   "day": "2012-03-17",
+   "rtk": {
+    "samples": 11797,
+    "kept": 9,
+    "modes": {
+     "2": 1913,
+     "3": 9884
+    },
+    "error_quantiles": [
+     NaN,
+     NaN,
+     NaN
+    ]
+   },
+   "submaps_with_rtk": 0
+  },
+  {
+   "session": "0006",
+   "day": "2012-03-25",
+   "rtk": {
+    "samples": 12217,
+    "kept": 24,
+    "modes": {
+     "2": 1503,
+     "3": 10714
+    },
+    "error_quantiles": [
+     1.0266,
+     2.5172,
+     9.5117
+    ]
+   },
+   "submaps_with_rtk": 0
+  },
+  {
+   "session": "0007",
+   "day": "2012-03-31",
+   "rtk": {
+    "samples": 13438,
+    "kept": 21,
+    "modes": {
+     "2": 1777,
+     "3": 11661
+    },
+    "error_quantiles": [
+     1.0087,
+     2.513,
+     8.555
+    ]
+   },
+   "submaps_with_rtk": 0
+  },
+  {
+   "session": "0008",
+   "day": "2012-05-11",
+   "rtk": {
+    "samples": 13079,
+    "kept": 60,
+    "modes": {
+     "2": 1554,
+     "3": 11525
+    },
+    "error_quantiles": [
+     0.9857,
+     2.3984,
+     7.166
+    ]
+   },
+   "submaps_with_rtk": 1
+  },
+  {
+   "session": "0009",
+   "day": "2012-05-26",
+   "rtk": {
+    "samples": 13925,
+    "kept": 10,
+    "modes": {
+     "2": 1520,
+     "3": 12405
+    },
+    "error_quantiles": [
+     1.1627,
+     2.5149,
+     5.4037
+    ]
+   },
+   "submaps_with_rtk": 0
+  },
+  {
+   "session": "0010",
+   "day": "2012-06-15",
+   "rtk": {
+    "samples": 9033,
+    "kept": 14,
+    "modes": {
+     "2": 642,
+     "3": 8391
+    },
+    "error_quantiles": [
+     NaN,
+     NaN,
+     NaN
+    ]
+   },
+   "submaps_with_rtk": 0
+  },
+  {
+   "session": "0011",
+   "day": "2012-08-04",
+   "rtk": {
+    "samples": 12211,
+    "kept": 0,
+    "modes": {
+     "0": 1,
+     "2": 1600,
+     "3": 10610
+    },
+    "error_quantiles": [
+     NaN,
+     NaN,
+     NaN
+    ]
+   },
+   "submaps_with_rtk": 0
+  },
+  {
+   "session": "0012",
+   "day": "2012-08-20",
+   "rtk": {
+    "samples": 12818,
+    "kept": 37,
+    "modes": {
+     "2": 1491,
+     "3": 11327
+    },
+    "error_quantiles": [
+     0.7523,
+     2.0854,
+     5.0564
+    ]
+   },
+   "submaps_with_rtk": 0
+  },
+  {
+   "session": "0013",
+   "day": "2012-09-28",
+   "rtk": {
+    "samples": 11332,
+    "kept": 63,
+    "modes": {
+     "2": 1871,
+     "3": 9461
+    },
+    "error_quantiles": [
+     0.3589,
+     1.4582,
+     5.8082
+    ]
+   },
+   "submaps_with_rtk": 1
+  },
+  {
+   "session": "0014",
+   "day": "2012-10-28",
+   "rtk": {
+    "samples": 12467,
+    "kept": 100,
+    "modes": {
+     "2": 2228,
+     "3": 10239
+    },
+    "error_quantiles": [
+     0.4215,
+     1.6776,
+     6.6218
+    ]
+   },
+   "submaps_with_rtk": 0
+  },
+  {
+   "session": "0015",
+   "day": "2012-11-04",
+   "rtk": {
+    "samples": 11344,
+    "kept": 43,
+    "modes": {
+     "0": 1,
+     "2": 1908,
+     "3": 9435
+    },
+    "error_quantiles": [
+     NaN,
+     NaN,
+     NaN
+    ]
+   },
+   "submaps_with_rtk": 0
+  },
+  {
+   "session": "0016",
+   "day": "2012-11-16",
+   "rtk": {
+    "samples": 11925,
+    "kept": 112,
+    "modes": {
+     "0": 1,
+     "2": 1720,
+     "3": 10204
+    },
+    "error_quantiles": [
+     NaN,
+     NaN,
+     NaN
+    ]
+   },
+   "submaps_with_rtk": 4
+  },
+  {
+   "session": "0017",
+   "day": "2012-11-17",
+   "rtk": {
+    "samples": 13180,
+    "kept": 60,
+    "modes": {
+     "2": 1995,
+     "3": 11185
+    },
+    "error_quantiles": [
+     0.3473,
+     1.2004,
+     6.1521
+    ]
+   },
+   "submaps_with_rtk": 0
+  },
+  {
+   "session": "0018",
+   "day": "2012-12-01",
+   "rtk": {
+    "samples": 10981,
+    "kept": 26,
+    "modes": {
+     "2": 1959,
+     "3": 9022
+    },
+    "error_quantiles": [
+     0.3783,
+     1.1375,
+     8.6624
+    ]
+   },
+   "submaps_with_rtk": 0
+  },
+  {
+   "session": "0019",
+   "day": "2013-02-23",
+   "rtk": {
+    "samples": 11972,
+    "kept": 67,
+    "modes": {
+     "2": 1826,
+     "3": 10146
+    },
+    "error_quantiles": [
+     0.4881,
+     2.1123,
+     11.4805
+    ]
+   },
+   "submaps_with_rtk": 0
+  }
+ ],
+ "rule": {
+  "sessions": 0,
+  "verdict": "undecided"
+ }
+}

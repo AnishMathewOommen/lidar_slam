@@ -986,6 +986,45 @@ def test_velodyne_packets_with_imu_offer_rko_lio_on_the_core_engine(tmp_path: Pa
     assert profiles.select_profile(payload, None, 'core') == 'rko_lio_graph_public_path'
 
 
+def test_livox_custom_msg_with_imu_offers_the_livox_preset_on_the_core_engine(tmp_path: Path):
+    module = _load_module()
+    profiles = _load_product_profiles()
+    bag_dir = _write_metadata(
+        tmp_path,
+        [
+            ('/livox/lidar', 'livox_ros_driver2/msg/CustomMsg', 300),
+            ('/livox/imu', 'sensor_msgs/msg/Imu', 6000),
+        ],
+    )
+
+    payload = module.build_preflight_payload(
+        bag_dir, timestamp_inspector=_monotonic_timestamp_inspection)
+
+    assert [item['code'] for item in payload['findings']] == []
+    assert payload['summary']['topics']['livox_custom_msg'][0]['name'] == '/livox/lidar'
+    (livox,) = payload['recommendations']
+    assert livox['id'] == 'rko_lio_graph_mid360_preset'
+    assert livox['engines'] == ['core']
+    assert livox['lidar_input'] == {
+        'topic': '/livox/lidar',
+        'msg_type': 'livox_ros_driver2/msg/CustomMsg',
+    }
+    assert profiles.select_profile(payload, None, 'core') == 'rko_lio_graph_mid360_preset'
+    assert 'Livox CustomMsg: /livox/lidar' in module.render_text_report(payload)
+
+
+def test_livox_custom_msg_without_imu_offers_no_rko_lio(tmp_path: Path):
+    module = _load_module()
+    bag_dir = _write_metadata(
+        tmp_path, [('/livox/lidar', 'livox_ros_driver/msg/CustomMsg', 100)])
+
+    payload = module.build_preflight_payload(
+        bag_dir, timestamp_inspector=_monotonic_timestamp_inspection)
+
+    assert payload['recommendations'] == []
+    assert 'range-input-missing' not in [item['code'] for item in payload['findings']]
+
+
 def test_rko_ready_pointcloud_keeps_the_pointcloud_rko_recommendation(tmp_path: Path):
     module = _load_module()
     bag_dir = _write_metadata(

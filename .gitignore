@@ -44,3 +44,8 @@ site/
 # Browser demo build output (web/build_wasm.sh)
 docs/demo/slam_web.js
 docs/demo/slam_web.wasm
+
+# Browser demo backend build output (web/build_wasm_backend.sh) and the loop clip the docs build makes
+docs/demo/slam_backend.js
+docs/demo/slam_backend.wasm
+docs/demo/clip_mid360_loop.lswc2.gz

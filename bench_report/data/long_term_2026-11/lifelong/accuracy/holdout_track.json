@@ -1,0 +1,127 @@
+{
+ "sessions": [
+  {
+   "day": "2012-01-08",
+   "base": {
+    "committed": true,
+    "anchored": true,
+    "submaps": 283,
+    "with_truth": 283,
+    "tracking_observations": null,
+    "rmse_m": 0.8762,
+    "horizontal_rmse_m": 0.8379,
+    "vertical_rmse_m": 0.2563
+   },
+   "arm": {
+    "committed": true,
+    "anchored": true,
+    "submaps": 283,
+    "with_truth": 283,
+    "tracking_observations": 57,
+    "rmse_m": 1.1354,
+    "horizontal_rmse_m": 1.068,
+    "vertical_rmse_m": 0.3856
+   }
+  },
+  {
+   "day": "2012-02-04",
+   "base": {
+    "committed": true,
+    "anchored": true,
+    "submaps": 388,
+    "with_truth": 388,
+    "tracking_observations": null,
+    "rmse_m": 0.6826,
+    "horizontal_rmse_m": 0.5855,
+    "vertical_rmse_m": 0.351
+   },
+   "arm": {
+    "committed": true,
+    "anchored": true,
+    "submaps": 388,
+    "with_truth": 388,
+    "tracking_observations": 67,
+    "rmse_m": 1.0578,
+    "horizontal_rmse_m": 0.7653,
+    "vertical_rmse_m": 0.7302
+   }
+  },
+  {
+   "day": "2012-02-12",
+   "base": {
+    "committed": true,
+    "anchored": true,
+    "submaps": 301,
+    "with_truth": 301,
+    "tracking_observations": null,
+    "rmse_m": 3.3234,
+    "horizontal_rmse_m": 3.3073,
+    "vertical_rmse_m": 0.3267
+   },
+   "arm": {
+    "committed": true,
+    "anchored": true,
+    "submaps": 301,
+    "with_truth": 301,
+    "tracking_observations": 8,
+    "rmse_m": 3.54,
+    "horizontal_rmse_m": 3.3544,
+    "vertical_rmse_m": 1.1312
+   }
+  },
+  {
+   "day": "2012-02-19",
+   "base": {
+    "committed": true,
+    "anchored": true,
+    "submaps": 312,
+    "with_truth": 312,
+    "tracking_observations": null,
+    "rmse_m": 2.3997,
+    "horizontal_rmse_m": 2.3389,
+    "vertical_rmse_m": 0.5365
+   },
+   "arm": {
+    "committed": true,
+    "anchored": true,
+    "submaps": 312,
+    "with_truth": 312,
+    "tracking_observations": 30,
+    "rmse_m": 2.6662,
+    "horizontal_rmse_m": 2.3086,
+    "vertical_rmse_m": 1.3338
+   }
+  },
+  {
+   "day": "2013-04-05",
+   "base": {
+    "committed": true,
+    "anchored": true,
+    "submaps": 240,
+    "with_truth": 240,
+    "tracking_observations": null,
+    "rmse_m": 0.6926,
+    "horizontal_rmse_m": 0.6096,
+    "vertical_rmse_m": 0.3288
+   },
+   "arm": {
+    "committed": true,
+    "anchored": true,
+    "submaps": 240,
+    "with_truth": 240,
+    "tracking_observations": 73,
+    "rmse_m": 0.6851,
+    "horizontal_rmse_m": 0.5799,
+    "vertical_rmse_m": 0.3649
+   }
+  }
+ ],
+ "rule": {
+  "scored": 5,
+  "median_base_m": 0.8379,
+  "median_arm_m": 1.068,
+  "change": 0.2746,
+  "max_rise_m": 0.2301,
+  "holds": false
+ }
+}

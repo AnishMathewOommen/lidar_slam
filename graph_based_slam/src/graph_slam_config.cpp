@@ -34,6 +34,8 @@
 #include <string>
 #include <vector>
 
+#include "graph_based_slam/map_file_formats.hpp"
+
 namespace graphslam
 {
 namespace
@@ -75,6 +77,7 @@ GraphSlamConfig loadGraphSlamConfig(rclcpp::Node & node)
   LOAD(loop_overlap_max_distance_m_, "loop_overlap_max_distance_m");
   LOAD(loop_max_drift_ratio_, "loop_max_drift_ratio");
   LOAD(loop_max_drift_offset_m_, "loop_max_drift_offset_m");
+  LOAD(loop_min_translation_information_ratio_, "loop_min_translation_information_ratio");
   LOAD(loop_max_translation_delta_descriptor_, "loop_max_translation_delta_descriptor");
   LOAD(loop_max_rotation_delta_deg_descriptor_, "loop_max_rotation_delta_deg_descriptor");
   LOAD(num_adjacent_pose_cnstraints_, "num_adjacent_pose_cnstraints");
@@ -210,6 +213,8 @@ GraphSlamConfig loadGraphSlamConfig(rclcpp::Node & node)
   LOAD(map_grid_size_y_, "map_grid_size_y");
   LOAD(map_leaf_size_, "map_leaf_size");
   LOAD(map_save_points_per_pass_, "map_save_points_per_pass");
+  LOAD(map_export_formats_, "map_export_formats");
+  LOAD(map_export_las_scale_, "map_export_las_scale");
   LOAD(use_gnss_, "use_gnss");
   LOAD(gnss_topic_, "gnss_topic");
   LOAD(gnss_info_weight_, "gnss_info_weight");
@@ -237,6 +242,8 @@ GraphSlamConfig loadGraphSlamConfig(rclcpp::Node & node)
   LOAD(imu_rotation_info_roll_pitch_, "imu_rotation_info_roll_pitch");
   LOAD(imu_rotation_info_yaw_, "imu_rotation_info_yaw");
   LOAD(use_odom_input_, "use_odom_input");
+  LOAD(publish_map_to_odom_tf_, "publish_map_to_odom_tf");
+  LOAD(map_to_odom_tf_rate_, "map_to_odom_tf_rate");
   LOAD(submap_distance_threshold_, "submap_distance_threshold");
   LOAD(odom_cloud_sync_queue_size_, "odom_cloud_sync_queue_size");
   LOAD(odom_cloud_sync_use_exact_time_, "odom_cloud_sync_use_exact_time");
@@ -274,6 +281,7 @@ ConfigNormalization normalizeGraphSlamConfig(GraphSlamConfig & config)
     };
 
   positiveOr(config.adjacent_edge_info_weight_, 1000.0, "adjacent_edge_info_weight");
+  positiveOr(config.map_to_odom_tf_rate_, 20.0, "map_to_odom_tf_rate");
   if (config.adjacent_edge_info_weight_trans_ <= 0.0) {
     config.adjacent_edge_info_weight_trans_ = config.adjacent_edge_info_weight_;
   }
@@ -333,6 +341,10 @@ ConfigNormalization normalizeGraphSlamConfig(GraphSlamConfig & config)
   if (config.loop_max_drift_offset_m_ < 0.0) {
     warn("loop_max_drift_offset_m", "must be non-negative; reset to its safe default");
     config.loop_max_drift_offset_m_ = 0.5;
+  }
+  if (!(config.loop_min_translation_information_ratio_ >= 0.0)) {
+    warn("loop_min_translation_information_ratio", "must be non-negative; reset to disabled");
+    config.loop_min_translation_information_ratio_ = 0.0;
   }
   if (config.loop_max_translation_delta_descriptor_ <= 0.0 &&
     config.loop_max_translation_delta_descriptor_ != -1.0)
@@ -525,6 +537,19 @@ std::vector<std::string> validateGraphSlamConfig(const GraphSlamConfig & config)
   positive(config.map_leaf_size_, "map_leaf_size");
   if (config.map_save_points_per_pass_ < 0) {
     errors.emplace_back("map_save_points_per_pass must be >= 0");
+  }
+  positive(config.map_export_las_scale_, "map_export_las_scale");
+  const map_formats::ParsedFormats export_formats =
+    map_formats::parseMapFileFormats(config.map_export_formats_);
+  for (const std::string & error : export_formats.errors) {
+    errors.emplace_back("map_export_formats: " + error);
+  }
+  for (const map_formats::MapFileFormat format : export_formats.formats) {
+    if (format == map_formats::MapFileFormat::kLaz && !map_formats::lazSupported()) {
+      errors.emplace_back(
+        "map_export_formats: laz needs LASzip; rebuild graph_based_slam with liblaszip-dev "
+        "installed or use las");
+    }
   }
   if (config.odom_cloud_sync_queue_size_ < 1) {
     errors.emplace_back("odom_cloud_sync_queue_size must be >= 1");

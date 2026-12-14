@@ -1,0 +1,105 @@
+--- a/include/pclomp/ndt_omp_impl.hpp
++++ b/include/pclomp/ndt_omp_impl.hpp
+@@ -1,4 +1,5 @@
+ #include "ndt_omp.h"
++#include "web_parallel.h"
+ /*
+  * Software License Agreement (BSD License)
+  *
+@@ -199,17 +200,19 @@
+ 	score_gradient.setZero();
+ 	hessian.setZero();
+ 	double score = 0;
++	// One accumulator per chunk of the points, added in chunk order (web_parallel.h).
++	const int slots = web_parallel::kSlots;
+ 
+   // Reset correspondence statistics
+   last_mean_correspondence_distance_.store(0.0);
+   last_correspondence_count_.store(0);
+ 
+-  std::vector<double> scores(num_threads_);
+-  std::vector<Eigen::Matrix<double, 6, 1>, Eigen::aligned_allocator<Eigen::Matrix<double, 6, 1>>> score_gradients(num_threads_);
+-  std::vector<Eigen::Matrix<double, 6, 6>, Eigen::aligned_allocator<Eigen::Matrix<double, 6, 6>>> hessians(num_threads_);
+-  std::vector<double> corr_dist_sums(num_threads_, 0.0);
+-  std::vector<int> corr_counts(num_threads_, 0);
+-  for (int i = 0; i < num_threads_; i++) {
++  std::vector<double> scores(slots);
++  std::vector<Eigen::Matrix<double, 6, 1>, Eigen::aligned_allocator<Eigen::Matrix<double, 6, 1>>> score_gradients(slots);
++  std::vector<Eigen::Matrix<double, 6, 6>, Eigen::aligned_allocator<Eigen::Matrix<double, 6, 6>>> hessians(slots);
++  std::vector<double> corr_dist_sums(slots, 0.0);
++  std::vector<int> corr_counts(slots, 0);
++  for (int i = 0; i < slots; i++) {
+ 		scores[i] = 0;
+ 		score_gradients[i].setZero();
+ 		hessians[i].setZero();
+@@ -218,14 +221,12 @@
+ 	// Precompute Angular Derivatives (eq. 6.19 and 6.21)[Magnusson 2009]
+ 	computeAngleDerivatives(p);
+ 
+-  std::vector<std::vector<TargetGridLeafConstPtr>> neighborhoods(num_threads_);
+-  std::vector<std::vector<float>> distancess(num_threads_);
++  std::vector<std::vector<TargetGridLeafConstPtr>> neighborhoods(slots);
++  std::vector<std::vector<float>> distancess(slots);
+ 
+ 	// Update gradient and hessian for each point, line 17 in Algorithm 2 [Magnusson 2009]
+-#pragma omp parallel for num_threads(num_threads_) schedule(guided, 8)
+-	for (int idx = 0; idx < input_->points.size(); idx++)
++	web_parallel::parallel_for(int(input_->points.size()), slots, [&](int idx, int thread_n)
+ 	{
+-		int thread_n = omp_get_thread_num();
+ 
+ 		// Original Point and Transformed Point
+ 		PointSource x_pt, x_trans_pt;
+@@ -300,11 +301,11 @@
+ 		scores[thread_n] += score_pt;
+ 		score_gradients[thread_n].noalias() += score_gradient_pt;
+ 		hessians[thread_n].noalias() += hessian_pt;
+-	}
++	});
+ 
+   double total_corr_dist = 0.0;
+   int total_corr_count = 0;
+-  for (int i = 0; i < num_threads_; i++) {
++  for (int i = 0; i < slots; i++) {
+ 		score += scores[i];
+ 		score_gradient += score_gradients[i];
+ 		hessian += hessians[i];
+--- a/include/pclomp/voxel_grid_covariance_omp_impl.hpp
++++ b/include/pclomp/voxel_grid_covariance_omp_impl.hpp
+@@ -420,14 +420,18 @@
+ {
+ 	neighbors.clear();
+ 
+-	Eigen::MatrixXi relative_coordinates(3, 7);
+-	relative_coordinates.setZero();
+-	relative_coordinates(0, 1) = 1;
+-	relative_coordinates(0, 2) = -1;
+-	relative_coordinates(1, 3) = 1;
+-	relative_coordinates(1, 4) = -1;
+-	relative_coordinates(2, 5) = 1;
+-	relative_coordinates(2, 6) = -1;
++	// Built once: a heap allocation per point serializes the threads on the allocator's lock.
++	static const Eigen::MatrixXi relative_coordinates = [] {
++		Eigen::MatrixXi m(3, 7);
++		m.setZero();
++		m(0, 1) = 1;
++		m(0, 2) = -1;
++		m(1, 3) = 1;
++		m(1, 4) = -1;
++		m(2, 5) = 1;
++		m(2, 6) = -1;
++		return m;
++	}();
+ 
+ 	return getNeighborhoodAtPoint(relative_coordinates, reference_point, neighbors);
+ }
+@@ -438,7 +442,8 @@
+ pclomp::VoxelGridCovariance<PointT>::getNeighborhoodAtPoint1(const PointT& reference_point, std::vector<LeafConstPtr> &neighbors) const
+ {
+ 	neighbors.clear();
+-	return getNeighborhoodAtPoint(Eigen::MatrixXi::Zero(3,1), reference_point, neighbors);
++	static const Eigen::MatrixXi relative_coordinates = Eigen::MatrixXi::Zero(3, 1);
++	return getNeighborhoodAtPoint(relative_coordinates, reference_point, neighbors);
+ }
+ 
+ 

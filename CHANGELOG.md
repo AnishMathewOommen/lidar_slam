@@ -2,13 +2,348 @@
 
 ## Unreleased
 
+### Security
+
+- pip package: the `gsplat` extra (images for `python -m lidarslam colmap`) now needs Pillow 13 or
+  newer, which fixes the open advisories against older Pillow releases. Pillow 13 needs Python
+  3.11+, so on Python 3.10 the extra installs nothing and `colmap` says so. The wheel tests use the
+  same requirement.
+- Release workflow: `pypa/gh-action-pypi-publish` v1.12.4 → v1.14.3 (GHSA-5xjx-3w67-w9x9: a
+  revoked CA in the Sigstore chain used by Trusted Publishing and PyPI attestations).
+
 ### Added
 
+- pip package: `store assess` also checks where the session's structure settles on the map's
+  across: per 20 m cell a translation-only ICP from where the session was placed; a cell more
+  than 0.5 m off is `horizontal_off`, and a quarter of them makes the session `inspect`
+  (`update_assessment.horizontal_offsets`). On NCLT the two updates 1.6 and 1.1 m off the
+  ground truth across (median), which the fits had passed as `update`, are `inspect`; the four
+  others stay `update`.
+- pip package: `live --store` writes `trajectory_committed.tum`, the session in the store frame as
+  it was committed (live poses moved with the optimized keyframes and the height fits), and
+  `store export --before ID --out DIR` exports the map as it was before a session. With them,
+  lidar_localization_ros2's `check_map_update.py` checks an update for localization on the map
+  before the session and with it (docs/long-term-maps.md). On six NCLT pairs it rejected an update
+  1.6 m off the ground truth that `store assess` had called `update`.
+- pip package: `live --store` fits and checks an anchored session's height against the ground
+  the stored sessions saw, not only where their paths overlap (`lidarslam/height_check.py`,
+  `ground_reference`), ground against stored ground. On six NCLT update sessions that overlapped
+  the stored path in 0-2 submaps, and so went in uncorrected, the tilt and height fits now ran on
+  153-468 submaps; the height error against the ground truth (90th percentile) of five of them
+  fell from 0.7-3.9 m to 0.5-1.0 m. On the 20-session NCLT chain the store's error fell from
+  0.86 to 0.78 m (median over sessions); compared against every stored point instead, walls and
+  trees hid one session 6 m off.
+- pip package: `python -m lidarslam store assess STORE [--session ID] [--out DIR]` tells whether
+  a session added to a long-term map store should update the map, and where
+  (`lidarslam/update_assessment.py`, docs/long-term-maps.md). Per 20 m floor cell it compares the
+  session with the map before it: what it saw again, what it added and what its change evidence
+  removed, and it decides `keep`, `update`, `new_area` or `unseen`; the session gets `keep`,
+  `update`, `remap` or `inspect` (the session does not fit the map). It writes `report.md`,
+  `summary.json` and `cells.csv`. A new voxel counts as added only where the earlier sessions'
+  scans saw free space: on NCLT, comparing the maps alone called a one-day revisit `remap`
+  (viewpoint, not change). Removals where the session saw a surface within 0.3 m are not
+  counted (shifted), and cells where the session's ground is more than 0.3 m off the map's are
+  `height_off`; a quarter of them makes the session `inspect`. On six NCLT pairs the two
+  sessions with small height errors against the ground truth (0.6-0.7 m at the 90th
+  percentile) are `update` (one is `inspect` for its offset across, below), the four with large ones (1.9-3.9 m), which the live height check
+  skipped for too short a path overlap, are `inspect`, and all six moved by 1 m and 3° are
+  `inspect`, as are all six raised by 1 m and tilted by 1°.
+  `live --store` runs it at the end of a session with `--assess-update`, and with
+  `--rollback-unless-update` takes the session off the map again when it is `keep` or `inspect`.
+- pip package: `python -m lidarslam share-report OUT_DIR [--lang en|ja]` writes the browser app's
+  shareable report for a map run (`lidarslam/share_report.py`), as `report.html` (self-contained,
+  no scripts) and `report.pdf` (A4, for phones).
+  - It reads `map.pcd` (also binary_compressed), the trajectories, `loop_edges.csv`,
+    `map_projector_info.yaml` and, when present, `*_run_report.json` / `lanelet2_map.osm`.
+  - The report holds a height-coloured top view with the path, the run report's gaps and jumps with
+    close-ups, loop closure with the drift corrected, and the GNSS origin with a tappable
+    OpenStreetMap link.
+  - The PDF pages are drawn with Pillow and a font of the computer (a Japanese report falls back
+    to English without a Japanese font), stored as JPEG in a PDF written without a library.
+  - On the RTK GNSS test bag mapped with `python -m lidarslam map`, it gives a 2-page Japanese PDF
+    that pypdf and pdftoppm read; the report holds no local paths.
+  `lidarslam_core/test/test_python_share_report.py` checks both languages, the issues, the link and
+  the PDF structure.
+- Browser app: long recordings keep the whole map within the point budget, at the finest detail
+  that fits. Before, the page kept every n-th point of the whole recording, with n estimated from
+  the first scan. Now it keeps one point per voxel (`docs/demo/voxel_thin.js`):
+  - while mapping: 5 cm cubes among the scans of each 5 s block, in the odometry frame, so repeats
+    of the same wall merge and a revisit stays for loop closure;
+  - when the 3 M budget fills: the map is compacted over the whole map in the frame it is drawn in,
+    with the cube grown until it takes at most 80 % of the budget;
+  - a saved map larger than the budget is thinned the same way instead of by stride.
+  The report gives the point spacing.
+  - 4.6 min demo drive with a loop: 2.63 M points at 11.3 cm, where before it was 1.19 M (every
+    other point).
+  - With the budget cut to 150 k / 300 k (`?maxPoints=`, for tests): the map keeps the full
+    run's bounding box, with loop closure intact. Same-budget coverage of the full map's 1 m cells:
+    90.6 % against 54.1 % for every-n-th on the 60 s drive, and 75.4 % against 47.1 % on the loop.
+  `web/voxel_thin_check.mjs` checks the voxel set, the per-block thinning and the fit of a saved
+  map.
+- Browser app: the result report as PDF, for phones. **Save the report as PDF** writes the same
+  report (`report.js` `reportContent`, now shared with the HTML page) as A4 pages drawn on a canvas
+  with the device's fonts, so Japanese needs no embedded font, stored as JPEG in a PDF written
+  without a library (`docs/demo/report_pdf.js`); the OpenStreetMap link stays a link. A PDF opens
+  in any mail, chat or file app, where an `.html` attachment often does not. The HTML report now
+  fits a phone screen (long setting names wrap; issue close-ups no wider than the screen).
+  `web/report_pdf_check.mjs` checks the layout in both languages and the PDF structure; a real run
+  gives a 2–3 page PDF that pypdf and pdftoppm read, with the link annotation.
+- pip package (`lidarslam-map --engine core`, `lidarslam.odometry.run`): the browser app's run
+  report (`lidarslam/run_report.py`, the rules of `docs/demo/run_diagnostics.js`, written as
+  `<run>_run_report.json` and printed), Ouster extrinsics from `/ouster/metadata` when the
+  parameters give none (`lidarslam/ouster.py`), and Livox `CustomMsg` input (`lidarslam/io.py`).
+  `lidarslam_core/test/test_python_browser_parity.py` checks the rules, both metadata layouts, a
+  synthetic Ouster log mapping from its metadata alone (without it the run refuses for lack of
+  extrinsics) and a Livox `CustomMsg` log.
+- Browser app: large maps stay smooth to move around. While the view is dragged, zoomed or
+  follows the sensor, every s-th point is drawn (an index buffer, extended as points arrive), with a
+  point budget that follows the frame time (lower on slow frames, higher on fast ones, 250k at
+  least); all points are drawn again once the view stops (`docs/demo/lod.js`,
+  `web/lod_check.mjs`). On a 2.8 M-point PCD under software WebGL, dragging went from 1.3 to 8.8
+  frames per second.
+- Docs and browser app: *Recording a Good Bag* (`docs/recording-guide.md`, Japanese
+  `recording-guide-ja.md`). It covers:
+  - storage;
+  - which topics to record for Livox MID-360, Ouster (with `/ouster/metadata`) and Velodyne,
+    with the record commands;
+  - per-point time, the IMU rate, LiDAR/IMU placement and clocks;
+  - how to move (start still, move smoothly, keep structure in view, come back to known places);
+  - GNSS.
+  The app links to it from the data step, and from each doctor finding and run-report issue to
+  the matching section, in the page's language. `web/guide_check.py` keeps the linked sections
+  present in both pages.
+- Browser app: a result report to share. *Save a report to share (HTML)* writes one self-contained
+  page (inline styles, images as data URLs, no scripts) in the page's language
+  (`docs/demo/report.js`). It holds the map from above with the path, the quality check, the run
+  report with a top-view close-up of each place, the LiDAR model and settings, the GNSS origin
+  with an OpenStreetMap link, and the Autoware lanes. `web/report_check.mjs` checks both
+  languages, escaping of bag text and that only data-URL images get in.
+- Browser app: Ouster bags map without typing extrinsics. When a bag has the ouster-ros metadata
+  topic (`/ouster/metadata`, the sensor's factory calibration), the doctor reads
+  `lidar_to_sensor_transform` / `imu_to_sensor_transform` (both metadata layouts) and the page
+  fills in RKO-LIO's LiDAR and IMU extrinsics about `os_sensor` (`sensor_presets.js`
+  `ousterExtrinsics`; a cloud in `os_lidar` is turned 180°). `web/make_test_bag.py` writes
+  `test_ouster`; `web/ouster_check.js` checks the WASM odometry follows the reference:
+  - within 0.084 m with the extrinsics (0.38 m with the Ouster preset);
+  - 35.9 m off without them.
+- Browser app: lane editor for the Autoware export. With the Autoware format chosen, a *Lanes*
+  panel sets the `lanelet2_map.osm`: lane width, speed limit, lanelet length, and the stretch of
+  the driven path to cover (start/end sliders). The lane boundaries are previewed on the map as
+  they change. An opened map's own lanelet2 map is drawn and kept unless replaced.
+  `georef.js` adds `trimPath` / `lanelet2Lines` and returns the boundaries; `web/georef_check.mjs`
+  checks width, speed tag, trimming and lanelet count.
+- Browser app: open saved maps. Dropping or choosing a map instead of a bag shows it, with the
+  quality check, the OpenStreetMap view and the exports (format conversion, Autoware tiling).
+  Supported files (`docs/demo/map_import.js`, no library):
+  - PCD ascii / binary / binary_compressed (LZF);
+  - PLY ascii / binary little- and big-endian;
+  - LAS 1.0-1.4 point formats 0-10 (LAZ gets a clear message);
+  - a TUM trajectory;
+  - an Autoware map folder or zip: tiles without double-counting `map.pcd`, its
+    `map_projector_info.yaml` origin and `lanelet2_map.osm`, which the export keeps.
+  A zip is classified from its central directory alone, so big rosbag zips are not read into
+  memory. `web/make_map_files.py` writes every variant (with its own LZF compressor) and
+  `web/map_import_check.mjs` checks that they, and the page's own exports, read back exactly.
+- Browser app: Velodyne packet bags. A `velodyne_msgs/msg/VelodyneScan` LiDAR topic is decoded
+  in the odometry module by the same vendored `velodyne_pointcloud` decoder as the pip package
+  (`web/velodyne_web.cpp`, lidarslam_core's `PointcloudXYZIRT`: x y z intensity ring time). The
+  model (VLP-16, VLP-32C, HDL-32E, VLS-128) comes from the packets' product id (or
+  `velodyne.model`), with `lidar_timestamps.force_relative` as lidarslam sets it. The doctor and
+  sensor guess handle it; calibrations ship as `docs/demo/velodyne_calibrations.json`
+  (`web/make_velodyne_calibrations.py`, checked in CI). `web/make_test_bag.py` writes
+  `test_velodyne`, the clip's scans as VLP-16 packets. `web/velodyne_check.js` checks:
+  - the WebAssembly clouds against the native build of the decoder: same points, rings,
+    intensities and times, x/y/z within 1e-5 m;
+  - the mapped trajectory against the reference (max 0.68 m over 19 m).
+- Browser app: run report. When mapping ends, *What happened while mapping* lists in plain words
+  (EN/JA) what may have gone wrong, marks each place on the map, and flies the view there on a
+  click. It also says how much drift loop closure corrected. `docs/demo/run_diagnostics.js`
+  detects:
+  - data gaps;
+  - position or heading jumps;
+  - stretches where the scans could not tell how far the sensor moved: the odometry's speed says
+    it moved but its position stayed (moved / expected < 0.3 over 0.5 s; a corridor, tunnel or
+    open field), which RKO-LIO's point-to-point ICP Hessian does not reveal;
+  - scans the odometry dropped.
+  `web/slam_web.cpp` exposes each output's speed and turn rate and the driver's warnings.
+  `web/make_test_bag.py` writes `test_trouble` (a featureless world-fixed corridor, then a 1 s
+  gap); `web/run_diagnostics_check.js` checks that both are found and that the healthy bags and
+  the demo clips (60 s, 4-min loop) report nothing.
+- Browser app: ROS 1 bags. A ROS 1 `.bag` (format 2.0) maps directly, without converting it to
+  rosbag2. `docs/demo/ros1_bag.js` reads the bag's index and its chunks (uncompressed, LZ4 frame or
+  bzip2, both decoded in JavaScript with no library) and hands the ROS 1 serialization of
+  Imu, PointCloud2, NavSatFix and livox_ros_driver CustomMsg to the same decoders. It also works in a
+  `.zip`. `web/make_test_bag.py` writes ROS 1 test bags; `web/bag_formats_check.js` (replacing
+  `livox_custommsg_check.js`) checks that every format decodes to the same points, times, IMU
+  samples and headers.
+- Browser app: Livox CustomMsg bags. A `livox_ros_driver2/msg/CustomMsg` (or `livox_ros_driver`)
+  LiDAR topic, what the Livox driver records with xfer_format 1, is read directly as a
+  PointCloud2 view (no copy: the CDR points are a 20-byte array with `offset_time` in ns, which
+  RKO-LIO reads natively). It is checked by the doctor, mapped and preselected as a Livox sensor.
+  `web/make_test_bag.py` writes a `test_livox` twin of the PointCloud2 test bag;
+  `web/livox_custommsg_check.js` checks that both decode to identical points and times.
+- Browser app: OpenStreetMap under the map. With a GNSS-placed map, *Show on OpenStreetMap*
+  (opt-in, since it loads tiles from openstreetmap.org) moves the 3D view into the GNSS
+  east-north frame. It lays the OSM tiles covering the map (at most 64, finest zoom that fits,
+  `docs/demo/osm_tiles.js`) at the map's ground height, and shows the attribution.
+  `web/osm_tiles_check.mjs` checks coverage, budget and edge-to-edge placement.
+- Browser app: map quality. After a run, *Check map quality* runs graph_based_slam's
+  `map_quality_metrics.hpp` (as `map_quality_report`, 0.1 m downsample) in the backend worker
+  (`web/map_quality_web.cpp`, compiled into the backend module). It shows plane thickness, planar
+  coverage and mean map entropy in plain words with a verdict by the `indoor_construction`
+  profile. It can colour the map by each point's patch thickness and download
+  `map_quality_report.yaml`. `web/map_quality_check.js` checks the WebAssembly report against the
+  native build byte for byte (`web-demo.yml`).
+- Browser app: faster on big bags. The bag is read through a 4 MB block cache
+  (`Rosbag2.blockCache`, also used by `web/rosbag2_reader_check.js`) instead of one synchronous
+  File/OPFS read per 4 KB SQLite page: the 517 MB demo recording (1.4 GB `.db3`) maps in 71 s
+  instead of 321 s, with a byte-identical trajectory. The graph_based_slam backend now runs in
+  its own worker (`docs/demo/backend_worker.js`), fed in order by the odometry worker over a
+  MessagePort in batches with bounded look-ahead, so odometry and loop closure overlap; the
+  results are unchanged (the loop clip's trajectory export is byte-identical).
+- Browser app: GNSS and lanelet2 in the Autoware map. A bag's `sensor_msgs/msg/NavSatFix` (the
+  doctor reports it) places the map on the globe: the trajectory is fitted to the fixes as
+  graph_based_slam aligns to GNSS (planar yaw + position about the first fix,
+  `docs/demo/georef.js`), every saved file is east-north-up about that fix, and
+  `map_projector_info.yaml` is `LocalCartesian` with its latitude/longitude. The Autoware zip now
+  also holds `lanelet2_map.osm`, a lane along the driven path as
+  `scripts/simple_lanelet2_generator.py` writes it (local coordinates without GNSS).
+  `web/make_test_bag.py --gnss-reference` writes a GNSS test bag; `web/georef_check.mjs` and
+  `web/georef_verify.py` check the fit (30° and Tokyo Station recovered), the projector file
+  against `map_saver.hpp`, the lanelet2 structure and `verify_autoware_map.py --check-bounds`.
+- Browser app: sensor presets. Step 2 has a **LiDAR model** menu (Livox MID-360, MID-360
+  handheld outdoors, Ouster, the NTU VIRAL rig, Velodyne, Hesai, Other) that fills the odometry
+  parameters from `lidarslam/param/rko_lio_*.yaml` (`docs/demo/sensor_presets.js`); the page
+  preselects it from the bag's frame ids and PointCloud2 fields and says why. The JSON stays
+  under *Advanced*. `web/sensor_presets_check.js` keeps the presets equal to the YAML files and
+  checks the guess; `rosbag2_reader_check.js --expect-sensor` checks it on the test bags.
+- Browser app redesign: a dark, map-first layout. Before anything is loaded a start card asks
+  for one thing (choose or drop a rosbag2, or try a demo); then a top bar (data source,
+  language, Documentation), a numbered sidebar (1 Data, 2 Check, 3 Make the map, 4 Save) that
+  marks the current and finished steps, floating stat chips over the 3D view, a thin progress
+  line, switches instead of checkboxes, a faint ground grid and a blue-cyan-violet-amber height
+  ramp with a yellow trajectory. On phones the sidebar is a bottom sheet and the stats shrink to
+  four. Element ids, translations and behaviour are unchanged.
+- The docs site's root (https://rsasaki0109.github.io/lidar_slam/) is now the browser app, full
+  screen and opened on "Your rosbag2" (`docs/index.html` frames `demo/index.html`, passing
+  `?lang=ja` and other parameters through). The documentation home moved to `home.html`
+  (`docs/home.md`), behind a **Documentation** link at the app's top right (bottom right on narrow
+  screens), and stays the docs' Home tab. `check_docs_metadata.py` checks both pages.
+- Browser app: English and Japanese (日本語, top right; `?lang=ja`; remembered), with the
+  doctor's findings in plain words in either language: what was found, what it means and what to
+  do, with the technical text folded under *Technical details* (`docs/demo/i18n.js`; the doctor
+  now returns each finding's values). The map can also be saved as an **Autoware map**: a zip of
+  `pointcloud_map/` in 20 m tiles, its metadata, `map_projector_info.yaml` and `map.pcd`, tiled
+  as graph_based_slam's `/map_save` does (`map_saver.hpp`; `web-demo.yml` compares the metadata
+  and per-tile counts with the C++ tiling via `web/autoware_tiles_check.cpp` and runs
+  `scripts/verify_autoware_map.py --check-bounds`). `web/i18n_check.mjs` keeps every label and
+  finding in both languages.
+- Browser demo: the `graph_based_slam` backend now runs in the page too, as a second
+  WebAssembly module (`web/slam_backend_web.cpp`, `web/build_wasm_backend.sh`):
+  `GraphSlamApplication` with NDT loop registration, PCL (from its headers) and g2o's pose-graph
+  optimizer, single-threaded (`web/omp_shim`). As `graph_slam_offline_runner` does, a submap is
+  made every 1.5 m, each new submap runs the loop search, and the graph is optimized when a loop
+  edge is added; the page moves the map and trajectory to the optimized poses and marks the loop.
+  A 4-minute, 1.1 km clip that drives back to its start (`web/make_loop_clip.sh`, built with the
+  docs site, not committed) closes its loop in the browser in about 30 s. On the 60 s clip the
+  backend's submap trajectory equals the native build's (`web/demo_backend_reference.tum`,
+  checked by `web-demo.yml`). The page also fixes map points that were not drawn when several
+  worker messages arrived between two frames. Added dependencies are BSD/BSL (PCL, g2o core and
+  slam3d, lz4, FLANN, Boost); no GPL.
+- Browser demo: map your own rosbag2. Choose its `.zip`, folder, `.db3` or `.mcap`; the page reads
+  it with no library (`docs/demo/rosbag2_reader.js`: zip incl. ZIP64, SQLite b-trees and overflow
+  pages, MCAP with summary statistics and zstd chunks, CDR Imu/PointCloud2), unpacking a deflated
+  zip into the browser's private storage. A doctor (`docs/demo/bag_doctor.js`) checks it first as
+  `lidarslam-map doctor` does (PointCloud2 x/y/z and per-point time field, Imu, rates, time order,
+  frames, IMU in g) and lists what to fix; then SLAM runs on the chosen topics
+  (`slam_add_cloud` in `web/slam_web.cpp` passes the recorded cloud to RKO-LIO's driver; IMU
+  accelerations in g are detected). The whole 517 MB demo bag, as its zip, maps in about a minute
+  and closes its loop. When the run ends, the map can be saved as PCD, PLY or LAS 1.2 (voxel
+  filter selectable) and the trajectory as TUM (`docs/demo/map_export.js`). `web-demo.yml` checks
+  the reader and doctor on generated sqlite3/MCAP/zip bags and the map files with numpy/laspy.
+- The docs home page embeds the browser app on "Your rosbag2": drop a bag (`.zip`, folder, `.db3`
+  or `.mcap`) anywhere on it and it is checked and, when the doctor passes, mapped right away
+  (`demo/index.html?source=bag`; drag and drop and auto-start in the app).
+- README and the Japanese quickstart open with a link to try it in the browser first.
+- graph_based_slam: the saved map can also be written as LAS, LAZ and PLY. `map_export_formats`
+  (default empty: PCD only) takes a comma-separated list of `las`, `laz`, `ply` and writes
+  `map.las` / `map.laz` / `map.ply` next to `map.pcd` (same downsampled points; live
+  `/map_save` and `graph_slam_offline_runner` bundles alike). LAS is 1.2 point format 0 with
+  intensity, mm quantum (`map_export_las_scale`), and the GNSS origin as the `LIDARSLAM` VLR
+  that `tools/colored_map/las_export.py read_origin()` reads; PLY is binary little-endian
+  x/y/z/intensity. The files are byte-reproducible (no creation date). LAS and PLY need no
+  new dependency; LAZ uses LASzip (`liblaszip-dev`, LGPL-2.1, found at build time; without it
+  `laz` is rejected at startup). `ros2 run graph_based_slam map_format_convert map.pcd
+  map.las map.laz map.ply [--projector-info map_projector_info.yaml]` converts maps saved
+  earlier.
+- graph_based_slam: `publish_map_to_odom_tf` (default off) broadcasts TF map -> the odometry's
+  frame at `map_to_odom_tf_rate` (20 Hz): the newest submap's optimized pose times the inverse of
+  its odometry pose, identity until the first optimization. The live node also reads
+  `loop_min_translation_information_ratio`, the loop degeneracy gate of the offline pipeline.
+- `tools/rne_active_slam_env/ros2`: autonomous exploration over ROS 2 in the active SLAM
+  simulator (`closed_loop.launch.py`, `navigator:=follower|nav2`).
+- `lidarslam_active` (opt-in package): a frontier exploration node that keeps a coverage grid
+  from the point clouds and TF and sends the next goal on `goal_pose` (Nav2's `bt_navigator`
+  topic; no Nav2 dependency), with `exploration_grid`, `exploration_path` and
+  `exploration_status`; goals not reached in time or without progress are dropped
+  (`docs/roadmap/active-slam-2026-11.md`, P4). Unit-tested on synthetic scans; not part of the
+  default launch files.
+- Pose-graph uncertainty report (`ros2 run graph_based_slam pose_graph_uncertainty_report
+  --input <map_bundle_dir | pose_graph.g2o> --output-dir <dir>`), the first step of the
+  active SLAM plan (`docs/roadmap/active-slam-2026-11.md`, P1). It linearizes the saved
+  graph's `EDGE_SE3:QUAT` edges at the optimized poses and writes each vertex's marginal
+  covariance summary (largest/smallest translation sigma, weakest direction, largest
+  rotation sigma) to `pose_graph_uncertainty.csv` and the graph's D-optimality to
+  `pose_graph_uncertainty_summary.yaml`. On a 40-vertex graph with rotations and loops the
+  marginals match g2o's `computeMarginals` within 3e-5 relative. Sigmas are in the units
+  of the backend's edge information weights (they rank vertices; they are not metres of
+  error). Gravity-prior and plane-revisit edges are not written to `pose_graph.g2o`, so with
+  either enabled (off by default) the report leaves them out. Eigen only,
+  byte-reproducible, and the SLAM outputs are unchanged.
+- Backend pose uncertainty (active SLAM P1). `optimizePoseGraph` can return each submap's
+  marginal covariance from g2o, with every edge it optimized (GNSS anchors, gravity priors,
+  plane revisit). New report-only offline parameters: `pose_uncertainty_output` writes
+  `pose_uncertainty.csv` and `pose_uncertainty_summary.yaml` for the final graph;
+  `pose_uncertainty_timeline` writes `pose_uncertainty_timeline.csv` (the graph as it stood
+  after each new submap and each loop-edge change) and `pose_uncertainty_timeline_loops.csv`.
+  Off by default; with them on, every other output is byte-identical.
+  `tools/readme_media/render_pose_uncertainty.py` renders a timeline as a GIF;
+  `lidarslam/images/pose_uncertainty_mid360_drive.gif` is the 1.1 km public MID-360 drive,
+  where the newest submap's sigma drops from 74 to 1.4 at the loop closure
+  (`docs/readme-media.md`).
+- Active exploration decisions (active SLAM P2/P3, first version): `active_exploration.hpp`
+  builds a 2D coverage grid from the submap scans, finds frontiers and revisit targets, plans
+  path lengths, and picks the next goal by utility (unknown area, uncertainty drop, path
+  length) with a revisit mode while the newest submap's sigma is high. The offline parameter
+  `active_exploration_timeline` replays its decisions on a recorded run
+  (`active_exploration_timeline.csv`, `exploration_*` parameters). Report-only, off by default.
+- Closed-loop active SLAM simulation (`tools/rne_active_slam_env`): RobotNativeEngine's Livox
+  Mid-360 model on a kinematic robot in a box world, in lockstep with `lidarslam.live.Session`,
+  which now answers `decide_exploration(x, y)` (goal and path) and `exploration_grid()`. The
+  explorer marks the cells around the sensor free, skips frontiers closer than 1 m, counts only
+  unknown cells in line of sight as gain, and drops frontiers the robot reached without seeing
+  them (`exploration_clear_radius`, `exploration_min_goal_distance`,
+  `exploration_visited_radius`). First comparison in docs/roadmap/active-slam-2026-11.md (one
+  world, one seed).
+- Predicted revisit gain: `optimizePoseGraph` returns each submap's covariance with the newest
+  (`newest_cross_covariances`); `pose_graph_uncertainty::predictedCovarianceAfterLoop` gives the
+  newest submap's covariance after a loop edge, and a revisit's gain is the predicted fraction of
+  the newest sigma removed. Revisit targets must be farther back in travel than the loop search's
+  `distance_loop_closure`, targets reached without a loop are dropped, frontiers and revisits
+  compete by utility, and `Session.reject_exploration_goal` drops a goal the robot cannot reach.
+  The closed-loop harness gains a `grid` world, the indoor graph preset and an inflation option.
+- Active SLAM evaluation (`tools/rne_active_slam_env/run_eval.py`, preregistered rule in
+  docs/roadmap/active-slam-2026-11.md): the frozen configuration failed both holdouts. The
+  second (`branches2`, `long_loop2`, 60 runs) gave a median paired ATE reduction of 7.9 % and
+  3.7 % against `frontier_info`, below the 15 % the rule requires.
 - `tools/gaussian_splatting/grandtour_camera_bag.py`: a window of a GrandTour
   mission with a camera, the LiDAR and `/tf_static` as a rosbag2 for
   `lidarslam colmap`, and a tutorial in `lidarslam_core/README.md` from a
   GrandTour rosbag to depth-supervised 3DGS (`lidarslam map`, `colmap
-  --depth-lidar-topic`, visloc-rs `gsplat_train --depth-prior`).
+  --depth-lidar-topic`, visloc-rs `gsplat_train --depth-prior`). Measured through the
+  fisheye on a dim and a lit window, the LiDAR prior takes the rendered depth's median error
+  from 9-10 % to 1.2-1.4 % at the same PSNR (the first version of the tutorial measured it
+  through a wide pinhole view and reported about 93 %).
 - `python -m lidarslam colmap` (`lidarslam.gsplat_export`): a COLMAP scene for
   3D Gaussian Splatting from any log with a camera (`Image` or
   `CompressedImage` with its `CameraInfo`), posed by a lidar_slam run instead of
@@ -79,6 +414,103 @@
   `python -m lidarslam store info|export|rollback STORE`. For one session the
   export is byte-identical to the backend's bundle (CI, and LUH S3). The map
   bundle writing moved into `map_export::writeBundle`; outputs are unchanged.
+- Change detection for long-term map updates (`live --detect-changes`, `--filter-new-points`,
+  `--refine-visibility`, experimental): the session's anchored keyframe scans are traced through
+  the stored submaps (0.15 m voxels), and stored voxels seen through repeatedly are removed from
+  the store's export; the two other modes also hold back new points without repeated support.
+  Evaluated on LUH and NCLT ([roadmap](docs/roadmap/long-term-mapping-2026-11.md)).
+- `live --relocalize-anywhere` (experimental): a session searches the whole store for its start
+  (Scan Context candidates under a 0.18 gate, then registration), for as long as it runs, and
+  anchors once two searches agree. With `--realtime` the search and the backend's loop search
+  run on worker threads. Startup registration runs ten iterations per stage (the same verdicts
+  on 1416 recorded registrations, 2.5 times faster).
+- Height fitting for long-term updates (`live`, on by default): before an anchored session is
+  committed its roll, pitch and height are fitted to the stored sessions where the paths overlap
+  (`--no-tilt-correction`), then a height offset along the session (`--no-height-profile`); a
+  session whose remaining height difference is above `--max-height-drift` (1.5 m at the 95th
+  percentile) is refused. Each step needs 20 compared submaps. On a 20-session NCLT store the
+  median height consistency fell to 0.11 m; on sessions outside the chain the profile cut it
+  from 0.21 m to 0.11 m (preregistered checks). Where the stored paths pass under and over a
+  place, the heights there are split into levels (more than 2 m apart) and the nearest is
+  compared: on Oxford Spires Christ Church all six sessions then went into one store at
+  0.11-0.16 m, and NCLT is unchanged (preregistered check).
+- Map server: `python -m lidarslam serve STORE` shares a store over HTTP; `live --map-server URL
+  --store MIRROR` pulls the committed sessions into a local mirror, maps against them and pushes
+  the session back, which the server commits and exports. The bundle's cells around a position
+  are served for map loading. On NCLT, three robots through the server committed sessions
+  byte-identical to the same three sharing a store directory (preregistered check). No
+  authentication.
+- Surface displacement (experimental): `python -m lidarslam store displacement STORE --from A
+  --to B --out DIR` measures how far the surfaces moved between two sessions (M3C2 after
+  tile-wise ICP), with a level of detection per point and fill and cut volumes (holes in a
+  surface filled from their neighbours). On NCLT the level of detection was 0.05-0.12 m for most
+  pairs and 0.23 m with a drifted session; volumes of changes four to nine times it were 5-16%
+  short, of changes one to three times it 18-49% short. The preregistered checks did not hold
+  (roadmap).
+- Long-term map store: several robots can update one store at the same time. Every change of
+  `store.json` holds a lock and reads the list again (a commit used to replace the list its
+  writer had read, dropping sessions committed since); a session committed meanwhile is recorded
+  as `concurrent_with`; an export built from an outdated list is dropped. On NCLT, three robots
+  at once matched the same three in order within 0.002 m (preregistered check).
+- With a height correction on, the change evidence is traced where the session is committed,
+  after the corrections. On NCLT the removed voxels that a later session still sees fell from
+  22% to 17% (preregistered audit). Without a correction the evidence is unchanged.
+- Memory of a long-lived store: `live` releases the store before exporting it, loads the change
+  evidence once anchored, reads stored keyframes on demand and keeps the evidence compact. On
+  the 20-session NCLT store a session's peak fell from about 14 GB (killed) to 5.1 GB, with
+  outputs unchanged.
+- Guide: [Keep One Map Over Time](docs/long-term-maps.md).
+
+### Changed
+
+- `python -m lidarslam backend|map|live -p NAME:=VALUE` warns about a name the backend never
+  reads instead of ignoring it without a word, with the closest parameter names. A node-qualified
+  name (`graph_based_slam:threshold_loop_closure_score`) is the common case: `-p` takes the bare
+  name, as in ROS 2. `BackendPipeline.requested_parameters` lists the names the backend asked for.
+- KITTI parameters (`lidarslam_kitti_velodyne.yaml`): loop registration uses `SMALL_GICP` with
+  `gicp_max_correspondence_distance: 3.0` instead of NDT at 1 m. Late in KITTI 05 the odometry has
+  drifted over 4 m, mostly in height, and NDT never converged on the revisits from there: the end of
+  the drive and its return to the start were never closed. With `lidarslam map` on KITTI raw 0018
+  (odometry 05, 2.2 km), APE against the OXTS ground truth goes from 2.06 m (5 loop edges) to
+  1.73 m (17 edges; 2.53 m without loop closure). Every accepted edge agrees with the ground truth.
+  On drive 0027 (odometry 07) both close the same single loop (0.455 m / 0.457 m).
+- Odometry: voxel downsampling keeps the point closest to each voxel's centre
+  (`centered_voxel_downsample: true`, rko_lio fork submodule bump) instead of the first point seen.
+  The representative no longer depends on the order the sensor returns points in or on the
+  platform. On KITTI raw with upstream rko_lio's parameters, APE against the OXTS ground truth goes
+  from 3.46 m to 2.51 m on drive 0018 (odometry 05, 2.2 km) and from 0.60 m to 0.48 m on drive 0027
+  (odometry 07); upstream rko_lio 0.4.3 gives 2.36 m / 0.56 m, KISS-ICP 3.37 m / 0.62 m. The demo
+  reference trajectories (`web/demo_reference.tum`, `web/demo_backend_reference.tum`) are
+  regenerated. Set `centered_voxel_downsample: false` for the previous sampler.
+- `store assess` aligns a session's structure across with a translation-only NDT (normal
+  distributions in 2 m and 1 m cubes) instead of a nearest-point ICP, which found a fifth of the
+  ground-truth offset once several sessions had thickened the stored walls (NCLT 2012-03-31: 0.2
+  against 0.8 m). A session is `inspect` across when 30% of its cells with structure are more than
+  1 m off (`inspect_horizontal_offset_m`, `max_horizontal_off_cells`); a cell is still
+  `horizontal_off` from 0.5 m. On NCLT the recommendations are unchanged, and 2012-03-31 is now
+  also off across on its own (65% of its cells).
+- MID-360 RKO-LIO profiles (`rko_lio_mid360.yaml`, the default of `rko_lio_odometry.launch.py` and
+  of the MID-360 map preset, and `rko_lio_mid360_handheld_outdoor.yaml`, with the browser presets
+  that mirror them) set `samplewise_gyro_prediction: true` and `max_tilt_correction_deg: 1.0`. The
+  registration now starts from the attitude of the integrated gyro samples instead of the mean
+  angular velocity times the interval, and one registration moves roll and pitch by at most 1°.
+  When a handheld MID-360 swinging at up to 330°/s drops a scan or two, the mean-rate guess was
+  about 20° off and the odometry kept a tilt of up to 16° or a heading step of 4–20°. On 26
+  recorded live runs of Koide outdoor_hard_02b, replayed offline with the scans each run
+  processed, broken runs fall from 5 to 0 (`rko_lio_mid360.yaml`; APE mean 1.43 → 0.68 m) and
+  from 8 to 0 (handheld outdoor; 1.41 → 0.35 m); the full bag goes 0.628 → 0.617 m and 0.339 →
+  0.334 m. The public MID-360 drive moves by at most 0.64 m over 1,081 m and passes the real-data
+  check. Details: `docs/research/koide-handheld-outdoor-profile-2026-10.md`. The official rko_lio
+  binary ignores both keys.
+- **Thirdparty/rko_lio** moves to `05af44d`, which adds `samplewise_gyro_prediction`
+  (rko_lio [#48](https://github.com/rsasaki0109/rko_lio/pull/48), off by default) and an MSVC
+  build flag. Profiles that do not set the key are unchanged.
+
+### Fixed
+
+- `lidarslam-map doctor|run|start`: a bag whose LiDAR is a Livox `CustomMsg` (`xfer_format` 1)
+  was reported as having no range input, although the core engine reads that message. It now gets
+  the MID360/Livox preset on the core engine (`--engine core`), as a Livox PointCloud2 does.
 
 ## 0.13.0 - 2026-11-18
 

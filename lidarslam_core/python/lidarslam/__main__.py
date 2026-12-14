@@ -11,16 +11,21 @@
        [--store STORE]                  live mapping: the log played message by message, live
                                         (causal) poses as they come (lidarslam.live); with
                                         --store the session is added to a long-term map store
-  store info|export|rollback|candidates|edit|apply-edit|rollback-edit|review-pack STORE [...]
+  store info|export|rollback|candidates|edit|apply-edit|rollback-edit|review-pack|assess STORE
                                         a long-term map store (lidarslam.store): list its
                                         sessions, export its Autoware bundle, take the latest
-                                        session off the map
+                                        session off the map; assess: should a session update
+                                        the map, and where (lidarslam.update_assessment)
   colmap <log> --run DIR --image-topic T --out OUT
                                         a COLMAP scene for 3D Gaussian Splatting: the log's
                                         camera posed by a lidar_slam run, its map as the
                                         initial points, --depth-lidar-topic for a LiDAR
                                         depth per image (lidarslam.gsplat_export; needs
                                         pip install "lidarslam[gsplat]")
+  share-report OUT_DIR [--lang en|ja] [--html F] [--pdf F]
+                                        report.html and report.pdf of a map run to share, as the
+                                        browser app's (lidarslam.share_report; the images and the
+                                        PDF need Pillow: pip install "lidarslam[gsplat]")
   mcp STORE [--propose-only] [--author agent:NAME]
                                         an MCP server (stdio) for an agent to review the
                                         store's changes (lidarslam.mcp_server; needs
@@ -123,6 +128,9 @@ def main(argv: list[str] | None = None) -> int:
                       help='with --realtime: playback speed (2 = twice the sensor rate)')
     live.add_argument('--store', metavar='STORE',
                       help='add the session to this long-term map store (created when missing)')
+    live.add_argument('--map-server', metavar='URL',
+                      help='with --store: a map server (lidarslam serve); the store is a local '
+                           'mirror, pulled before the session and the session pushed after')
     startup = live.add_mutually_exclusive_group()
     startup.add_argument('--initial-pose', nargs=7, type=float,
                          metavar=('X', 'Y', 'Z', 'QX', 'QY', 'QZ', 'QW'),
@@ -153,16 +161,33 @@ def main(argv: list[str] | None = None) -> int:
     live.add_argument('--refine-visibility', action='store_true',
                       help='detect changes and filter new points with complete ray evidence '
                            '(recommended change mode; experimental)')
+    live.add_argument('--assess-update', action='store_true',
+                      help='with --store: after adding the session, assess whether it should '
+                           'update the map (OUT/update_assessment/, as store assess)')
+    live.add_argument('--rollback-unless-update', action='store_true',
+                      help='with --store: assess the session and take it off the map again when '
+                           'it changes nothing (keep) or does not fit the map (inspect)')
     store = sub.add_parser(
         'store', help='a long-term map store: info, export, rollback, and reviewed edits')
     store.add_argument('action', choices=['info', 'export', 'rollback', 'candidates', 'edit',
-                                          'apply-edit', 'rollback-edit', 'review-pack'],
+                                          'apply-edit', 'rollback-edit', 'review-pack',
+                                          'displacement', 'assess'],
                        help='candidates: what the change evidence and the latest session '
                             'changed, as clusters to review; edit: keep or remove candidates or '
                             'boxes; apply-edit: an edit file (e.g. from the map editor); '
                             'rollback-edit: take the latest edit off the map; review-pack: the '
-                            'file the map editor opens (--out)')
+                            'file the map editor opens (--out); displacement: how far the surfaces '
+                            'moved from one session to another (--from, --to, --out); assess: '
+                            'whether a session should update the map, and where (--session, '
+                            '--out)')
     store.add_argument('store', help='map store directory')
+    serve = sub.add_parser('serve', help='map server: share a long-term map store over HTTP '
+                                         'with several robots (no authentication)')
+    serve.add_argument('store', help='map store directory')
+    serve.add_argument('--host', default='127.0.0.1', help='address to bind (default 127.0.0.1)')
+    serve.add_argument('--port', type=int, default=8770)
+    serve.add_argument('--no-export', dest='export', action='store_false',
+                       help='do not rebuild the Autoware bundle after each pushed session')
     mcp = sub.add_parser('mcp', help='MCP server (stdio) for an agent to review a map store')
     mcp.add_argument('store', help='map store directory')
     mcp.add_argument('--author', default='agent:claude', help="'agent:<name>' (default)")
@@ -170,7 +195,10 @@ def main(argv: list[str] | None = None) -> int:
                      help='write proposals for a person to apply instead of editing the store')
     mcp.add_argument('--min-voxels', type=int, default=5,
                      help='smallest candidate listed (0.15 m voxels)')
-    store.add_argument('--out', help='export: bundle directory (default: STORE/export)')
+    store.add_argument('--out', help='export: bundle directory (default: STORE/export); '
+                                     'assess: where to write report.md, summary.json, cells.csv')
+    store.add_argument('--before', metavar='ID',
+                       help='export: the map as it was before session ID (needs --out)')
     store.add_argument('--min-voxels', type=int, default=5,
                        help='candidates / edit: smallest cluster listed (0.15 m voxels)')
     store.add_argument('--author', help="edit: 'human:<name>' or 'agent:<name>'")
@@ -186,8 +214,22 @@ def main(argv: list[str] | None = None) -> int:
                        metavar=('X0', 'Y0', 'Z0', 'X1', 'Y1', 'Z1'),
                        help='edit: keep the points inside a store-frame box')
     store.add_argument('--file', help='apply-edit: the edit file (JSON)')
+    store.add_argument('--from', dest='from_session', metavar='ID',
+                       help='displacement: the earlier session')
+    store.add_argument('--to', dest='to_session', metavar='ID',
+                       help='displacement: the later session')
+    store.add_argument('--session', metavar='ID',
+                       help='assess: the session to assess (default: the latest)')
+    store.add_argument('--cell-m', type=float, default=20.0,
+                       help='assess: floor cell size in metres (default 20)')
     store.add_argument('--force', action='store_true',
                        help='apply-edit: apply an edit made on an older state of the store')
+    share = sub.add_parser(
+        'share-report', help='report.html and report.pdf of a map run, to share (a phone opens the PDF)')
+    share.add_argument('out_dir', help='output of lidarslam-map run --engine core, or of map/live')
+    share.add_argument('--lang', choices=['en', 'ja'], default='en', help='language of the report')
+    share.add_argument('--html', help='where to write the HTML report (default OUT_DIR/report.html)')
+    share.add_argument('--pdf', help='where to write the PDF report (default OUT_DIR/report.pdf)')
     colmap = sub.add_parser(
         'colmap', help='COLMAP scene for 3D Gaussian Splatting from a camera log and a run')
     colmap.add_argument('log', help='rosbag2 directory or ROS 1 .bag file with the camera')
@@ -272,20 +314,30 @@ def main(argv: list[str] | None = None) -> int:
         from lidarslam.params import apply_overrides
         backend_params = apply_overrides(
             backend_module.load_parameters(*args.backend_params), args.param)
-        summary = live_module.replay(args.log, load_odometry_parameters(args.odometry_params),
-                                     backend_params, args.out, realtime=args.realtime,
-                                     speed=args.speed, store=args.store, initial_pose=args.initial_pose,
-                                     relocalize_anywhere=args.relocalize_anywhere,
-                                     track_store=args.track_store,
-                                     track_shared_surfaces=args.track_shared_surfaces,
-                                     detect_changes=args.detect_changes,
-                                     filter_new_points=args.filter_new_points,
-                                     start_near_first_submap=args.start_near_first_submap,
-                                     refine_visibility=args.refine_visibility,
-                                     max_height_drift=args.max_height_drift,
-                                     correct_tilt=args.correct_tilt,
-                                     height_profile=args.height_profile)
+        def run(store):
+            return live_module.replay(
+                args.log, load_odometry_parameters(args.odometry_params), backend_params, args.out,
+                realtime=args.realtime, speed=args.speed, store=store,
+                initial_pose=args.initial_pose, relocalize_anywhere=args.relocalize_anywhere,
+                track_store=args.track_store, track_shared_surfaces=args.track_shared_surfaces,
+                detect_changes=args.detect_changes, filter_new_points=args.filter_new_points,
+                start_near_first_submap=args.start_near_first_submap,
+                refine_visibility=args.refine_visibility, max_height_drift=args.max_height_drift,
+                correct_tilt=args.correct_tilt, height_profile=args.height_profile,
+                assess_update=args.assess_update,
+                rollback_unless_update=args.rollback_unless_update)
+
+        if args.map_server:
+            if not args.store:
+                parser.error('--map-server needs --store (the local mirror)')
+            from lidarslam.map_server import live_session
+            summary = live_session(args.map_server, args.store, run)
+        else:
+            summary = run(args.store)
         print(json.dumps(summary, indent=2))
+    elif args.command == 'share-report':
+        from lidarslam.share_report import main_args
+        return main_args(args)
     elif args.command == 'colmap':
         from lidarslam.gsplat_export import export
         summary = export(args.log, args.run, args.out, args.image_topic,
@@ -301,6 +353,15 @@ def main(argv: list[str] | None = None) -> int:
             report['depth_priors'] = summary.depth_priors
             report['depth_coverage'] = round(summary.depth_coverage, 4)
         print(json.dumps(report, indent=2))
+    elif args.command == 'serve':
+        from lidarslam.map_server import MapServer
+        server = MapServer(args.store, args.host, args.port, export=args.export,
+                           log=lambda message: print(message, flush=True))
+        print(f'serving {args.store} on http://{args.host}:{server.port}', flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            server.shutdown()
     elif args.command == 'mcp':
         from lidarslam.mcp_server import build_server
         build_server(args.store, args.author, args.propose_only, args.min_voxels).run('stdio')
@@ -309,8 +370,27 @@ def main(argv: list[str] | None = None) -> int:
         map_store = Store.open(args.store)
         if args.action in ('candidates', 'edit', 'apply-edit', 'rollback-edit', 'review-pack'):
             return _store_review(map_store, args)
-        if args.action == 'export':
-            print(map_store.export(args.out))
+        if args.action == 'displacement':
+            from lidarslam import displacement
+            if not (args.from_session and args.to_session and args.out):
+                parser.error('displacement needs --from, --to and --out')
+            points = displacement.session_points(map_store, [args.from_session, args.to_session])
+            result = displacement.displacement(points[args.from_session], points[args.to_session])
+            summary = {'from': args.from_session, 'to': args.to_session,
+                       **displacement.summarize(result)}
+            displacement.write(result, summary, args.out)
+            print(json.dumps({k: v for k, v in summary.items() if k != 'cells'}, indent=2))
+        elif args.action == 'assess':
+            from lidarslam import update_assessment
+            summary = update_assessment.assess(map_store, args.session,
+                                               {'cell_m': args.cell_m})
+            if args.out:
+                update_assessment.write(summary, args.out)
+            print(json.dumps({k: v for k, v in summary.items()
+                              if k not in ('all_cells', 'changed_cells', 'params')}, indent=2))
+            print(update_assessment.NEXT_STEPS[summary['recommendation']])
+        elif args.action == 'export':
+            print(map_store.export(args.out, before=args.before))
         elif args.action == 'rollback':
             print(json.dumps(map_store.rollback(), indent=2))
         else:

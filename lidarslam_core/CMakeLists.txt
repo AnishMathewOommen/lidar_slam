@@ -138,12 +138,20 @@ target_include_directories(graph_slam_io_adapters PUBLIC
   ${GBS_ROOT}/include PRIVATE ${GBS_ROOT}/src ${PCL_INCLUDE_DIRS})
 target_link_libraries(graph_slam_io_adapters ${PCL_LIBRARIES})
 
+# LAS / PLY encoders for map_export_formats. Built without LASzip here, so the wheels bundle no
+# LGPL library; laz is reported as unavailable.
+add_library(graph_slam_map_file_formats STATIC ${GBS_ROOT}/src/map_file_formats.cpp)
+set_target_properties(graph_slam_map_file_formats PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_features(graph_slam_map_file_formats PRIVATE cxx_std_17)
+target_include_directories(graph_slam_map_file_formats PUBLIC ${GBS_ROOT}/include)
+
 add_library(graph_slam_map_export STATIC ${GBS_ROOT}/src/map_export.cpp)
 set_target_properties(graph_slam_map_export PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(graph_slam_map_export PUBLIC cxx_std_17)
 target_include_directories(graph_slam_map_export PUBLIC
   ${GBS_ROOT}/include ${EIGEN3_INCLUDE_DIR} ${PCL_INCLUDE_DIRS})
-target_link_libraries(graph_slam_map_export graph_slam_map_point ${PCL_LIBRARIES})
+target_link_libraries(
+  graph_slam_map_export graph_slam_map_point graph_slam_map_file_formats ${PCL_LIBRARIES})
 
 # Submap clouds kept compressed with zstd when it is found (libzstd-dev).
 add_library(graph_slam_cloud_compression STATIC ${GBS_ROOT}/src/cloud_compression.cpp)
@@ -257,7 +265,8 @@ if(LIDARSLAM_CORE_BUILD_TESTS AND LIDARSLAM_CORE_BUILD_BACKEND)
     test_degeneracy_diagnostics_csv test_degeneracy_report_summary test_map_refiner
     test_hba_pyramid test_plane_feature_association test_adaptive_voxel_plane_extractor
     test_map_quality_metrics test_registration_determinism test_dynamic_object_filter
-    test_planar_map_filter test_multisession_join test_map_export)
+    test_planar_map_filter test_multisession_join test_map_export test_map_file_formats test_active_exploration
+    test_pose_graph_uncertainty test_pose_graph_uncertainty_g2o)
   # graph_slam_application calls ThreeDBBSLoopVerifier, whose source each consumer compiles. The
   # ROS tests compile it without GRAPH_BASED_SLAM_HAVE_3D_BBS (the verifier reports itself
   # unavailable); the tests here link the same build of it.

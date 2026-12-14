@@ -1,0 +1,48 @@
+{
+ "sessions": [
+  {
+   "session": "0020",
+   "tried": 1680,
+   "kept": 683,
+   "median_offset_m": 0.4732,
+   "day": "2012-01-08",
+   "horizontal_rmse_before_m": 0.7142,
+   "horizontal_rmse_after_m": 0.7148
+  },
+  {
+   "session": "0020",
+   "tried": 1300,
+   "kept": 295,
+   "median_offset_m": 0.341,
+   "day": "2012-02-04",
+   "horizontal_rmse_before_m": 1.0748,
+   "horizontal_rmse_after_m": 0.5815
+  },
+  {
+   "session": "0020",
+   "tried": 1540,
+   "kept": 747,
+   "median_offset_m": 0.2619,
+   "day": "2012-02-12",
+   "horizontal_rmse_before_m": 0.3381,
+   "horizontal_rmse_after_m": 0.3424
+  },
+  {
+   "session": "0020",
+   "tried": 1160,
+   "kept": 586,
+   "median_offset_m": 0.1667,
+   "day": "2012-02-19",
+   "horizontal_rmse_before_m": 0.4344,
+   "horizontal_rmse_after_m": 0.4116
+  }
+ ],
+ "rule": {
+  "enough_observations": 4,
+  "median_before_m": 0.5743,
+  "median_after_m": 0.4966,
+  "change": -0.1354,
+  "max_rise_m": 0.0043,
+  "holds": true
+ }
+}

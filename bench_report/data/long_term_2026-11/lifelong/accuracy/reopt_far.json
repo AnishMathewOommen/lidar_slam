@@ -1,0 +1,93 @@
+{
+ "sessions": [
+  {
+   "session": "0020",
+   "tried": 1680,
+   "kept": 683,
+   "median_offset_m": 0.4732,
+   "day": "2012-01-08",
+   "horizontal_rmse_before_m": 0.7142,
+   "horizontal_rmse_after_m": 0.7148,
+   "arm": "second_T"
+  },
+  {
+   "session": "0020",
+   "tried": 1300,
+   "kept": 295,
+   "median_offset_m": 0.341,
+   "day": "2012-02-04",
+   "horizontal_rmse_before_m": 1.0748,
+   "horizontal_rmse_after_m": 0.5815,
+   "arm": "second_T"
+  },
+  {
+   "session": "0020",
+   "tried": 1540,
+   "kept": 747,
+   "median_offset_m": 0.2619,
+   "day": "2012-02-12",
+   "horizontal_rmse_before_m": 0.3381,
+   "horizontal_rmse_after_m": 0.3424,
+   "arm": "second_T"
+  },
+  {
+   "session": "0020",
+   "tried": 1160,
+   "kept": 586,
+   "median_offset_m": 0.1667,
+   "day": "2012-02-19",
+   "horizontal_rmse_before_m": 0.4344,
+   "horizontal_rmse_after_m": 0.4116,
+   "arm": "second_T"
+  },
+  {
+   "session": "0020",
+   "tried": 1680,
+   "kept": 425,
+   "median_offset_m": 0.1551,
+   "day": "2012-01-08",
+   "horizontal_rmse_before_m": 2.2121,
+   "horizontal_rmse_after_m": 0.6026,
+   "arm": "second_O"
+  },
+  {
+   "session": "0020",
+   "tried": 1300,
+   "kept": 247,
+   "median_offset_m": 0.1029,
+   "day": "2012-02-04",
+   "horizontal_rmse_before_m": 2.3656,
+   "horizontal_rmse_after_m": 0.7349,
+   "arm": "second_O"
+  },
+  {
+   "session": "0020",
+   "tried": 1540,
+   "kept": 292,
+   "median_offset_m": 0.1171,
+   "day": "2012-02-12",
+   "horizontal_rmse_before_m": 4.2944,
+   "horizontal_rmse_after_m": 4.9961,
+   "arm": "second_O"
+  },
+  {
+   "session": "0020",
+   "tried": 1160,
+   "kept": 430,
+   "median_offset_m": 0.1493,
+   "day": "2012-02-19",
+   "horizontal_rmse_before_m": 1.6088,
+   "horizontal_rmse_after_m": 1.9566,
+   "arm": "second_O"
+  }
+ ],
+ "rule": {
+  "far_off": 6,
+  "min_kept_far": 247,
+  "far_median_before_m": 1.9104,
+  "far_median_after_m": 0.7248,
+  "change": -0.6206,
+  "max_rise_m": 0.7017,
+  "holds": false
+ }
+}

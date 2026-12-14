@@ -59,6 +59,13 @@ struct Output {
   double time_s;
   double pose[7];  // x y z qx qy qz qw
   std::vector<float> world_points;  // deskewed scan in the odometry frame
+  // For the page's run report (docs/demo/run_diagnostics.js): the odometry's speed (m/s) and turn
+  // rate (rad/s) estimates.
+  double diagnostics[2] = {0.0, 0.0};
+};
+struct Warning {
+  double time_s;  // the latest output's time when the driver warned
+  std::string text;
 };
 
 class Session {
@@ -69,7 +76,10 @@ public:
     driver_ = std::make_unique<rko_lio::driver::OfflineDriver>(
         std::move(config), [this](const rko_lio::driver::OdometryOutput& o) { on_output(o); },
         [](const std::string& m) { std::cerr << "[rko_lio] [INFO] " << m << "\n"; },
-        [](const std::string& m) { std::cerr << "[rko_lio] [WARN] " << m << "\n"; }, 10);
+        [this](const std::string& m) {
+          std::cerr << "[rko_lio] [WARN] " << m << "\n";
+          warnings.push_back({last_time_s_, m});
+        }, 10);
   }
   void add_imu(int32_t sec, uint32_t nsec, const double* v) {
     driver_->add_imu(rko_lio::core::Nsec(int64_t(sec) * 1000000000LL + nsec), Eigen::Vector3d(v[0], v[1], v[2]),
@@ -96,13 +106,34 @@ public:
     view.data_size = buffer_.size();
     driver_->add_lidar(view, rko_lio::core::Nsec(header_ns));
   }
+  // A sensor_msgs/PointCloud2 as recorded (a rosbag2 the page reads): its point_step, data and
+  // fields, as JSON [{"name", "offset", "datatype", "count"}]. The driver finds the per-point time
+  // field (t, timestamp, time, stamps or offset_time) as the ROS 2 node does.
+  void add_cloud(int32_t sec, uint32_t nsec, uint32_t width, uint32_t height, uint32_t point_step,
+                 const uint8_t* data, uint32_t data_size, const std::string& fields_json) {
+    rko_lio::driver::PointCloudView view;
+    view.height = height;
+    view.width = width;
+    view.point_step = point_step;
+    for (const auto& f : nlohmann::json::parse(fields_json)) {
+      view.fields.push_back({f.at("name").get<std::string>(), f.at("offset").get<uint32_t>(),
+                             f.at("datatype").get<uint8_t>(), f.at("count").get<uint32_t>()});
+    }
+    view.data = data;
+    view.data_size = data_size;
+    driver_->add_lidar(view, rko_lio::core::Nsec(int64_t(sec) * 1000000000LL + nsec));
+  }
   std::vector<Output> outputs;
+  std::vector<Warning> warnings;
 
 private:
   void on_output(const rko_lio::driver::OdometryOutput& o) {
     const auto& t = o.pose.translation();
     const auto& q = o.pose.unit_quaternion();
     Output out{o.time.count() * 1e-9, {t.x(), t.y(), t.z(), q.x(), q.y(), q.z(), q.w()}, {}};
+    last_time_s_ = out.time_s;
+    out.diagnostics[0] = o.velocity.norm();
+    out.diagnostics[1] = o.angular_velocity.norm();
     out.world_points.reserve(o.deskewed_scan.size() * 3);
     for (const auto& p : o.deskewed_scan) {
       const Eigen::Vector3d w = o.pose * p;
@@ -112,6 +143,7 @@ private:
   }
   std::unique_ptr<rko_lio::driver::OfflineDriver> driver_;
   std::vector<uint8_t> buffer_;
+  double last_time_s_ = 0.0;
 };
 
 std::unique_ptr<Session> g_session;
@@ -131,11 +163,27 @@ API void slam_add_imu(int32_t sec, uint32_t nsec, const double* values) { g_sess
 API void slam_add_scan(int32_t sec, uint32_t nsec, uint32_t n, const int16_t* xyz, const uint16_t* dt) {
   g_session->add_scan(sec, nsec, n, xyz, dt);
 }
+// Returns 1, or 0 when the cloud cannot be used (the reason goes to stderr: the page's console).
+API int slam_add_cloud(int32_t sec, uint32_t nsec, uint32_t width, uint32_t height, uint32_t point_step,
+                       const uint8_t* data, uint32_t data_size, const char* fields_json) {
+  try {
+    g_session->add_cloud(sec, nsec, width, height, point_step, data, data_size, fields_json);
+    return 1;
+  } catch (const std::exception& e) {
+    std::cerr << "slam_add_cloud: " << e.what() << "\n";
+    return 0;
+  }
+}
 API int slam_output_count() { return int(g_session->outputs.size()); }
 API const double* slam_output_pose(int i) { return &g_session->outputs[i].time_s; }
 API int slam_output_point_count(int i) { return int(g_session->outputs[i].world_points.size() / 3); }
 API const float* slam_output_points(int i) { return g_session->outputs[i].world_points.data(); }
 API void slam_clear_outputs() { g_session->outputs.clear(); }
+API const double* slam_output_diagnostics(int i) { return g_session->outputs[i].diagnostics; }
+API int slam_warning_count() { return int(g_session->warnings.size()); }
+API double slam_warning_time(int i) { return g_session->warnings[i].time_s; }
+API const char* slam_warning_text(int i) { return g_session->warnings[i].text.c_str(); }
+API void slam_clear_warnings() { g_session->warnings.clear(); }
 
 #ifndef SLAM_WEB_NO_MAIN
 namespace {

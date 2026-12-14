@@ -1,0 +1,138 @@
+{
+ "pair": [
+  "0008",
+  "0009"
+ ],
+ "patches": [
+  {
+   "centre": [
+    -105.55,
+    57.49,
+    2.03
+   ],
+   "height_m": 0.15,
+   "true_m3": 5.4,
+   "estimated_m3": 3.71,
+   "error_share": -0.312,
+   "estimated_all_m3": 4.37,
+   "error_share_all": -0.191,
+   "coverage": 0.861
+  },
+  {
+   "centre": [
+    -86.93,
+    77.58,
+    3.02
+   ],
+   "height_m": -0.15,
+   "true_m3": -5.4,
+   "estimated_m3": -2.74,
+   "error_share": -0.493,
+   "estimated_all_m3": -3.34,
+   "error_share_all": -0.382,
+   "coverage": 0.806
+  },
+  {
+   "centre": [
+    0.45,
+    143.48,
+    6.14
+   ],
+   "height_m": 0.3,
+   "true_m3": 10.8,
+   "estimated_m3": 6.65,
+   "error_share": -0.384,
+   "estimated_all_m3": 8.68,
+   "error_share_all": -0.197,
+   "coverage": 0.84
+  },
+  {
+   "centre": [
+    -11.13,
+    126.84,
+    5.13
+   ],
+   "height_m": -0.3,
+   "true_m3": -10.8,
+   "estimated_m3": -8.84,
+   "error_share": -0.182,
+   "estimated_all_m3": -9.26,
+   "error_share_all": -0.143,
+   "coverage": 0.868
+  },
+  {
+   "centre": [
+    -94.88,
+    38.52,
+    1.49
+   ],
+   "height_m": 0.5,
+   "true_m3": 18.0,
+   "estimated_m3": 17.14,
+   "error_share": -0.048,
+   "estimated_all_m3": 16.11,
+   "error_share_all": -0.105,
+   "coverage": 0.826
+  },
+  {
+   "centre": [
+    -66.98,
+    87.48,
+    3.42
+   ],
+   "height_m": -0.5,
+   "true_m3": -18.0,
+   "estimated_m3": -15.07,
+   "error_share": -0.163,
+   "estimated_all_m3": -14.38,
+   "error_share_all": -0.201,
+   "coverage": 0.806
+  },
+  {
+   "centre": [
+    -27.63,
+    114.4,
+    5.27
+   ],
+   "height_m": 1.0,
+   "true_m3": 36.0,
+   "estimated_m3": 30.67,
+   "error_share": -0.148,
+   "estimated_all_m3": 29.87,
+   "error_share_all": -0.17,
+   "coverage": 0.826
+  },
+  {
+   "centre": [
+    -101.01,
+    95.16,
+    3.79
+   ],
+   "height_m": -1.0,
+   "true_m3": -36.0,
+   "estimated_m3": -31.85,
+   "error_share": -0.115,
+   "estimated_all_m3": -32.75,
+   "error_share_all": -0.09,
+   "coverage": 0.806
+  }
+ ],
+ "unaltered": {
+  "core_points": 26848,
+  "registration_m": 0.0908,
+  "median_lod_m": 0.1151,
+  "significant_share": 0.0932,
+  "significant_up_share": 0.0948,
+  "abs_distance_p50_p95_m": [
+   0.0312,
+   0.3865
+  ],
+  "fill_m3": 108.63,
+  "cut_m3": -88.51
+ },
+ "rule": {
+  "patches_at_least_0_30m": 6,
+  "within_15pct": 3,
+  "holds": false
+ }
+}

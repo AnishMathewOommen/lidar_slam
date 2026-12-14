@@ -28,7 +28,10 @@ POINT_CLOUD2 = 'sensor_msgs/msg/PointCloud2'
 IMU = 'sensor_msgs/msg/Imu'
 NAV_SAT_FIX = 'sensor_msgs/msg/NavSatFix'
 ODOMETRY = 'nav_msgs/msg/Odometry'
-SUPPORTED_TYPES = (POINT_CLOUD2, IMU, NAV_SAT_FIX, ODOMETRY, VELODYNE_SCAN)
+# The Livox driver's own point message (xfer_format 1), read as a PointCloud2.
+LIVOX_TYPES = ('livox_ros_driver2/msg/CustomMsg', 'livox_ros_driver/msg/CustomMsg')
+SUPPORTED_TYPES = (POINT_CLOUD2, IMU, NAV_SAT_FIX, ODOMETRY, VELODYNE_SCAN, *LIVOX_TYPES)
+LIDAR_TYPES = (POINT_CLOUD2, *LIVOX_TYPES)
 
 
 @dataclass(frozen=True)
@@ -68,6 +71,64 @@ def to_packed_cloud(msg: Any) -> _core.PackedCloud:
     cloud.data = memoryview(msg.data).cast('B')
     cloud.is_dense = bool(msg.is_dense)
     return cloud
+
+
+# A Livox CustomPoint as a packed record: offset_time (uint32 ns from the header stamp, which
+# RKO-LIO reads natively), x y z (float32), intensity (the reflectivity), tag, line (uint8);
+# the browser app reads the same layout (docs/demo/rosbag2_reader.js decodeLivoxCustomMsg).
+_LIVOX_FIELDS = (('offset_time', 0, 6), ('x', 4, 7), ('y', 8, 7), ('z', 12, 7),
+                 ('intensity', 16, 2), ('tag', 17, 2), ('line', 18, 2))
+_LIVOX_STEP = 20
+
+
+def livox_to_packed_cloud(msg: Any) -> _core.PackedCloud:
+    import numpy as np
+
+    points = msg.points
+    rec = np.zeros(len(points), dtype=np.dtype({
+        'names': [name for name, _, _ in _LIVOX_FIELDS],
+        'formats': ['<u4', '<f4', '<f4', '<f4', 'u1', 'u1', 'u1'],
+        'offsets': [offset for _, offset, _ in _LIVOX_FIELDS], 'itemsize': _LIVOX_STEP}))
+    if len(points):
+        rec['offset_time'] = [p.offset_time for p in points]
+        rec['x'] = [p.x for p in points]
+        rec['y'] = [p.y for p in points]
+        rec['z'] = [p.z for p in points]
+        rec['intensity'] = [p.reflectivity for p in points]
+        rec['tag'] = [p.tag for p in points]
+        rec['line'] = [p.line for p in points]
+    cloud = _core.PackedCloud()
+    cloud.header = _header(msg.header)
+    cloud.height = 1
+    cloud.width = len(points)
+    cloud.fields = [_core.PointField(name, offset, datatype, 1) for name, offset, datatype in _LIVOX_FIELDS]
+    cloud.is_bigendian = False
+    cloud.point_step = _LIVOX_STEP
+    cloud.row_step = _LIVOX_STEP * len(points)
+    cloud.data = memoryview(rec.tobytes()).cast('B')
+    cloud.is_dense = True
+    return cloud
+
+
+def _register_livox_types(typestore: Any) -> None:
+    """Add the Livox drivers' CustomMsg types to a typestore that lacks them.
+
+    Needed for bags without message definitions, e.g. rosbag2 SQLite.
+    """
+    from rosbags.typesys import get_types_from_msg
+
+    types: dict[str, Any] = {}
+    for package in ('livox_ros_driver2', 'livox_ros_driver'):
+        if f'{package}/msg/CustomMsg' in typestore.types:
+            continue
+        types.update(get_types_from_msg(
+            'uint32 offset_time\nfloat32 x\nfloat32 y\nfloat32 z\nuint8 reflectivity\nuint8 tag\nuint8 line\n',
+            f'{package}/msg/CustomPoint'))
+        types.update(get_types_from_msg(
+            'std_msgs/Header header\nuint64 timebase\nuint32 point_num\nuint8 lidar_id\nuint8[3] rsvd\n'
+            f'{package}/CustomPoint[] points\n', f'{package}/msg/CustomMsg'))
+    if types:
+        typestore.register(types)
 
 
 def to_imu_sample(msg: Any) -> _core.ImuSample:
@@ -118,6 +179,7 @@ _CONVERTERS = {
     IMU: to_imu_sample,
     NAV_SAT_FIX: to_nav_sat_fix,
     ODOMETRY: to_odometry,
+    **{livox: livox_to_packed_cloud for livox in LIVOX_TYPES},
 }
 
 
@@ -131,6 +193,7 @@ class SensorLog:
             raise FileNotFoundError(self.path)
         typestore = get_typestore(Stores.LATEST)
         _register_velodyne_types(typestore)
+        _register_livox_types(typestore)
         self._reader = AnyReader([self.path], default_typestore=typestore)
         self._converters = dict(_CONVERTERS)
         if velodyne is not None:

@@ -40,7 +40,9 @@ test = ["pytest"]
 # The MCP server for an agent reviewing a map store (python -m lidarslam mcp).
 agent = ["mcp>=2.3,<3"]
 # Images for python -m lidarslam colmap (a 3D Gaussian Splatting scene from a camera log).
-gsplat = ["pillow>=9"]
+# Pillow 13 fixes the open advisories against older releases; it needs Python 3.11+, so on 3.10
+# the extra installs nothing and `python -m lidarslam colmap` asks for a newer Python.
+gsplat = ["pillow>=13; python_version >= '3.11'"]
 
 [project.urls]
 Homepage = "https://github.com/rsasaki0109/lidar_slam"
@@ -79,7 +81,7 @@ build = [
 manylinux-x86_64-image = "manylinux_2_28"
 manylinux-aarch64-image = "manylinux_2_28"
 build-verbosity = 1
-test-requires = ["pytest", "pillow"]
+test-requires = ["pytest", "pillow>=13; python_version >= '3.11'"]
 test-command = [
   "python -m pytest -q -p no:cacheprovider {project}/lidarslam_core/test",
   "lidarslam-map --version",

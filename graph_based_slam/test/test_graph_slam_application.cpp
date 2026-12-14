@@ -245,6 +245,10 @@ TEST(GraphSlamApplication, RejectsInvalidOwnedEngineConfiguration)
   config.registration_method = "GICP";
   config.voxel_leaf_size = 0.0;
   EXPECT_THROW(static_cast<void>(GraphSlamApplication(config)), std::invalid_argument);
+
+  config.voxel_leaf_size = 0.2;
+  config.ndt_step_size = 0.0;
+  EXPECT_THROW(static_cast<void>(GraphSlamApplication(config)), std::invalid_argument);
 }
 
 // A corner of three planes (floor and two walls), so that every degree of freedom is constrained.

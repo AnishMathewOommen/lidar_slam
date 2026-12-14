@@ -1,6 +1,6 @@
-// Serial stand-in for the oneTBB headers RKO-LIO uses, for single-threaded
-// WebAssembly builds. Splitting follows oneTBB's blocked_range (halve while the
-// size exceeds the grain), so deterministic reductions combine in the same tree.
+// Stand-in for the oneTBB headers RKO-LIO uses, for the WebAssembly builds: serial, or with
+// pthreads on web/threads/web_parallel.h (threads.h). Splitting follows oneTBB's blocked_range
+// (halve while the size exceeds the grain), so deterministic reductions combine in the same tree.
 #pragma once
 #include <cstddef>
 #include <iterator>

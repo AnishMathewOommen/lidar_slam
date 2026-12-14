@@ -662,6 +662,35 @@ Typical outputs:
 - `pointcloud_map/*.pcd`
 - `map_projector_info.yaml`
 
+### LAS / LAZ / PLY output
+
+Set `map_export_formats` to also write the saved map in other formats next to `map.pcd`
+(the same downsampled points):
+
+```bash
+ros2 run graph_based_slam graph_based_slam_node --ros-args \
+  -p map_export_formats:="las,laz,ply"
+```
+
+| Format | File | Contents |
+|--------|------|----------|
+| `las` | `map.las` | LAS 1.2, point format 0 (x, y, z, intensity), 1 mm quantum (`map_export_las_scale`) |
+| `laz` | `map.laz` | the same as `map.las`, LASzip-compressed (needs `liblaszip-dev` at build time) |
+| `ply` | `map.ply` | binary little-endian PLY, float x, y, z, intensity |
+
+With a GNSS origin, LAS/LAZ carry it as a `LIDARSLAM` VLR (record 2,
+`enu_origin_wgs84 lat=... lon=...`), which `tools/colored_map/las_export.py`'s
+`read_origin()` reads. The files do not embed a creation date, so repeated runs give the same
+bytes. `graph_slam_offline_runner` bundles (`offline_map_bundle:=true`) read the same
+parameters.
+
+To convert a map saved earlier:
+
+```bash
+ros2 run graph_based_slam map_format_convert map.pcd map.las map.laz map.ply \
+  --projector-info map_projector_info.yaml
+```
+
 ## Autoware Map Output Notes
 
 `graph_based_slam` always writes `map_projector_info.yaml`.

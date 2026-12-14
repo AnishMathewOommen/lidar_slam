@@ -43,6 +43,7 @@ TEST(GraphSlamComposition, BuildsDescriptorAndLoopSearchBoundaries)
   config.registration_method = "GICP";
   config.voxel_leaf_size = 0.35;
   config.loop_search_query_stride_ = 3;
+  config.loop_min_translation_information_ratio_ = 0.002;
 
   const auto descriptor = graphslam::makeDescriptorConfig(config);
   const auto loop_search = graphslam::makeLoopSearchConfig(config);
@@ -54,6 +55,7 @@ TEST(GraphSlamComposition, BuildsDescriptorAndLoopSearchBoundaries)
   EXPECT_EQ(loop_search.aggregator.max_loop_candidate_count, 7);
   EXPECT_EQ(loop_search.aggregator.scan_context_query_stride, 1);
   EXPECT_DOUBLE_EQ(loop_search.gates.max_translation_m, 12.5);
+  EXPECT_DOUBLE_EQ(loop_search.gates.min_translation_information_ratio, 0.002);
   EXPECT_EQ(application.registration_method, "GICP");
   EXPECT_DOUBLE_EQ(application.voxel_leaf_size, 0.35);
   EXPECT_EQ(application.loop_search_query_stride, 3);
@@ -105,6 +107,8 @@ TEST(GraphSlamComposition, MapExportDefaultsAreTheLiveNodeDefaults)
   EXPECT_DOUBLE_EQ(live.map_grid_size_x, offline.map_grid_size_x);
   EXPECT_DOUBLE_EQ(live.map_grid_size_y, offline.map_grid_size_y);
   EXPECT_EQ(live.map_save_points_per_pass, offline.map_save_points_per_pass);
+  EXPECT_EQ(live.map_export_formats, offline.map_export_formats);
+  EXPECT_DOUBLE_EQ(live.map_export_las_scale, offline.map_export_las_scale);
   EXPECT_EQ(live.use_planar_map_filter, offline.use_planar_map_filter);
   EXPECT_DOUBLE_EQ(live.planar_map_filter.voxel_size, offline.planar_map_filter.voxel_size);
   EXPECT_EQ(live.planar_map_filter.min_neighbors, offline.planar_map_filter.min_neighbors);

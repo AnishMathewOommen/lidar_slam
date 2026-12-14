@@ -41,7 +41,8 @@ TOP_LEVEL_FILES = (
     'Dockerfile',
 )
 PRODUCT_DOCS = (
-    'docs/index.md',
+    'docs/home.md',
+    'docs/index.html',
     'docs/getting-started.md',
     'docs/getting-started-ja.md',
     'docs/usability-scorecard.md',

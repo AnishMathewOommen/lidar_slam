@@ -24,10 +24,18 @@ When present, ``store_submap_poses.npy`` holds the session's absolute tracked su
 Reviewed edits (:mod:`lidarslam.map_edits`, by a person or an agent) are ``edits/<id>.json``,
 listed in ``store.json`` under ``edits`` in the order they apply. The export applies them after
 the change evidence; :meth:`Store.rollback_edit` takes the latest one off the list.
+
+Several sessions (robots) can use one store at the same time. Each localizes in, and compares
+its heights and changes with, the sessions committed when it opened the store. Every change of
+``store.json`` (commit, rollback, edits) holds a lock (``store.lock``, POSIX ``flock``) and reads
+the list again first, so a commit never drops one made since; a session committed while another
+was running is recorded in the later one's entry as ``concurrent_with``. An export is built from
+the list as it was when it started and replaces ``export/`` only if the list is still the same.
 """
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
 import os
@@ -39,6 +47,11 @@ import numpy as np
 
 from lidarslam import _core
 
+try:
+    import fcntl
+except ImportError:  # no flock (Windows): one writer at a time is up to the caller
+    fcntl = None
+
 class SessionRefused(Exception):
     """A written session that a check kept out of the map (it stays uncommitted)."""
 
@@ -46,6 +59,7 @@ class SessionRefused(Exception):
 FORMAT = 'lidarslam-map-store'
 VERSION = 1
 _INDEX = 'store.json'
+_LOCK = 'store.lock'
 
 
 def _write_json(path: Path, value: Any) -> None:
@@ -86,9 +100,8 @@ class Store:
         _write_json(path / _INDEX, index)
         return cls(path, index)
 
-    @classmethod
-    def open(cls, path: str | Path) -> Store:
-        path = Path(path)
+    @staticmethod
+    def _read_index(path: Path) -> dict[str, Any]:
         with (path / _INDEX).open(encoding='utf-8') as handle:
             index = json.load(handle)
         if index.get('format') != FORMAT:
@@ -96,7 +109,30 @@ class Store:
         if index.get('version') != VERSION:
             raise ValueError(f'{path}: store version {index.get("version")} (this reads '
                              f'{VERSION})')
-        return cls(path, index)
+        return index
+
+    @classmethod
+    def open(cls, path: str | Path) -> Store:
+        path = Path(path)
+        return cls(path, cls._read_index(path))
+
+    @contextmanager
+    def _locked(self):
+        """Holds the store lock and reloads ``store.json``: every read-modify-write of the
+        index runs inside, so writers in other processes are never overwritten."""
+        with (self.path / _LOCK).open('a') as handle:
+            if fcntl is not None:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            try:
+                self._index = self._read_index(self.path)
+                yield
+            finally:
+                if fcntl is not None:
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+    def _state(self) -> tuple[list[str], list[str]]:
+        return ([e['id'] for e in self._index['sessions']],
+                [e['id'] for e in self._index.get('edits', [])])
 
     @classmethod
     def open_or_create(cls, path: str | Path, frame: str = 'map') -> Store:
@@ -121,40 +157,51 @@ class Store:
         """An id and an empty directory for a new session (not yet part of the map)."""
         existing = {p.name for p in (self.path / 'sessions').iterdir()}
         number = len(existing)
-        while f'{number:04d}' in existing:
-            number += 1
-        session_id = f'{number:04d}'
-        directory = self.session_dir(session_id)
-        directory.mkdir()
-        return session_id, directory
+        while True:
+            session_id = f'{number:04d}'
+            directory = self.session_dir(session_id)
+            try:
+                directory.mkdir()  # atomic: another process may have taken this id
+                return session_id, directory
+            except FileExistsError:
+                number += 1
 
-    def commit(self, session_id: str, info: dict[str, Any] | None = None) -> dict[str, Any]:
-        """Lists a written session in store.json: from now on it is part of the map."""
+    def commit(self, session_id: str, info: dict[str, Any] | None = None,
+               seen: list[str] | None = None) -> dict[str, Any]:
+        """Lists a written session in store.json: from now on it is part of the map. ``seen``
+        are the sessions it was mapped against (by default those this handle has read); the
+        others committed by then are recorded as ``concurrent_with``."""
         directory = self.session_dir(session_id)
         if not (directory / 'submaps.bin').is_file():
             raise FileNotFoundError(f'{directory}: no submaps.bin')
-        if any(entry['id'] == session_id for entry in self._index['sessions']):
-            raise ValueError(f'session {session_id} is already committed')
-        entry = {'id': session_id,
-                 'committed': datetime.now(timezone.utc).isoformat(timespec='seconds')}
-        entry.update(info or {})
-        index = dict(self._index)
-        index['sessions'] = [*self._index['sessions'], entry]
-        _write_json(self.path / _INDEX, index)
-        self._index = index
+        seen = set(seen) if seen is not None else {entry['id'] for entry in self._index['sessions']}
+        with self._locked():
+            if any(entry['id'] == session_id for entry in self._index['sessions']):
+                raise ValueError(f'session {session_id} is already committed')
+            entry = {'id': session_id,
+                     'committed': datetime.now(timezone.utc).isoformat(timespec='seconds')}
+            entry.update(info or {})
+            concurrent = [e['id'] for e in self._index['sessions'] if e['id'] not in seen]
+            if concurrent:
+                entry['concurrent_with'] = concurrent
+            index = dict(self._index)
+            index['sessions'] = [*self._index['sessions'], entry]
+            _write_json(self.path / _INDEX, index)
+            self._index = index
         return dict(entry)
 
     def rollback(self) -> dict[str, Any]:
         """Take the latest session off the map and rebuild an evidence-aware export."""
-        if not self._index['sessions']:
-            raise ValueError('the store has no session')
-        index = dict(self._index)
-        index['sessions'] = self._index['sessions'][:-1]
-        _write_json(self.path / _INDEX, index)
-        removed = self._index['sessions'][-1]
-        rebuild = (any(e.get('map_change_evidence') for e in self._index['sessions'])
-                   or bool(self._index.get('edits')))
-        self._index = index
+        with self._locked():
+            if not self._index['sessions']:
+                raise ValueError('the store has no session')
+            index = dict(self._index)
+            index['sessions'] = self._index['sessions'][:-1]
+            _write_json(self.path / _INDEX, index)
+            removed = self._index['sessions'][-1]
+            rebuild = (any(e.get('map_change_evidence') for e in self._index['sessions'])
+                       or bool(self._index.get('edits')))
+            self._index = index
         if rebuild and index['sessions'] and len(self._aligned_sessions()) == len(index['sessions']):
             self.export()
         return dict(removed)
@@ -177,46 +224,48 @@ class Store:
         and edits); it is refused when the store has changed since, unless ``force``."""
         from lidarslam import map_edits
         map_edits.validate(edit)
-        if not self._index['sessions']:
-            raise ValueError('the store has no session to edit')
-        basis = edit.get('basis')
-        if basis is not None and not force:
-            now = {'sessions': [e['id'] for e in self._index['sessions']],
-                   'edits': [e['id'] for e in self._index.get('edits', [])]}
-            if basis != now:
-                raise ValueError(f'the edit was made on the store as {basis}, it is now {now}; '
-                                 'review a new pack, or force it')
-        directory = self.path / 'edits'
-        directory.mkdir(exist_ok=True)
-        existing = {p.stem for p in directory.glob('*.json')}
-        number = len(existing)
-        while f'{number:04d}' in existing:
-            number += 1
-        edit_id = f'{number:04d}'
-        document = {**edit, 'id': edit_id,
-                    'sessions': [entry['id'] for entry in self._index['sessions']]}
-        _write_json(directory / f'{edit_id}.json', document)
-        entry = {'id': edit_id, 'author': edit['author'], 'reason': edit['reason'],
-                 'operations': len(edit['operations']),
-                 'voxels': sum(len(op['voxels']) for op in edit['operations']),
-                 'applied': datetime.now(timezone.utc).isoformat(timespec='seconds')}
-        index = dict(self._index)
-        index['edits'] = [*self._index.get('edits', []), entry]
-        _write_json(self.path / _INDEX, index)
-        self._index = index
+        with self._locked():
+            if not self._index['sessions']:
+                raise ValueError('the store has no session to edit')
+            basis = edit.get('basis')
+            if basis is not None and not force:
+                now = {'sessions': [e['id'] for e in self._index['sessions']],
+                       'edits': [e['id'] for e in self._index.get('edits', [])]}
+                if basis != now:
+                    raise ValueError(f'the edit was made on the store as {basis}, it is now '
+                                     f'{now}; review a new pack, or force it')
+            directory = self.path / 'edits'
+            directory.mkdir(exist_ok=True)
+            existing = {p.stem for p in directory.glob('*.json')}
+            number = len(existing)
+            while f'{number:04d}' in existing:
+                number += 1
+            edit_id = f'{number:04d}'
+            document = {**edit, 'id': edit_id,
+                        'sessions': [entry['id'] for entry in self._index['sessions']]}
+            _write_json(directory / f'{edit_id}.json', document)
+            entry = {'id': edit_id, 'author': edit['author'], 'reason': edit['reason'],
+                     'operations': len(edit['operations']),
+                     'voxels': sum(len(op['voxels']) for op in edit['operations']),
+                     'applied': datetime.now(timezone.utc).isoformat(timespec='seconds')}
+            index = dict(self._index)
+            index['edits'] = [*self._index.get('edits', []), entry]
+            _write_json(self.path / _INDEX, index)
+            self._index = index
         if len(self._aligned_sessions()) == len(index['sessions']):
             self.export(log=log)
         return dict(entry)
 
     def rollback_edit(self, log: Callable[[str, str], None] | None = None) -> dict[str, Any]:
         """Takes the latest edit off the list (its file stays) and rebuilds the export."""
-        edits = self._index.get('edits', [])
-        if not edits:
-            raise ValueError('the store has no edit')
-        index = dict(self._index)
-        index['edits'] = edits[:-1]
-        _write_json(self.path / _INDEX, index)
-        self._index = index
+        with self._locked():
+            edits = self._index.get('edits', [])
+            if not edits:
+                raise ValueError('the store has no edit')
+            index = dict(self._index)
+            index['edits'] = edits[:-1]
+            _write_json(self.path / _INDEX, index)
+            self._index = index
         if index['sessions'] and len(self._aligned_sessions()) == len(index['sessions']):
             self.export(log=log)
         return dict(edits[-1])
@@ -275,19 +324,33 @@ class Store:
 
     def export(self, out_dir: str | Path | None = None,
                params: dict[str, Any] | None = None, stack_sessions: bool = False,
-               log: Callable[[str, str], None] | None = None) -> Path:
+               log: Callable[[str, str], None] | None = None,
+               before: str | None = None) -> Path:
         """Writes the Autoware map bundle of the committed sessions; returns its directory.
 
         ``out_dir`` defaults to ``export/`` in the store, which is replaced only once the new
         bundle is complete. ``params`` are the map-saving parameters (``map_leaf_size``, ...);
         by default the first session's backend parameters. ``stack_sessions`` also exports
-        unaligned sessions at their original local poses.
+        unaligned sessions at their original local poses. ``before`` (a session id, with
+        ``out_dir``) exports the map as it was before that session: the sessions committed
+        before it and their change evidence (the edits stay applied).
         """
+        if out_dir is None:
+            if before is not None:
+                raise ValueError('exporting the map before a session needs an output directory')
+            with self._locked():  # build export/ from the latest list
+                pass
         sessions = self._index['sessions']
+        if before is not None:
+            ids = [entry['id'] for entry in sessions]
+            if before not in ids:
+                raise ValueError(f'no session {before} in the store')
+            sessions = sessions[:ids.index(before)]
         if not sessions:
-            raise ValueError('the store has no session')
+            raise ValueError('the store has no session' if before is None else
+                             f'the store has no session before {before}')
         aligned = self._aligned_sessions()
-        if len(aligned) != len(sessions) and not stack_sessions:
+        if len(aligned) != len(self._index['sessions']) and not stack_sessions:
             raise ValueError('the store contains sessions mapped in their own frames; '
                              'pass stack_sessions=True to export them stacked')
         if params is None:
@@ -297,17 +360,51 @@ class Store:
             _core.export_store_bundle(dirs, params, str(out_dir), log, **extra)
             return Path(out_dir)
         final = self.path / 'export'
-        staging = self.path / 'export.tmp'
+        # Per process, so that exports running at the same time do not share a directory.
+        staging = self.path / f'export.tmp.{os.getpid()}'
         if staging.exists():
             shutil.rmtree(staging)
+        built = self._state()
         _core.export_store_bundle(dirs, params, str(staging), log, **extra)
-        previous = self.path / 'export.old'
-        if final.exists():
-            os.replace(final, previous)
-        os.replace(staging, final)
+        previous = self.path / f'export.old.{os.getpid()}'
+        with self._locked():
+            if self._state() != built:
+                # The list changed while this bundle was built; the export of whoever changed
+                # it covers the newer list, so this one is dropped.
+                shutil.rmtree(staging)
+                return final
+            if final.exists():
+                os.replace(final, previous)
+            os.replace(staging, final)
         if previous.exists():
             shutil.rmtree(previous)
         return final
+
+    def committed_trajectory(self, session_id: str, poses: np.ndarray) -> np.ndarray:
+        """``poses`` (N x 4 x 4, the session's own frame) in the store frame as the session was
+        committed: its ``store_from_session``, and for each pose the height profile (tracked
+        submap poses) of the submap nearest it."""
+        from lidarslam.relocalization import tracked_poses
+        entry = next((e for e in self._index['sessions'] if e['id'] == session_id), None)
+        if entry is None or 'store_from_session' not in entry:
+            raise ValueError(f'no session {session_id} in the store frame')
+        transform = np.asarray(entry['store_from_session'], dtype=float)
+        placed = transform @ np.asarray(poses, dtype=float).reshape(-1, 4, 4)
+        directory = str(self.session_dir(session_id))
+        tracked = tracked_poses(directory)
+        if not len(tracked):
+            return placed
+
+        def submaps(tracked_list):
+            relocalizer = _core.StoreRelocalizer([directory], [transform], [{}], [tracked_list])
+            return np.array([np.asarray(p) for p in relocalizer.session_poses()[0]]
+                            ).reshape(-1, 4, 4)
+
+        anchored, committed = submaps([]), submaps(tracked)
+        from scipy.spatial import cKDTree
+        _, nearest = cKDTree(anchored[:, :3, 3]).query(placed[:, :3, 3])
+        correction = committed @ np.linalg.inv(anchored)
+        return correction[nearest] @ placed
 
     def add_session(self, write: Callable[[str], int], odometry_params: dict[str, Any],
                     backend_params: dict[str, Any], info: dict[str, Any] | None = None,

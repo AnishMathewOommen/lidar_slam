@@ -1,0 +1,140 @@
+{
+ "updates": [
+  {
+   "site": "keble",
+   "sequence": "2024-03-12-keble-college-02",
+   "session": "0000",
+   "refused": null,
+   "height_check": null,
+   "tilt": null,
+   "profile": null,
+   "first": true
+  },
+  {
+   "site": "keble",
+   "sequence": "2024-03-12-keble-college-03",
+   "session": "0001",
+   "refused": null,
+   "height_check": {
+    "compared_submaps": 38,
+    "limit_m": 1.5,
+    "refused": false,
+    "median_dz_m": -0.001,
+    "p95_abs_dz_m": 0.12
+   },
+   "tilt": true,
+   "profile": true,
+   "with_truth": 179,
+   "horizontal_rmse_m": 0.0514,
+   "vertical_rmse_m": 0.1381
+  },
+  {
+   "site": "keble",
+   "sequence": "2024-03-12-keble-college-04",
+   "session": "0002",
+   "refused": null,
+   "height_check": null,
+   "tilt": null,
+   "profile": null,
+   "with_truth": 496,
+   "horizontal_rmse_m": 21.981,
+   "vertical_rmse_m": 4.6682
+  },
+  {
+   "site": "keble",
+   "sequence": "2024-03-12-keble-college-05",
+   "session": "0003",
+   "refused": null,
+   "height_check": {
+    "compared_submaps": 154,
+    "limit_m": 1.5,
+    "refused": false,
+    "median_dz_m": 0.001,
+    "p95_abs_dz_m": 0.115
+   },
+   "tilt": true,
+   "profile": true,
+   "with_truth": 444,
+   "horizontal_rmse_m": 0.0366,
+   "vertical_rmse_m": 0.0946
+  },
+  {
+   "site": "observatory",
+   "sequence": "2024-03-13-observatory-quarter-01",
+   "session": "0000",
+   "refused": null,
+   "height_check": null,
+   "tilt": null,
+   "profile": null,
+   "first": true
+  },
+  {
+   "site": "observatory",
+   "sequence": "2024-03-13-observatory-quarter-02",
+   "session": "0001",
+   "refused": null,
+   "height_check": {
+    "compared_submaps": 88,
+    "limit_m": 1.5,
+    "refused": false,
+    "median_dz_m": 0.001,
+    "p95_abs_dz_m": 0.057
+   },
+   "tilt": true,
+   "profile": true,
+   "with_truth": 248,
+   "horizontal_rmse_m": 0.051,
+   "vertical_rmse_m": 0.2501
+  },
+  {
+   "site": "blenheim",
+   "sequence": "2024-03-14-blenheim-palace-01",
+   "session": "0000",
+   "refused": null,
+   "height_check": null,
+   "tilt": null,
+   "profile": null,
+   "first": true
+  },
+  {
+   "site": "blenheim",
+   "sequence": "2024-03-14-blenheim-palace-02",
+   "session": "0001",
+   "refused": null,
+   "height_check": {
+    "compared_submaps": 16,
+    "limit_m": 1.5,
+    "refused": false,
+    "median_dz_m": 0.0,
+    "p95_abs_dz_m": 0.044
+   },
+   "tilt": true,
+   "profile": false,
+   "with_truth": 250,
+   "horizontal_rmse_m": 0.3051,
+   "vertical_rmse_m": 1.5723
+  },
+  {
+   "site": "blenheim",
+   "sequence": "2024-03-14-blenheim-palace-05",
+   "session": "0002",
+   "refused": null,
+   "height_check": {
+    "compared_submaps": 64,
+    "limit_m": 1.5,
+    "refused": false,
+    "median_dz_m": -0.019,
+    "p95_abs_dz_m": 0.63
+   },
+   "tilt": true,
+   "profile": true,
+   "with_truth": 246,
+   "horizontal_rmse_m": 0.2313,
+   "vertical_rmse_m": 0.9463
+  }
+ ],
+ "rule": {
+  "in_band": 0,
+  "verdict": "undecided"
+ }
+}

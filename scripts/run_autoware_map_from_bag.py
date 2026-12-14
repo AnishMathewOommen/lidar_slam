@@ -394,8 +394,8 @@ def build_execution_plan(
             f'Available profiles: {available_profiles}. '
             'Run preflight to inspect the detected topics and missing requirements.'
         )
-    # A recommendation can name its LiDAR input (RKO-LIO on Velodyne packets) and the engines
-    # that run it (the packets are decoded by the lidarslam package only).
+    # A recommendation can name its LiDAR input (Velodyne packets or a Livox CustomMsg) and the
+    # engines that run it (the lidarslam package reads those inputs; the ROS 2 launch does not).
     lidar_input = recommendations[selected_profile].get('lidar_input')
     if engine == 'ros2' and 'ros2' not in recommendation_engines(
             recommendations[selected_profile]):
@@ -452,7 +452,8 @@ def build_execution_plan(
             '--skip-viewer',
         ]
     elif selected_profile == 'rko_lio_graph_mid360_preset':
-        pointcloud = summary['topics']['pointcloud2'][0]['name']
+        pointcloud = (lidar_input['topic'] if lidar_input
+                      else summary['topics']['pointcloud2'][0]['name'])
         imu = summary['topics']['imu'][0]['name']
         command = [
             'bash',
@@ -1225,7 +1226,7 @@ def maybe_verify_map(output_dir: Path, enabled: bool) -> None:
 
     verify_log_path = output_dir / 'verify_autoware_map.log'
     verify_command = [
-        'python3',
+        sys.executable,
         str(SCRIPT_DIR / 'verify_autoware_map.py'),
         str(pointcloud_map_dir),
     ]

@@ -221,6 +221,7 @@ void saveDownsampledMap(
 
   // Also save the full map as a single PCD for convenience
   output.writeMapCloud(save_dir + "/map.pcd", *downsampled);
+  writeExtraMapFormats(*downsampled, save_dir, config, origin, output, log);
 
   log.line(map_saver::savedMapLogLine(saved, grid_config, out_dir));
   log.line("Total points: " + std::to_string(downsampled->size()));
@@ -231,6 +232,41 @@ void saveDownsampledMap(
   output.writeBytes(
     proj_file, map_saver::projectorInfoYaml(origin.set, origin.latitude, origin.longitude));
   log.line(map_saver::projectorInfoLogLine(origin.set, proj_file));
+}
+
+void writeExtraMapFormats(
+  const MapCloud & map, const std::string & save_dir, const MapExportConfig & config,
+  const ProjectorOrigin & origin, ports::MapOutputPort & output, const MapExportLog & log)
+{
+  const map_formats::ParsedFormats parsed =
+    map_formats::parseMapFileFormats(config.map_export_formats);
+  for (const std::string & error : parsed.errors) {
+    log.line("[map save] map_export_formats: " + error + ", skipped");
+  }
+  map_formats::LasOptions las_options;
+  las_options.scale = config.map_export_las_scale;
+  las_options.origin_set = origin.set;
+  las_options.origin_latitude = origin.latitude;
+  las_options.origin_longitude = origin.longitude;
+  const map_formats::PointAt point_at = [&map](std::size_t i) {
+      const MapPoint & p = map.points[i];
+      return map_formats::XyziPoint{p.x, p.y, p.z, p.intensity};
+    };
+  for (const map_formats::MapFileFormat format : parsed.formats) {
+    const std::string path = save_dir + "/map" + map_formats::formatExtension(format);
+    const map_formats::EncodeResult encoded =
+      map_formats::encode(format, map.size(), point_at, las_options);
+    if (!encoded.ok) {
+      log.line("[map save] could not write " + path + ": " + encoded.error);
+      continue;
+    }
+    if (!output.writeBytes(path, encoded.bytes)) {
+      log.line("[map save] could not write " + path);
+      continue;
+    }
+    log.line(
+      "Saved " + path + " (" + std::to_string(encoded.points_written) + " points)");
+  }
 }
 
 map_saver::BundleManifest bundleManifest(

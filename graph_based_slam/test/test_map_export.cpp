@@ -29,6 +29,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <cstring>
 #include <random>
 #include <string>
@@ -225,4 +226,54 @@ TEST(MapExport, ProjectorInfoAndManifestFollowTheConfig)
   EXPECT_EQ(manifest.loop_edge_count, 2U);
   EXPECT_TRUE(manifest.planar_map_filter);
   EXPECT_EQ(manifest.planar_map_filter_min_neighbors, 4);
+}
+
+TEST(MapExport, WritesTheRequestedExtraFormatsOfMapPcd)
+{
+  const Submaps s = makeSubmaps();
+  MapExportConfig config;
+  config.map_leaf_size = 0.5;
+  config.map_export_formats = "las,ply,bogus";
+  graphslam::ports::InMemoryMapOutput output;
+  std::vector<std::string> lines;
+  ProjectorOrigin origin;
+  origin.set = true;
+  origin.latitude = 35.0;
+  origin.longitude = 139.0;
+  graphslam::map_export::saveGridDividedMap(
+    graphslam::map_export::assembleMap(s.loader(), s.poses, s.points), "out", config, origin,
+    output, quietLog(&lines));
+
+  const std::size_t map_points = output.pointCloud("out/map.pcd")->size();
+  const std::string las = output.bytes("out/map.las");
+  ASSERT_GT(las.size(), 227U);
+  EXPECT_EQ(las.substr(0, 4), "LASF");
+  std::uint32_t las_points = 0;
+  std::memcpy(&las_points, las.data() + 107, sizeof(las_points));
+  EXPECT_EQ(las_points, map_points);
+  EXPECT_NE(las.find("enu_origin_wgs84 lat=35 lon=139"), std::string::npos);
+
+  const std::string ply = output.bytes("out/map.ply");
+  EXPECT_NE(
+    ply.find("element vertex " + std::to_string(map_points) + "\n"), std::string::npos);
+  EXPECT_TRUE(output.bytes("out/map.laz").empty());
+
+  bool bogus_reported = false;
+  for (const auto & line : lines) {
+    bogus_reported = bogus_reported || line.find("'bogus'") != std::string::npos;
+  }
+  EXPECT_TRUE(bogus_reported);
+}
+
+TEST(MapExport, WritesNoExtraFormatsByDefault)
+{
+  const Submaps s = makeSubmaps();
+  MapExportConfig config;
+  config.map_leaf_size = 0.5;
+  graphslam::ports::InMemoryMapOutput output;
+  graphslam::map_export::saveGridDividedMap(
+    graphslam::map_export::assembleMap(s.loader(), s.poses, s.points), "out", config,
+    ProjectorOrigin{}, output, quietLog());
+  EXPECT_TRUE(output.bytes("out/map.las").empty());
+  EXPECT_TRUE(output.bytes("out/map.ply").empty());
 }

@@ -221,6 +221,12 @@ void GraphBasedSlamComponent::Impl::initializePubSub()
 {
   RCLCPP_INFO(node_.get_logger(), "initialize Publishers and Subscribers");
 
+  if (config_.publish_map_to_odom_tf_) {
+    map_to_odom_timer_ = node_.create_wall_timer(
+      std::chrono::duration<double>(1.0 / config_.map_to_odom_tf_rate_),
+      [this]() {publishMapToOdom();});
+  }
+
   auto map_array_callback =
     [this](const typename lidarslam_msgs::msg::MapArray::SharedPtr msg_ptr) -> void
     {
@@ -585,6 +591,17 @@ void GraphBasedSlamComponent::Impl::doPoseAdjustment(
     optimization_request, artifact_timestamps);
   const pose_graph::OptimizationResult & opt_result = application_result.optimization;
 
+  if (config_.publish_map_to_odom_tf_ && submaps_size > 0 &&
+    static_cast<int>(opt_result.poses.size()) >= submaps_size)
+  {
+    // The newest submap's optimized pose against its odometry pose.
+    Eigen::Isometry3d odom_pose;
+    Eigen::fromMsg(map_array_msg.submaps[submaps_size - 1].pose, odom_pose);
+    const Eigen::Isometry3d map_pose(opt_result.poses[submaps_size - 1].matrix());
+    std::lock_guard<std::mutex> lock(map_to_odom_mtx_);
+    map_to_odom_ = map_pose * odom_pose.inverse();
+  }
+
   if (do_save_map &&
     !io_ports_.map_output->writeBytes(bundle_pose_graph_path, opt_result.pose_graph_g2o))
   {
@@ -787,6 +804,22 @@ void GraphBasedSlamComponent::Impl::doPoseAdjustment(
   }
 }
 
+void GraphBasedSlamComponent::Impl::publishMapToOdom()
+{
+  geometry_msgs::msg::TransformStamped transform;
+  {
+    std::lock_guard<std::mutex> lock(map_to_odom_mtx_);
+    if (odom_frame_id_.empty()) {
+      return;  // no odometry yet: the frame to correct is not known
+    }
+    transform = tf2::eigenToTransform(map_to_odom_);
+    transform.child_frame_id = odom_frame_id_;
+  }
+  transform.header.frame_id = "map";
+  transform.header.stamp = node_.now();
+  broadcaster_.sendTransform(transform);
+}
+
 void GraphBasedSlamComponent::Impl::receiveNavSatFix(const sensor_msgs::msg::NavSatFix & msg)
 {
   gnss::Fix fix;
@@ -962,6 +995,10 @@ void GraphBasedSlamComponent::Impl::receiveSyncedOdomCloud(
   double no_first_odom_stamp = 0.0;
   first_odom_stamp_sec_.compare_exchange_strong(no_first_odom_stamp, odom_stamp_sec);
   latest_odom_stamp_sec_.store(odom_stamp_sec);
+  if (config_.publish_map_to_odom_tf_ && !odom_msg->header.frame_id.empty()) {
+    std::lock_guard<std::mutex> lock(map_to_odom_mtx_);
+    odom_frame_id_ = odom_msg->header.frame_id;
+  }
   recordScanDegeneracy(*odom_msg);
   tryCreateSubmap(*odom_msg, *cloud_msg);
 }

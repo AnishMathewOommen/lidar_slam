@@ -18,6 +18,7 @@ import numpy as np
 from lidarslam import _core
 from lidarslam.io import NAV_SAT_FIX, SensorLog
 from lidarslam.odometry import drive
+from lidarslam.params import overridden_names, warn_unread_overrides
 
 _XYZ_FIELDS = [('x', 0), ('y', 4), ('z', 8)]
 _FLOAT32 = 7
@@ -155,6 +156,7 @@ def run(log_path: str | Path, odometry_params: dict[str, Any], backend_params: d
     out.mkdir(parents=True, exist_ok=True)
     odometry_params = dict(odometry_params)
     odometry_params['publish_deskewed_scan'] = True
+    overrides = overridden_names(backend_params)
     backend_params = dict(backend_params)
     extrinsic = odometry_params.get('extrinsic_lidar2base_quat_xyzw_xyz')
     if extrinsic is not None:
@@ -168,6 +170,7 @@ def run(log_path: str | Path, odometry_params: dict[str, Any], backend_params: d
     pipeline = _core.BackendPipeline(backend_params, log)
     if not pipeline.configure():
         raise RuntimeError('the backend could not be configured (see its log)')
+    warn_unread_overrides(overrides, pipeline.requested_parameters, log)
     pipeline.begin()
 
     base_frame = str(odometry_params.get('base_frame', ''))

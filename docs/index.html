@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lidar_slam: LiDAR SLAM in your browser</title>
+<meta name="description" content="Map a ROS 2 bag right in your browser: drop a rosbag2, a doctor checks it, RKO-LIO odometry with loop closure maps it on your device, and you save PCD, PLY, LAS or an Autoware pointcloud map. Documentation for the ROS 2 packages is one click away.">
+<link rel="canonical" href="https://rsasaki0109.github.io/lidar_slam/index.html">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "lidar_slam: LiDAR SLAM in your browser", "url": "https://rsasaki0109.github.io/lidar_slam/index.html", "description": "Map a ROS 2 bag right in your browser: drop a rosbag2, a doctor checks it, RKO-LIO odometry with loop closure maps it on your device, and you save PCD, PLY, LAS or an Autoware pointcloud map. Documentation for the ROS 2 packages is one click away.", "inLanguage": "en"}</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #07090e; }
+  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+</style>
+</head>
+<body>
+<!-- The site opens on the browser app (demo/index.html, docs/browser-demo.md); the documentation
+     is linked from the app's top right and lives at home.html. Query parameters (?lang=ja,
+     ?source=demo) pass through to the app, which opens on "Your rosbag2" here. -->
+<iframe id="app" title="LiDAR SLAM in your browser" allow="fullscreen"></iframe>
+<noscript><p><a href="demo/index.html?source=bag">Open the app</a> · <a href="home.html">Documentation</a></p></noscript>
+<script>
+  const params = new URLSearchParams(location.search);
+  if (!params.has('source')) params.set('source', 'bag');
+  document.getElementById('app').src = 'demo/index.html?' + params.toString() + location.hash;
+</script>
+</body>
+</html>

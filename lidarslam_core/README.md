@@ -82,21 +82,27 @@ beams, one scan per image). GrandTour stores each sensor's `transform` as the in
 box_base → sensor; step 3 inverts it, so the scans fall on the image (the LiDAR is not triggered
 with the camera; the run's poses place each scan at its own stamp).
 
-On this window (262 training / 38 held-out views, every 8th):
+Two windows, `T0` = 1733733389.52 (100 s into the mission, a dim part of the hall: mean pixel
+value 6-50 of 255) and 1733733489.52 (200 s, lit: 88-98), each 262 training / 38 held-out views
+(every 8th), visloc-rs with the fisheye depth fix (rsasaki0109/visloc-rs#596):
 
-| | held-out PSNR | rendered depth vs LiDAR, median relative error |
-|---|---:|---:|
-| `base.ply` (photometric only) | 38.67 dB | 93 % |
-| `w10.ply` (`--depth-prior`, weight 10) | 38.11 dB | 92 % |
+| window | model | held-out PSNR | rendered depth vs LiDAR, median relative error | within 5 % |
+|---|---|---:|---:|---:|
+| dim | `base.ply` (photometric only) | 38.67 dB | 9.4 % | 34 % |
+| dim | `w10.ply` (`--depth-prior`, weight 10) | 38.40 dB | 1.4 % | 86 % |
+| lit | `base.ply` | 32.57 dB | 10.5 % | 35 % |
+| lit | `w10.ply` | 32.54 dB | 1.2 % | 85 % |
 
-This window is a dim hall and the images are dark (mean pixel value 7-18 of 255),
-so the photometric loss is small everywhere and both models explain the images with a dark haze
-0.3-1 m in front of each camera: the high PSNR is not a sign of a good geometry, and at weight 10
-on 5 % of the pixels (the loss is averaged over all pixels) the prior does not hold the geometry
-either (on KITTI, 10 % of the pixels, the same weight takes the depth error from 6 % to 2.5 %).
-The depth is compared as camera z, each view rendered as a pinhole canvas around the fisheye.
-The run is a walk-through of the pipeline, not a quality
-claim. A brighter window or a higher `--depth-weight` is the next thing to try.
+The LiDAR prior takes the depth error from about 10 % to about 1 % at the same PSNR, on both
+windows (on KITTI, a pinhole camera, the same weight takes it from 6 % to 2.5 %). The depth is
+rendered through the fisheye camera itself, the projection the model was trained with
+(`gsplat_render_server --camera "OPENCV_FISHEYE ..." --depth`, rsasaki0109/visloc-rs#598), on
+the pixels with a LiDAR depth; its depth is the distance from the camera, so each prior's camera
+z is turned into a distance first. Before rsasaki0109/visloc-rs#596 the trainer compared a
+fisheye view's distances with the files' camera z, and the same `w10` run reached 5.3 % on the
+dim window. Rendering a model trained through a fisheye as a wide pinhole view instead gives a
+much shorter depth near the image centre (large splats close to the camera are drawn differently
+by the two projections), so measure it through the camera it was trained with.
 
 `lidarslam-map` is the product command of the ROS 2 install: the package carries its scripts,
 schemas and parameter files under `lidarslam/share/lidarslam`, in the tree the ROS 2 package

@@ -9,13 +9,15 @@ does. Writes the trajectory file of the node's ``dump_results`` and a full-preci
 from __future__ import annotations
 
 import csv
+import json
+import math
 from pathlib import Path
 import sys
 from typing import Any, Callable
 
 from lidarslam import _core
-from lidarslam import velodyne
-from lidarslam.io import IMU, POINT_CLOUD2, SensorLog
+from lidarslam import ouster, run_report, velodyne
+from lidarslam.io import IMU, LIDAR_TYPES, POINT_CLOUD2, SensorLog
 from lidarslam.params import load_parameters as _load_parameters
 
 # Parameters of the ROS 2 offline node itself (bag reading, ROS plumbing); not driver parameters.
@@ -66,6 +68,11 @@ def drive(log_path: str | Path, params: dict[str, Any],
     """
     velodyne_settings, params = velodyne.split_parameters(params)
     skip_to_time = float(params.pop('skip_to_time', 0.0) or 0.0)
+    # An Ouster bag's own calibration, when the parameters give no extrinsics (lidarslam.ouster).
+    found = ouster.fill_parameters(params, log_path)
+    if found is not None:
+        print(f'[lidarslam] LiDAR/IMU extrinsics from the Ouster metadata in the log: '
+              f'lidar {found["lidar"]}, imu {found["imu"]} (about {found["base"]})', file=sys.stderr)
     with SensorLog(log_path) as probe:
         types = {t.name: t.msgtype for t in probe.topics()}
     driver = make_driver(params, types.get(params.get('lidar_topic')) == velodyne.VELODYNE_SCAN)
@@ -79,7 +86,7 @@ def drive(log_path: str | Path, params: dict[str, Any],
     with SensorLog(log_path, velodyne=decoder) as log:
         for topic, expected in ((driver.lidar_topic, POINT_CLOUD2), (driver.imu_topic, IMU)):
             if types.get(topic) != expected and not (
-                    topic == driver.lidar_topic and decoder is not None):
+                    topic == driver.lidar_topic and (decoder is not None or types.get(topic) in LIDAR_TYPES)):
                 raise KeyError(f'{topic}: not a {expected} topic of {log_path}'
                                + (f' (or {velodyne.VELODYNE_SCAN})'
                                   if topic == driver.lidar_topic else ''))
@@ -112,8 +119,12 @@ def run(log_path: str | Path, params: dict[str, Any], out_dir: str | Path,
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     rows: list[list[Any]] = []
-    result = drive(log_path, params,
-                   lambda output, _: rows.append([output['time_ns'], *output['pose']]))
+    speeds: list[float] = []
+
+    def keep(output: dict[str, Any], _: dict[str, Any]) -> None:
+        rows.append([output['time_ns'], *output['pose']])
+        speeds.append(math.hypot(*output.get('velocity', (0.0, 0.0, 0.0))))
+    result = drive(log_path, params, keep)
     driver = result['driver']
     tum = out / f'{run_name}_tum.txt'
     driver.write_tum(str(tum))
@@ -122,8 +133,19 @@ def run(log_path: str | Path, params: dict[str, Any], out_dir: str | Path,
         writer.writerow(['time_ns', 'x', 'y', 'z', 'qx', 'qy', 'qz', 'qw'])
         for row in rows:
             writer.writerow([row[0], *(repr(float(v)) for v in row[1:])])
+    # What may have gone wrong (lidarslam.run_report: the browser app's run report).
+    times = [row[0] * 1e-9 for row in rows]
+    issues = run_report.analyze(times, [row[1:4] for row in rows], [row[4:8] for row in rows], speeds)
+    report_path = out / f'{run_name}_run_report.json'
+    report_path.write_text(json.dumps({
+        'issues': issues, 'lines': [run_report.describe(i, times[0]) for i in issues]}, indent=2) + '\n',
+        encoding='utf-8')
+    for issue in issues:
+        print(f'[lidarslam] check: {run_report.describe(issue, times[0])}', file=sys.stderr)
     return {
         'tum': str(tum),
+        'run_report': str(report_path),
+        'issues': len(issues),
         'poses': len(rows),
         'imu_messages': result['imu_messages'],
         'lidar_messages': result['lidar_messages'],

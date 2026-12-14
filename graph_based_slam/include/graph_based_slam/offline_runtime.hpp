@@ -42,6 +42,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <map>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -84,12 +85,18 @@ public:
 
   const std::map<std::string, ParameterValue> & values() const {return values_;}
 
+  // Every name get_parameter_or was asked for so far, set or not. A set parameter that is not
+  // among them after the reader has run (a misspelt name, or one the reader does not have) had
+  // no effect.
+  const std::set<std::string> & requested() const {return requested_;}
+
   // rclcpp::Node::get_parameter_or: the stored value when the parameter is set, else the
   // alternative. Returns whether the parameter was set; throws ParameterTypeError when its
   // stored type cannot be read as T.
   template<typename T>
   bool get_parameter_or(const std::string & name, T & value, const T & alternative) const
   {
+    requested_.insert(name);
     const auto it = values_.find(name);
     if (it == values_.end()) {
       value = alternative;
@@ -145,6 +152,8 @@ private:
   }
 
   std::map<std::string, ParameterValue> values_;
+
+  mutable std::set<std::string> requested_;
 };
 
 // Where the backend's messages go: the ROS 2 runner logs through rclcpp, the Python package

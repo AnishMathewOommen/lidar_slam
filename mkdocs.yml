@@ -77,11 +77,14 @@ extra:
       link: https://github.com/rsasaki0109/lidar_slam
 
 nav:
-  - Home: index.md
+  - Home: home.md
 
   - Get Started:
       - Getting Started: getting-started.md
       - Try It in Your Browser: browser-demo.md
+      - Recording a Good Bag: recording-guide.md
+      - よい bag の録り方: recording-guide-ja.md
+      - Keep One Map Over Time: long-term-maps.md
       - Review Map Updates: map-review.md
       - 日本語クイックスタート: getting-started-ja.md
       - Product Contract: product-contract.md
@@ -130,6 +133,7 @@ nav:
           - SOTA v7 Plan: roadmap/sota-v7-plan-2026-10.md
           - ROS-free Core: roadmap/ros-free-core-2026-11.md
           - Long-term Mapping: roadmap/long-term-mapping-2026-11.md
+          - Active SLAM: roadmap/active-slam-2026-11.md
           - Extensible OSS Architecture: roadmap/extensible-architecture-2026-08.md
           - 1,000 Stars: roadmap/1000-stars.md
           - 2026–2029 Operating Plan: roadmap/1000-stars-2026-2029.md

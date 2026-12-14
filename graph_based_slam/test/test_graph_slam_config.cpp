@@ -115,7 +115,28 @@ TEST_F(GraphSlamConfigTest, LoaderAppliesRosOverridesAndDeclaresCompleteSurface)
   EXPECT_TRUE(node->has_parameter("gravity_prior_info"));
   EXPECT_TRUE(node->has_parameter("gnss_subscriber_qos_reliable"));
   EXPECT_FALSE(config.gnss_subscriber_qos_reliable_);
-  EXPECT_EQ(node->list_parameters({}, 0).names.size() - parameters_before_load, 159U);
+  EXPECT_TRUE(node->has_parameter("loop_min_translation_information_ratio"));
+  EXPECT_TRUE(node->has_parameter("publish_map_to_odom_tf"));
+  EXPECT_TRUE(node->has_parameter("map_to_odom_tf_rate"));
+  EXPECT_TRUE(node->has_parameter("map_export_formats"));
+  EXPECT_TRUE(node->has_parameter("map_export_las_scale"));
+  EXPECT_EQ(node->list_parameters({}, 0).names.size() - parameters_before_load, 164U);
+}
+
+TEST_F(GraphSlamConfigTest, ValidationChecksMapExportFormats)
+{
+  graphslam::GraphSlamConfig config;
+  config.map_export_formats_ = "las, PLY";
+  EXPECT_TRUE(graphslam::validateGraphSlamConfig(config).empty());
+
+  config.map_export_formats_ = "las,e57";
+  const auto errors = graphslam::validateGraphSlamConfig(config);
+  ASSERT_EQ(errors.size(), 1U);
+  EXPECT_NE(errors.front().find("e57"), std::string::npos);
+
+  config.map_export_formats_ = "las";
+  config.map_export_las_scale_ = 0.0;
+  EXPECT_EQ(graphslam::validateGraphSlamConfig(config).size(), 1U);
 }
 
 TEST_F(GraphSlamConfigTest, ValidationReportsIndependentConfigurationErrors)
@@ -150,6 +171,8 @@ TEST_F(GraphSlamConfigTest, NormalizationRepairsDependentAndBoundedValues)
   config.loop_min_overlap_ratio_ = 2.0;
   config.loop_max_drift_ratio_ = -0.1;
   config.loop_max_drift_offset_m_ = -1.0;
+  config.loop_min_translation_information_ratio_ = -0.5;
+  config.map_to_odom_tf_rate_ = 0.0;
   config.loop_edge_info_constant_trans_ = -1.0;
   config.loop_edge_info_constant_rot_ = -1.0;
   config.triangle_descriptor_keypoint_mode_ = "unknown";
@@ -165,6 +188,8 @@ TEST_F(GraphSlamConfigTest, NormalizationRepairsDependentAndBoundedValues)
   EXPECT_DOUBLE_EQ(config.loop_min_overlap_ratio_, 0.0);
   EXPECT_DOUBLE_EQ(config.loop_max_drift_ratio_, 0.0);
   EXPECT_DOUBLE_EQ(config.loop_max_drift_offset_m_, 0.5);
+  EXPECT_DOUBLE_EQ(config.loop_min_translation_information_ratio_, 0.0);
+  EXPECT_DOUBLE_EQ(config.map_to_odom_tf_rate_, 20.0);
   EXPECT_DOUBLE_EQ(config.loop_edge_info_constant_trans_, 0.0);
   EXPECT_DOUBLE_EQ(config.loop_edge_info_constant_rot_, 0.0);
   EXPECT_EQ(config.triangle_descriptor_keypoint_mode_, "bev_max_height");

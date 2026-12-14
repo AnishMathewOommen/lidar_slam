@@ -132,6 +132,22 @@ def test_store_startup_registration_and_island(tmp_path: Path, track_store: bool
         assert 'FIX 0' in graph and 'EDGE_SE3:QUAT' in graph
     manifest = (store_path / 'export' / 'map_bundle.yaml').read_text()
     assert f"submap_count: {sum(entry['submaps'] for entry in store.sessions)}" in manifest
+    # The session's trajectory along the exported map, every live pose of it.
+    committed = np.loadtxt(tmp_path / 'aligned' / 'trajectory_committed.tum')
+    placed = np.loadtxt(tmp_path / 'aligned' / 'trajectory_store.tum')
+    assert len(committed) == len(np.loadtxt(tmp_path / 'aligned' / 'trajectory_live.tum'))
+    at = np.searchsorted(committed[:, 0], placed[:, 0])
+    np.testing.assert_allclose(committed[at, 0], placed[:, 0])
+    assert np.abs(committed[at, 1:4] - placed[:, 1:4]).max() < 0.1
+    # The map before the session: the first one's bundle.
+    store.export(tmp_path / 'before', before='0001')
+    manifest = (tmp_path / 'before' / 'map_bundle.yaml').read_text()
+    assert f"submap_count: {store.sessions[0]['submaps']}" in manifest
+    for before, match in (('0000', 'no session before'), ('0009', 'no session 0009')):
+        with pytest.raises(ValueError, match=match):
+            store.export(tmp_path / 'none', before=before)
+    with pytest.raises(ValueError, match='output directory'):
+        store.export(before='0001')
 
     refused = live.replay(log, ODOMETRY_PARAMS, BACKEND_PARAMS, tmp_path / 'refused',
                           store=store_path, initial_pose=[50, 0, 0, 0, 0, 0, 1],
@@ -141,8 +157,25 @@ def test_store_startup_registration_and_island(tmp_path: Path, track_store: bool
     assert 'store_from_session' not in store.sessions[2]
     assert not (store.session_dir('0002') / 'store_submap_poses.npy').exists()
     assert not (tmp_path / 'refused' / 'trajectory_store.tum').exists()
+    assert not (tmp_path / 'refused' / 'trajectory_committed.tum').exists()
     with pytest.raises(ValueError, match='own frames'):
         store.export()
+
+
+def test_live_poses_follow_the_optimized_keyframes(tmp_path: Path) -> None:
+    from lidarslam.relocalization import pose_matrix
+    stamps = np.arange(10) * 0.1
+    poses = np.repeat(np.eye(4)[None], 10, axis=0)
+    poses[:, 0, 3] = stamps * 10  # 1 m between poses along x
+    # Keyframes at poses 0 and 6; the optimization moved the second one 0.5 m along y.
+    keyframes = tmp_path / 'trajectory_optimized.tum'
+    keyframes.write_text('0.0 0 0 0 0 0 0 1\n0.6 6 0.5 0 0 0 0 1\n')
+    moved = live.optimized_poses(stamps, poses, keyframes)
+    np.testing.assert_allclose(moved[:3, 1, 3], 0)  # nearest the first keyframe
+    np.testing.assert_allclose(moved[4:, 1, 3], 0.5)  # nearest the second
+    np.testing.assert_allclose(moved[:, 0, 3], poses[:, 0, 3])
+    assert live.optimized_poses(stamps, poses, tmp_path / 'none.tum') is poses
+    assert pose_matrix([0, 0, 0, 0, 0, 0, 1]).shape == (4, 4)
 
 
 def test_shared_surface_graph_reopened_for_followup(tmp_path: Path) -> None:
@@ -349,6 +382,20 @@ def test_height_differences_compare_overlapping_paths() -> None:
     assert np.allclose(differences, [0.] * 5 + [2.] * 5)
 
 
+def test_height_differences_keep_stacked_levels_apart() -> None:
+    from lidarslam.height_check import height_differences
+    line = np.arange(0., 10., .5)
+    # The stored paths pass under (z = 0) and over (z = 3.9) the same place, five times as often
+    # under; two stray positions at z = 8 are too few to be a level.
+    reference = np.array([[x, 0., 0.] for x in line for _ in range(5)] +
+                         [[x, 0., 3.9] for x in line] + [[4., 0., 8.], [4.2, 0., 8.]])
+    upper = np.array([[x, .1, 3.95] for x in range(10)])
+    assert np.allclose(height_differences(reference, upper), .05)
+    # A session drifting between the levels is still off by its distance to the nearest one.
+    between = np.array([[x, .1, 1.5] for x in range(10)])
+    assert np.allclose(height_differences(reference, between), 1.5)
+
+
 def test_fit_tilt_recovers_a_tilted_session() -> None:
     from lidarslam.height_check import fit_tilt, tilt_matrix
     xs, ys = np.meshgrid(np.arange(0.0, 34.0, 1.0), np.arange(0.0, 34.0, 1.0))
@@ -365,6 +412,46 @@ def test_fit_tilt_recovers_a_tilted_session() -> None:
     assert np.abs(corrected[:, 2]).max() < 0.15
     # Too little overlap: no fit.
     assert fit_tilt(reference, update[:10]) is None
+
+
+def test_a_short_overlap_gets_a_height_offset_only() -> None:
+    from lidarslam.height_check import (fit_correction, MIN_OFFSET, SHORT_OVERLAP, tilt_matrix)
+    xs, ys = np.meshgrid(np.arange(0.0, 34.0, 1.0), np.arange(0.0, 34.0, 1.0))
+    reference = np.c_[xs.ravel(), ys.ravel(), np.zeros(xs.size)]
+    xs, ys = np.meshgrid(np.arange(0.5, 33.0, 3.0), np.arange(0.5, 33.0, 3.0))
+    flat = np.c_[xs.ravel(), ys.ravel(), np.zeros(xs.size)]
+    tilt = tilt_matrix(np.radians(0.5), np.radians(-1.0), -0.4, flat[0])
+    update = flat @ tilt[:3, :3].T + tilt[:3, 3]
+    assert len(update) >= SHORT_OVERLAP
+    # A long overlap: the tilt is fitted.
+    long = fit_correction(reference, update)
+    assert 'offset_only' not in long and abs(long['pitch_deg'] - 1.0) <= 0.25
+    # A short one: no tilt, the session is shifted by minus its median height difference.
+    short = update[:SHORT_OVERLAP - 1]
+    fit = fit_correction(reference, short)
+    assert fit['offset_only'] and fit['roll_deg'] == 0.0 and fit['pitch_deg'] == 0.0
+    assert np.isclose(fit['offset_m'], np.median(short[:, 2]), atol=1e-3)
+    shifted = short @ fit['correction'][:3, :3].T + fit['correction'][:3, 3]
+    assert np.allclose(shifted[:, :2], short[:, :2])
+    assert np.isclose(np.median(shifted[:, 2]), 0.0, atol=1e-3)
+    # Too short for an offset: nothing.
+    assert fit_correction(reference, update[:MIN_OFFSET - 1]) is None
+
+
+def test_no_height_profile_on_a_short_overlap(tmp_path: Path, monkeypatch) -> None:
+    from lidarslam import height_check
+    reference = np.array([[x, y, 0.] for x in np.arange(0., 200., .5) for y in (-.5, 0., .5)])
+    xs = np.arange(0., height_check.SHORT_OVERLAP - 1.)
+    poses = np.tile(np.eye(4), (len(xs), 1, 1))
+    poses[:, 0, 3] = xs
+    poses[:, 2, 3] = xs * .01
+    stored = np.tile(np.eye(4), (len(reference), 1, 1))
+    stored[:, :3, 3] = reference
+    monkeypatch.setattr(height_check, 'submap_poses',
+                        lambda directories, transforms: [stored, poses])
+    result = height_check.profile([('stored', np.eye(4))], tmp_path, np.eye(4))
+    assert result == {'corrected': False, 'short_overlap': True}
+    assert not (tmp_path / 'store_submap_poses.npy').exists()
 
 
 def test_fit_profile_removes_drift_that_grows_inside_a_session() -> None:
@@ -391,7 +478,7 @@ def test_height_profile_writes_lowered_submap_poses(tmp_path: Path, monkeypatch)
     live.replay(log, ODOMETRY_PARAMS, BACKEND_PARAMS, tmp_path / 'base', store=store_path)
     fits = []
 
-    def lowering(reference, update):
+    def lowering(reference, update, ground=None):
         fits.append(len(update))
         return {'knots': 1, 'compared_submaps': len(update), 'max_abs_offset_m': .2,
                 'p95_abs_dz_before_m': .2, 'p95_abs_dz_after_m': 0.,
@@ -399,6 +486,7 @@ def test_height_profile_writes_lowered_submap_poses(tmp_path: Path, monkeypatch)
 
     monkeypatch.setattr(height_check, 'fit_profile', lowering)
     monkeypatch.setattr(height_check, 'MIN_COMPARED', 10 ** 6)  # no tilt fit
+    monkeypatch.setattr(height_check, 'SHORT_OVERLAP', 0)  # the short test drive: still fit
     summary = live.replay(log, ODOMETRY_PARAMS, BACKEND_PARAMS, tmp_path / 'update',
                           store=store_path, initial_pose=[0.05, 0, 0, 0, 0, 0, 1],
                           height_profile=True)
@@ -456,6 +544,7 @@ def test_change_evidence_is_traced_where_the_session_is_committed(tmp_path: Path
     assert traced[-1]
     # Deferred, without a correction to apply, the evidence is that of the immediate trace.
     monkeypatch.setattr(height_check, 'MIN_COMPARED', 10 ** 6)
+    monkeypatch.setattr(height_check, 'SHORT_OVERLAP', 0)
     deferred = update('deferred')
     assert np.array_equal(deferred, immediate)
     assert all(np.array_equal(a, b) for a, b in zip(traced[-1], traced[0]))
@@ -547,3 +636,105 @@ def test_height_check_keeps_a_drifting_session_out(tmp_path: Path, monkeypatch) 
                           detect_changes=True, max_height_drift=0)
     assert len(checked) == 1 and 'store_refused' not in summary
     assert len(Store.open(store_path).sessions) == 2
+
+
+def _written_session(store: Store) -> str:
+    """A session directory that commit accepts (its contents are not read here)."""
+    session_id, directory = store.new_session()
+    (directory / 'submaps.bin').write_bytes(b'')
+    return session_id
+
+
+def test_robots_sharing_a_store_never_drop_each_others_commits(tmp_path: Path) -> None:
+    Store.create(tmp_path / 'store')
+    robot_a, robot_b = Store.open(tmp_path / 'store'), Store.open(tmp_path / 'store')
+    # Both opened the empty store; their new sessions still get distinct directories.
+    first, second = _written_session(robot_a), _written_session(robot_b)
+    assert first != second
+    robot_a.commit(first)
+    entry = robot_b.commit(second)  # robot_b's list predates robot_a's commit
+    assert entry['concurrent_with'] == [first]
+    assert [e['id'] for e in Store.open(tmp_path / 'store').sessions] == [first, second]
+    assert 'concurrent_with' not in Store.open(tmp_path / 'store').sessions[0]
+    # A rollback through a stale handle takes the latest session off, not its own view's.
+    assert robot_a.rollback()['id'] == second
+    assert [e['id'] for e in Store.open(tmp_path / 'store').sessions] == [first]
+
+
+def _commit_one(path: str) -> None:
+    store = Store.open(path)
+    store.commit(_written_session(store))
+
+
+def test_concurrent_processes_all_commit(tmp_path: Path) -> None:
+    import multiprocessing
+    Store.create(tmp_path / 'store')
+    context = multiprocessing.get_context('fork')
+    workers = [context.Process(target=_commit_one, args=(str(tmp_path / 'store'),))
+               for _ in range(8)]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join()
+        assert worker.exitcode == 0
+    assert len({e['id'] for e in Store.open(tmp_path / 'store').sessions}) == 8
+
+
+def test_an_export_built_from_an_old_list_is_dropped(tmp_path: Path, monkeypatch) -> None:
+    from lidarslam import store as store_module
+    Store.create(tmp_path / 'store')
+    writer = Store.open(tmp_path / 'store')
+    writer.commit(_written_session(writer))
+    exporter = Store.open(tmp_path / 'store')
+
+    def build(dirs, params, out, log=None, **extra):
+        Path(out).mkdir()
+        (Path(out) / 'sessions.txt').write_text(str(len(dirs)))
+        if len(dirs) == 1:  # another robot commits while this bundle is built
+            writer.commit(_written_session(writer), {'store_from_session': np.eye(4).tolist()})
+
+    monkeypatch.setattr(store_module._core, 'export_store_bundle', build)
+    monkeypatch.setattr(Store, 'backend_params', lambda self, session_id: {})
+    final = exporter.export()
+    assert not final.exists()  # the one-session bundle was not installed
+    assert not list((tmp_path / 'store').glob('export.tmp.*'))
+    Store.open(tmp_path / 'store').export()
+    assert (final / 'sessions.txt').read_text() == '2'
+
+
+def test_ground_differences_compare_where_the_paths_do_not_overlap() -> None:
+    from lidarslam.height_check import (MIN_COMPARED, SHORT_OVERLAP, fit_correction,
+                                        ground_differences)
+    rng = np.random.default_rng(0)
+    # Stored ground: a flat street, z = 0, 0-100 m along x, driven along y = 0.
+    stored = np.c_[rng.uniform(0, 100, 200000), rng.uniform(-10, 10, 200000), np.zeros(200000)]
+    # The update drives along y = 8 (no path within 1.5 m of the stored one), 0.5 m too high.
+    poses = np.repeat(np.eye(4)[None], SHORT_OVERLAP + 10, axis=0)
+    poses[:, 0, 3] = np.linspace(2, 98, len(poses))
+    poses[:, 1, 3], poses[:, 2, 3] = 8.0, 0.5 + 1.8
+    owner = np.repeat(np.arange(len(poses)), 400)
+    update = poses[owner, :3, 3] + np.c_[rng.uniform(-3, 3, (len(owner), 2)),
+                                         -np.full(len(owner), 1.8)]
+    ground = ground_differences(stored, update, owner, poses)
+    assert len(ground) == len(poses)
+    d, index = ground.differences(poses)
+    assert np.allclose(d, 0.5, atol=1e-6) and list(index) == list(range(len(poses)))
+    # The point moves with its submap: lowered by 0.5 m, it is level.
+    lowered, _ = ground.differences(poses, lowering=np.full(len(poses), .5))
+    assert np.allclose(lowered, 0, atol=1e-6)
+    path = np.c_[np.linspace(0, 100, 50), np.zeros(50), np.full(50, 1.8)]
+    assert fit_correction(path, poses[:, :3, 3]) is None  # the paths alone compare nothing
+    fit = fit_correction(path, poses[:, :3, 3], (ground, poses))
+    assert fit['compared_submaps'] >= MIN_COMPARED
+    assert abs(fit['offset_m'] - 0.5) < 0.02 and fit['p95_abs_dz_after_m'] < 0.02
+    # Ground two levels apart (a bridge over the street) is not compared.
+    far = ground_differences(stored - [0, 0, 3.0], update, owner, poses)
+    assert len(far) == 0
+    # Walls and trees stand at every height: ground 1.5 m off still finds stored points at its
+    # height, but compares with the stored ground only.
+    clutter = np.c_[rng.uniform(0, 100, 200000), rng.uniform(-10, 10, 200000),
+                    rng.uniform(0.5, 4, 200000)]
+    off = update + [0, 0, 1.0]
+    cluttered = ground_differences(np.r_[stored, clutter], off, owner, poses)
+    d, _ = cluttered.differences(poses)
+    assert len(cluttered) == len(poses) and np.allclose(d, 1.5, atol=1e-6)

@@ -1,0 +1,109 @@
+{
+ "sessions": [
+  {
+   "day": "2012-01-08",
+   "base": {
+    "committed": true,
+    "anchored": true,
+    "submaps": 283,
+    "with_truth": 283,
+    "tracking_observations": 57,
+    "rmse_m": 1.1354,
+    "horizontal_rmse_m": 1.068,
+    "vertical_rmse_m": 0.3856
+   },
+   "arm": {
+    "committed": false,
+    "anchored": false
+   }
+  },
+  {
+   "day": "2012-02-04",
+   "base": {
+    "committed": true,
+    "anchored": true,
+    "submaps": 388,
+    "with_truth": 388,
+    "tracking_observations": 67,
+    "rmse_m": 1.0578,
+    "horizontal_rmse_m": 0.7653,
+    "vertical_rmse_m": 0.7302
+   },
+   "arm": {
+    "committed": false,
+    "anchored": false
+   }
+  },
+  {
+   "day": "2012-02-12",
+   "base": {
+    "committed": true,
+    "anchored": true,
+    "submaps": 301,
+    "with_truth": 301,
+    "tracking_observations": 8,
+    "rmse_m": 3.54,
+    "horizontal_rmse_m": 3.3544,
+    "vertical_rmse_m": 1.1312
+   },
+   "arm": {
+    "committed": false,
+    "anchored": false
+   }
+  },
+  {
+   "day": "2012-02-19",
+   "base": {
+    "committed": true,
+    "anchored": true,
+    "submaps": 312,
+    "with_truth": 312,
+    "tracking_observations": 30,
+    "rmse_m": 2.6662,
+    "horizontal_rmse_m": 2.3086,
+    "vertical_rmse_m": 1.3338
+   },
+   "arm": {
+    "committed": true,
+    "anchored": true,
+    "submaps": 312,
+    "with_truth": 312,
+    "tracking_observations": 82,
+    "rmse_m": 3.6414,
+    "horizontal_rmse_m": 3.6232,
+    "vertical_rmse_m": 0.3639
+   }
+  },
+  {
+   "day": "2013-04-05",
+   "base": {
+    "committed": true,
+    "anchored": true,
+    "submaps": 240,
+    "with_truth": 240,
+    "tracking_observations": 73,
+    "rmse_m": 0.6851,
+    "horizontal_rmse_m": 0.5799,
+    "vertical_rmse_m": 0.3649
+   },
+   "arm": {
+    "committed": true,
+    "anchored": true,
+    "submaps": 240,
+    "with_truth": 240,
+    "tracking_observations": 51,
+    "rmse_m": 2.2756,
+    "horizontal_rmse_m": 2.2498,
+    "vertical_rmse_m": 0.3415
+   }
+  }
+ ],
+ "rule": {
+  "scored": 2,
+  "median_base_m": 1.4443,
+  "median_arm_m": 2.9365,
+  "change": 1.0332,
+  "max_rise_m": 1.6699,
+  "holds": false
+ }
+}

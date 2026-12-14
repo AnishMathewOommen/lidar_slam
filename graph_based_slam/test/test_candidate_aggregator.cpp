@@ -253,7 +253,7 @@ TEST_F(CandidateAggregatorScanContext, GatedSkipIsSilentWithoutDebug)
 TEST_F(CandidateAggregatorScanContext, SectorShiftBecomesNormalizedYawHint)
 {
   // Candidate pattern shifted by 45 sectors: the raw hint of
-  // -45 * 6 deg = -270 deg must normalize to +90 deg.
+  // 45 * 6 deg = 270 deg must normalize to -90 deg.
   buildDatabase(45, 45);
   const auto config = makeConfig();
 
@@ -262,9 +262,60 @@ TEST_F(CandidateAggregatorScanContext, SectorShiftBecomesNormalizedYawHint)
 
   ASSERT_EQ(candidates_.size(), 1U);
   EXPECT_EQ(candidates_[0].index, 0);
-  EXPECT_NEAR(candidates_[0].yaw_rad, M_PI / 2.0, 1e-9);
+  EXPECT_NEAR(candidates_[0].yaw_rad, -M_PI / 2.0, 1e-9);
   EXPECT_GE(candidates_[0].yaw_rad, -M_PI);
   EXPECT_LE(candidates_[0].yaw_rad, M_PI);
+}
+
+// A cloud in a submap's own frame, turned by frame_yaw_rad: every 6-degree direction of the
+// world holds its own pseudo-random mix of ranges, so no two directions look alike to the
+// column-wise cosine distance.
+pcl::PointCloud<pcl::PointXYZI>::Ptr makeDirectionalCloud(double frame_yaw_rad)
+{
+  pcl::PointCloud<pcl::PointXYZI>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZI>);
+  for (int deg = 0; deg < 360; ++deg) {
+    const double azimuth = deg * M_PI / 180.0;
+    const double local = azimuth - frame_yaw_rad;
+    unsigned state = 2654435761u * static_cast<unsigned>(deg / 6 + 1);
+    for (int k = 0; k < 3; ++k) {
+      state = state * 1664525u + 1013904223u;
+      const double range = 2.0 + 70.0 * static_cast<double>((state >> 8) % 1000) / 1000.0;
+      pcl::PointXYZI p;
+      p.x = static_cast<float>(range * std::cos(local));
+      p.y = static_cast<float>(range * std::sin(local));
+      p.z = static_cast<float>(1.0 + 0.02 * deg);
+      p.intensity = 0.0f;
+      cloud->push_back(p);
+    }
+  }
+  return cloud;
+}
+
+TEST_F(CandidateAggregatorScanContext, YawHintIsTheLatestHeadingRelativeToTheCandidate)
+{
+  // The latest submap sees the candidate's surroundings from a frame turned by `turn`:
+  // computeInitialGuess places it at candidate x Rz(yaw), so the hint must be `turn`.
+  for (const double turn_deg : {60.0, -100.0, 170.0}) {
+    const double turn = turn_deg * M_PI / 180.0;
+    ScanContext::Database db;
+    db.add(0, ScanContext::computeDescriptor(makeDirectionalCloud(0.0)));
+    db.add(1, ScanContext::computeDescriptor(makeDirectionalCloud(0.0)));
+    for (int id = 2; id < 51; ++id) {
+      db.add(id, makeFillerDescriptor(id));
+    }
+    db.add(51, ScanContext::computeDescriptor(makeDirectionalCloud(turn)));
+    std::vector<double> travels(52, 0.0);
+    travels[51] = 100.0;
+    std::vector<LoopCandidate> candidates;
+    std::vector<LogLine> logs;
+
+    candidate_aggregator::collectScanContextCandidate(
+      db, travels, 51, makeConfig(), candidates, logs);
+
+    ASSERT_EQ(candidates.size(), 1U) << turn_deg;
+    const double error = std::remainder(candidates[0].yaw_rad - turn, 2.0 * M_PI);
+    EXPECT_LE(std::abs(error), 2.0 * M_PI / ScanContext::NUM_SECTORS) << turn_deg;
+  }
 }
 
 TEST_F(CandidateAggregatorScanContext, NoMatchEmitsDiagnosticOnlyWhenDebug)

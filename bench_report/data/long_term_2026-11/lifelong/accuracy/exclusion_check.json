@@ -1,0 +1,2145 @@
+{
+ "store_windows": [
+  {
+   "session": "0000",
+   "start": 0,
+   "score": 0.9828,
+   "error_m": 0.6132,
+   "distorted": false
+  },
+  {
+   "session": "0000",
+   "start": 30,
+   "score": 0.9968,
+   "error_m": 0.3545,
+   "distorted": false
+  },
+  {
+   "session": "0000",
+   "start": 60,
+   "score": 0.9965,
+   "error_m": 0.1992,
+   "distorted": false
+  },
+  {
+   "session": "0000",
+   "start": 90,
+   "score": 0.9949,
+   "error_m": 0.3346,
+   "distorted": false
+  },
+  {
+   "session": "0000",
+   "start": 120,
+   "score": 0.9888,
+   "error_m": 0.6114,
+   "distorted": false
+  },
+  {
+   "session": "0000",
+   "start": 150,
+   "score": 0.9979,
+   "error_m": 0.5143,
+   "distorted": false
+  },
+  {
+   "session": "0000",
+   "start": 180,
+   "score": 0.9968,
+   "error_m": 0.6012,
+   "distorted": false
+  },
+  {
+   "session": "0000",
+   "start": 210,
+   "score": 0.9879,
+   "error_m": 0.2489,
+   "distorted": false
+  },
+  {
+   "session": "0001",
+   "start": 0,
+   "score": 0.9791,
+   "error_m": 0.5279,
+   "distorted": false
+  },
+  {
+   "session": "0001",
+   "start": 30,
+   "score": 0.9881,
+   "error_m": 0.3406,
+   "distorted": false
+  },
+  {
+   "session": "0001",
+   "start": 60,
+   "score": 0.9789,
+   "error_m": 0.322,
+   "distorted": false
+  },
+  {
+   "session": "0001",
+   "start": 90,
+   "score": 0.9952,
+   "error_m": 0.2488,
+   "distorted": false
+  },
+  {
+   "session": "0001",
+   "start": 120,
+   "score": 0.9917,
+   "error_m": 0.2979,
+   "distorted": false
+  },
+  {
+   "session": "0001",
+   "start": 150,
+   "score": 0.9881,
+   "error_m": 0.3164,
+   "distorted": false
+  },
+  {
+   "session": "0001",
+   "start": 180,
+   "score": 0.9884,
+   "error_m": 0.7643,
+   "distorted": false
+  },
+  {
+   "session": "0001",
+   "start": 210,
+   "score": 0.9912,
+   "error_m": 0.3915,
+   "distorted": false
+  },
+  {
+   "session": "0001",
+   "start": 240,
+   "score": 0.9835,
+   "error_m": 0.1963,
+   "distorted": false
+  },
+  {
+   "session": "0001",
+   "start": 270,
+   "score": 0.9949,
+   "error_m": 0.2492,
+   "distorted": false
+  },
+  {
+   "session": "0001",
+   "start": 300,
+   "score": 0.9922,
+   "error_m": 0.4726,
+   "distorted": false
+  },
+  {
+   "session": "0001",
+   "start": 330,
+   "score": 0.979,
+   "error_m": 0.4495,
+   "distorted": false
+  },
+  {
+   "session": "0002",
+   "start": 0,
+   "score": 0.985,
+   "error_m": 0.634,
+   "distorted": false
+  },
+  {
+   "session": "0002",
+   "start": 30,
+   "score": 0.9927,
+   "error_m": 0.3444,
+   "distorted": false
+  },
+  {
+   "session": "0002",
+   "start": 60,
+   "score": 0.995,
+   "error_m": 0.129,
+   "distorted": false
+  },
+  {
+   "session": "0002",
+   "start": 90,
+   "score": 0.9918,
+   "error_m": 0.1108,
+   "distorted": false
+  },
+  {
+   "session": "0002",
+   "start": 120,
+   "score": 0.9884,
+   "error_m": 0.3783,
+   "distorted": false
+  },
+  {
+   "session": "0002",
+   "start": 150,
+   "score": 0.9815,
+   "error_m": 0.3672,
+   "distorted": false
+  },
+  {
+   "session": "0002",
+   "start": 180,
+   "score": 0.9745,
+   "error_m": 1.1388,
+   "distorted": true
+  },
+  {
+   "session": "0002",
+   "start": 210,
+   "score": 0.908,
+   "error_m": 1.2868,
+   "distorted": true
+  },
+  {
+   "session": "0002",
+   "start": 240,
+   "score": 0.9399,
+   "error_m": 1.2681,
+   "distorted": true
+  },
+  {
+   "session": "0002",
+   "start": 270,
+   "score": 0.9845,
+   "error_m": 0.3722,
+   "distorted": false
+  },
+  {
+   "session": "0002",
+   "start": 300,
+   "score": 0.9929,
+   "error_m": 0.3494,
+   "distorted": false
+  },
+  {
+   "session": "0002",
+   "start": 330,
+   "score": 0.9932,
+   "error_m": 0.1762,
+   "distorted": false
+  },
+  {
+   "session": "0002",
+   "start": 360,
+   "score": 0.9975,
+   "error_m": 0.1885,
+   "distorted": false
+  },
+  {
+   "session": "0002",
+   "start": 390,
+   "score": 0.9933,
+   "error_m": 0.1597,
+   "distorted": false
+  },
+  {
+   "session": "0002",
+   "start": 420,
+   "score": 0.9972,
+   "error_m": 0.3708,
+   "distorted": false
+  },
+  {
+   "session": "0002",
+   "start": 450,
+   "score": 0.9784,
+   "error_m": 0.6727,
+   "distorted": false
+  },
+  {
+   "session": "0003",
+   "start": 0,
+   "score": 0.9927,
+   "error_m": 0.6776,
+   "distorted": false
+  },
+  {
+   "session": "0003",
+   "start": 30,
+   "score": 0.994,
+   "error_m": 0.4442,
+   "distorted": false
+  },
+  {
+   "session": "0003",
+   "start": 60,
+   "score": 0.9939,
+   "error_m": 0.3829,
+   "distorted": false
+  },
+  {
+   "session": "0003",
+   "start": 90,
+   "score": 0.9907,
+   "error_m": 0.387,
+   "distorted": false
+  },
+  {
+   "session": "0003",
+   "start": 120,
+   "score": 0.9967,
+   "error_m": 0.1523,
+   "distorted": false
+  },
+  {
+   "session": "0003",
+   "start": 150,
+   "score": 0.9968,
+   "error_m": 0.1361,
+   "distorted": false
+  },
+  {
+   "session": "0003",
+   "start": 180,
+   "score": 0.9955,
+   "error_m": 0.3483,
+   "distorted": false
+  },
+  {
+   "session": "0003",
+   "start": 210,
+   "score": 0.9968,
+   "error_m": 0.2494,
+   "distorted": false
+  },
+  {
+   "session": "0003",
+   "start": 240,
+   "score": 0.9891,
+   "error_m": 0.838,
+   "distorted": false
+  },
+  {
+   "session": "0003",
+   "start": 270,
+   "score": 0.9844,
+   "error_m": 0.5486,
+   "distorted": false
+  },
+  {
+   "session": "0003",
+   "start": 300,
+   "score": 0.9891,
+   "error_m": 0.7831,
+   "distorted": false
+  },
+  {
+   "session": "0003",
+   "start": 330,
+   "score": 0.9676,
+   "error_m": 1.0365,
+   "distorted": true
+  },
+  {
+   "session": "0003",
+   "start": 360,
+   "score": 0.9834,
+   "error_m": 0.417,
+   "distorted": false
+  },
+  {
+   "session": "0003",
+   "start": 390,
+   "score": 0.9958,
+   "error_m": 0.1513,
+   "distorted": false
+  },
+  {
+   "session": "0003",
+   "start": 420,
+   "score": 0.9973,
+   "error_m": 0.157,
+   "distorted": false
+  },
+  {
+   "session": "0003",
+   "start": 450,
+   "score": 0.9865,
+   "error_m": 0.1493,
+   "distorted": false
+  },
+  {
+   "session": "0003",
+   "start": 480,
+   "score": 0.9777,
+   "error_m": 0.1521,
+   "distorted": false
+  },
+  {
+   "session": "0003",
+   "start": 510,
+   "score": 0.9896,
+   "error_m": 0.2216,
+   "distorted": false
+  },
+  {
+   "session": "0003",
+   "start": 540,
+   "score": 0.957,
+   "error_m": 0.3275,
+   "distorted": false
+  },
+  {
+   "session": "0004",
+   "start": 0,
+   "score": 0.9475,
+   "error_m": 0.2484,
+   "distorted": false
+  },
+  {
+   "session": "0004",
+   "start": 30,
+   "score": 0.9762,
+   "error_m": 0.1722,
+   "distorted": false
+  },
+  {
+   "session": "0004",
+   "start": 60,
+   "score": 0.9757,
+   "error_m": 0.1605,
+   "distorted": false
+  },
+  {
+   "session": "0004",
+   "start": 90,
+   "score": 0.99,
+   "error_m": 0.2108,
+   "distorted": false
+  },
+  {
+   "session": "0004",
+   "start": 120,
+   "score": 0.9955,
+   "error_m": 0.2509,
+   "distorted": false
+  },
+  {
+   "session": "0004",
+   "start": 150,
+   "score": 0.9925,
+   "error_m": 0.2593,
+   "distorted": false
+  },
+  {
+   "session": "0004",
+   "start": 180,
+   "score": 0.9963,
+   "error_m": 0.7131,
+   "distorted": false
+  },
+  {
+   "session": "0004",
+   "start": 210,
+   "score": 0.9968,
+   "error_m": 0.5056,
+   "distorted": false
+  },
+  {
+   "session": "0004",
+   "start": 240,
+   "score": 0.9942,
+   "error_m": 0.5295,
+   "distorted": false
+  },
+  {
+   "session": "0004",
+   "start": 270,
+   "score": 0.9948,
+   "error_m": 0.3238,
+   "distorted": false
+  },
+  {
+   "session": "0004",
+   "start": 300,
+   "score": 0.983,
+   "error_m": 0.3338,
+   "distorted": false
+  },
+  {
+   "session": "0004",
+   "start": 330,
+   "score": 0.9696,
+   "error_m": 0.38,
+   "distorted": false
+  },
+  {
+   "session": "0004",
+   "start": 360,
+   "score": 0.9327,
+   "error_m": 0.2914,
+   "distorted": false
+  },
+  {
+   "session": "0004",
+   "start": 390,
+   "score": 0.9584,
+   "error_m": 0.5586,
+   "distorted": false
+  },
+  {
+   "session": "0005",
+   "start": 0,
+   "score": 0.9938,
+   "error_m": 0.7805,
+   "distorted": false
+  },
+  {
+   "session": "0005",
+   "start": 30,
+   "score": 0.9994,
+   "error_m": 0.4777,
+   "distorted": false
+  },
+  {
+   "session": "0005",
+   "start": 60,
+   "score": 0.9973,
+   "error_m": 0.1512,
+   "distorted": false
+  },
+  {
+   "session": "0005",
+   "start": 90,
+   "score": 0.999,
+   "error_m": 0.1598,
+   "distorted": false
+  },
+  {
+   "session": "0005",
+   "start": 120,
+   "score": 0.9973,
+   "error_m": 0.5365,
+   "distorted": false
+  },
+  {
+   "session": "0005",
+   "start": 150,
+   "score": 0.9893,
+   "error_m": 1.0786,
+   "distorted": true
+  },
+  {
+   "session": "0005",
+   "start": 180,
+   "score": 0.9969,
+   "error_m": 0.6397,
+   "distorted": false
+  },
+  {
+   "session": "0005",
+   "start": 210,
+   "score": 0.9931,
+   "error_m": 0.2655,
+   "distorted": false
+  },
+  {
+   "session": "0005",
+   "start": 240,
+   "score": 0.999,
+   "error_m": 0.0943,
+   "distorted": false
+  },
+  {
+   "session": "0005",
+   "start": 270,
+   "score": 0.9959,
+   "error_m": 0.263,
+   "distorted": false
+  },
+  {
+   "session": "0005",
+   "start": 300,
+   "score": 0.9922,
+   "error_m": 0.7861,
+   "distorted": false
+  },
+  {
+   "session": "0005",
+   "start": 330,
+   "score": 0.974,
+   "error_m": 0.9342,
+   "distorted": false
+  },
+  {
+   "session": "0006",
+   "start": 0,
+   "score": 0.9945,
+   "error_m": 0.7398,
+   "distorted": false
+  },
+  {
+   "session": "0006",
+   "start": 30,
+   "score": 0.9977,
+   "error_m": 0.4056,
+   "distorted": false
+  },
+  {
+   "session": "0006",
+   "start": 60,
+   "score": 0.9966,
+   "error_m": 0.2185,
+   "distorted": false
+  },
+  {
+   "session": "0006",
+   "start": 90,
+   "score": 0.995,
+   "error_m": 0.2379,
+   "distorted": false
+  },
+  {
+   "session": "0006",
+   "start": 120,
+   "score": 0.9852,
+   "error_m": 0.355,
+   "distorted": false
+  },
+  {
+   "session": "0006",
+   "start": 150,
+   "score": 0.9961,
+   "error_m": 0.6645,
+   "distorted": false
+  },
+  {
+   "session": "0006",
+   "start": 180,
+   "score": 0.9913,
+   "error_m": 0.361,
+   "distorted": false
+  },
+  {
+   "session": "0006",
+   "start": 210,
+   "score": 0.9967,
+   "error_m": 0.5794,
+   "distorted": false
+  },
+  {
+   "session": "0006",
+   "start": 240,
+   "score": 0.9955,
+   "error_m": 0.2733,
+   "distorted": false
+  },
+  {
+   "session": "0006",
+   "start": 270,
+   "score": 0.9902,
+   "error_m": 0.3731,
+   "distorted": false
+  },
+  {
+   "session": "0006",
+   "start": 300,
+   "score": 0.9779,
+   "error_m": 0.7966,
+   "distorted": false
+  },
+  {
+   "session": "0006",
+   "start": 330,
+   "score": 0.9041,
+   "error_m": 1.1316,
+   "distorted": true
+  },
+  {
+   "session": "0006",
+   "start": 360,
+   "score": 0.7298,
+   "error_m": 1.8406,
+   "distorted": true
+  },
+  {
+   "session": "0007",
+   "start": 0,
+   "score": 0.6986,
+   "error_m": 1.1209,
+   "distorted": true
+  },
+  {
+   "session": "0007",
+   "start": 30,
+   "score": 0.6472,
+   "error_m": 0.9758,
+   "distorted": false
+  },
+  {
+   "session": "0007",
+   "start": 60,
+   "score": 0.8703,
+   "error_m": 1.0531,
+   "distorted": true
+  },
+  {
+   "session": "0007",
+   "start": 90,
+   "score": 0.9654,
+   "error_m": 0.6132,
+   "distorted": false
+  },
+  {
+   "session": "0007",
+   "start": 120,
+   "score": 0.9705,
+   "error_m": 1.1656,
+   "distorted": true
+  },
+  {
+   "session": "0007",
+   "start": 150,
+   "score": 0.8483,
+   "error_m": 1.5023,
+   "distorted": true
+  },
+  {
+   "session": "0007",
+   "start": 180,
+   "score": 0.6995,
+   "error_m": 1.7428,
+   "distorted": true
+  },
+  {
+   "session": "0007",
+   "start": 210,
+   "score": 0.4276,
+   "error_m": 2.1773,
+   "distorted": true
+  },
+  {
+   "session": "0007",
+   "start": 240,
+   "score": 0.283,
+   "error_m": 2.4744,
+   "distorted": true
+  },
+  {
+   "session": "0008",
+   "start": 0,
+   "score": 0.9783,
+   "error_m": 0.766,
+   "distorted": false
+  },
+  {
+   "session": "0008",
+   "start": 30,
+   "score": 0.9892,
+   "error_m": 0.4101,
+   "distorted": false
+  },
+  {
+   "session": "0008",
+   "start": 60,
+   "score": 0.9835,
+   "error_m": 0.2064,
+   "distorted": false
+  },
+  {
+   "session": "0008",
+   "start": 90,
+   "score": 0.9832,
+   "error_m": 0.2479,
+   "distorted": false
+  },
+  {
+   "session": "0008",
+   "start": 120,
+   "score": 0.954,
+   "error_m": 0.3303,
+   "distorted": false
+  },
+  {
+   "session": "0008",
+   "start": 150,
+   "score": 0.9838,
+   "error_m": 0.9222,
+   "distorted": false
+  },
+  {
+   "session": "0008",
+   "start": 180,
+   "score": 0.9816,
+   "error_m": 0.6225,
+   "distorted": false
+  },
+  {
+   "session": "0008",
+   "start": 210,
+   "score": 0.9686,
+   "error_m": 0.3353,
+   "distorted": false
+  },
+  {
+   "session": "0008",
+   "start": 240,
+   "score": 0.9545,
+   "error_m": 0.1429,
+   "distorted": false
+  },
+  {
+   "session": "0008",
+   "start": 270,
+   "score": 0.941,
+   "error_m": 0.1097,
+   "distorted": false
+  },
+  {
+   "session": "0008",
+   "start": 300,
+   "score": 0.7854,
+   "error_m": 0.2784,
+   "distorted": false
+  },
+  {
+   "session": "0008",
+   "start": 330,
+   "score": 0.9389,
+   "error_m": 0.2605,
+   "distorted": false
+  },
+  {
+   "session": "0008",
+   "start": 360,
+   "score": 0.8979,
+   "error_m": 0.3399,
+   "distorted": false
+  },
+  {
+   "session": "0009",
+   "start": 0,
+   "score": 0.9977,
+   "error_m": 0.3009,
+   "distorted": false
+  },
+  {
+   "session": "0009",
+   "start": 30,
+   "score": 0.9956,
+   "error_m": 0.4275,
+   "distorted": false
+  },
+  {
+   "session": "0009",
+   "start": 60,
+   "score": 0.9877,
+   "error_m": 0.4757,
+   "distorted": false
+  },
+  {
+   "session": "0009",
+   "start": 90,
+   "score": 0.9952,
+   "error_m": 0.6701,
+   "distorted": false
+  },
+  {
+   "session": "0009",
+   "start": 120,
+   "score": 0.9996,
+   "error_m": 0.757,
+   "distorted": false
+  },
+  {
+   "session": "0009",
+   "start": 150,
+   "score": 0.9972,
+   "error_m": 0.6114,
+   "distorted": false
+  },
+  {
+   "session": "0009",
+   "start": 180,
+   "score": 0.9977,
+   "error_m": 0.395,
+   "distorted": false
+  },
+  {
+   "session": "0009",
+   "start": 210,
+   "score": 0.986,
+   "error_m": 0.4424,
+   "distorted": false
+  },
+  {
+   "session": "0009",
+   "start": 240,
+   "score": 0.9825,
+   "error_m": 0.5381,
+   "distorted": false
+  },
+  {
+   "session": "0009",
+   "start": 270,
+   "score": 0.9668,
+   "error_m": 0.6322,
+   "distorted": false
+  },
+  {
+   "session": "0009",
+   "start": 300,
+   "score": 0.9531,
+   "error_m": 0.7858,
+   "distorted": false
+  },
+  {
+   "session": "0010",
+   "start": 0,
+   "score": 0.9923,
+   "error_m": 0.7935,
+   "distorted": false
+  },
+  {
+   "session": "0010",
+   "start": 30,
+   "score": 0.9942,
+   "error_m": 0.4332,
+   "distorted": false
+  },
+  {
+   "session": "0010",
+   "start": 60,
+   "score": 0.991,
+   "error_m": 0.1866,
+   "distorted": false
+  },
+  {
+   "session": "0010",
+   "start": 90,
+   "score": 0.9971,
+   "error_m": 0.1871,
+   "distorted": false
+  },
+  {
+   "session": "0010",
+   "start": 120,
+   "score": 0.9959,
+   "error_m": 0.3254,
+   "distorted": false
+  },
+  {
+   "session": "0010",
+   "start": 150,
+   "score": 0.9963,
+   "error_m": 0.793,
+   "distorted": false
+  },
+  {
+   "session": "0010",
+   "start": 180,
+   "score": 0.996,
+   "error_m": 0.5062,
+   "distorted": false
+  },
+  {
+   "session": "0010",
+   "start": 210,
+   "score": 0.9915,
+   "error_m": 0.3572,
+   "distorted": false
+  },
+  {
+   "session": "0010",
+   "start": 240,
+   "score": 0.9973,
+   "error_m": 0.2167,
+   "distorted": false
+  },
+  {
+   "session": "0010",
+   "start": 270,
+   "score": 0.9977,
+   "error_m": 0.1773,
+   "distorted": false
+  },
+  {
+   "session": "0010",
+   "start": 300,
+   "score": 0.9871,
+   "error_m": 0.4285,
+   "distorted": false
+  },
+  {
+   "session": "0010",
+   "start": 330,
+   "score": 0.9821,
+   "error_m": 0.4113,
+   "distorted": false
+  },
+  {
+   "session": "0010",
+   "start": 360,
+   "score": 0.9535,
+   "error_m": 0.4233,
+   "distorted": false
+  },
+  {
+   "session": "0011",
+   "start": 0,
+   "score": 0.9857,
+   "error_m": 0.5757,
+   "distorted": false
+  },
+  {
+   "session": "0011",
+   "start": 30,
+   "score": 0.9933,
+   "error_m": 0.3115,
+   "distorted": false
+  },
+  {
+   "session": "0011",
+   "start": 60,
+   "score": 0.9843,
+   "error_m": 0.1771,
+   "distorted": false
+  },
+  {
+   "session": "0011",
+   "start": 90,
+   "score": 0.9961,
+   "error_m": 0.2566,
+   "distorted": false
+  },
+  {
+   "session": "0011",
+   "start": 120,
+   "score": 0.9947,
+   "error_m": 0.3498,
+   "distorted": false
+  },
+  {
+   "session": "0011",
+   "start": 150,
+   "score": 0.996,
+   "error_m": 0.8284,
+   "distorted": false
+  },
+  {
+   "session": "0011",
+   "start": 180,
+   "score": 0.9892,
+   "error_m": 0.7711,
+   "distorted": false
+  },
+  {
+   "session": "0011",
+   "start": 210,
+   "score": 0.9874,
+   "error_m": 0.8573,
+   "distorted": false
+  },
+  {
+   "session": "0011",
+   "start": 240,
+   "score": 0.9782,
+   "error_m": 0.663,
+   "distorted": false
+  },
+  {
+   "session": "0012",
+   "start": 0,
+   "score": 0.9731,
+   "error_m": 0.8287,
+   "distorted": false
+  },
+  {
+   "session": "0012",
+   "start": 30,
+   "score": 0.9988,
+   "error_m": 0.3842,
+   "distorted": false
+  },
+  {
+   "session": "0012",
+   "start": 60,
+   "score": 0.9982,
+   "error_m": 0.21,
+   "distorted": false
+  },
+  {
+   "session": "0012",
+   "start": 90,
+   "score": 0.9977,
+   "error_m": 0.173,
+   "distorted": false
+  },
+  {
+   "session": "0012",
+   "start": 120,
+   "score": 0.9968,
+   "error_m": 0.2589,
+   "distorted": false
+  },
+  {
+   "session": "0012",
+   "start": 150,
+   "score": 0.9958,
+   "error_m": 0.6861,
+   "distorted": false
+  },
+  {
+   "session": "0012",
+   "start": 180,
+   "score": 0.995,
+   "error_m": 0.4752,
+   "distorted": false
+  },
+  {
+   "session": "0012",
+   "start": 210,
+   "score": 0.9984,
+   "error_m": 0.4248,
+   "distorted": false
+  },
+  {
+   "session": "0012",
+   "start": 240,
+   "score": 0.9963,
+   "error_m": 0.3237,
+   "distorted": false
+  },
+  {
+   "session": "0012",
+   "start": 270,
+   "score": 0.987,
+   "error_m": 0.3597,
+   "distorted": false
+  },
+  {
+   "session": "0012",
+   "start": 300,
+   "score": 0.9894,
+   "error_m": 0.5875,
+   "distorted": false
+  },
+  {
+   "session": "0012",
+   "start": 330,
+   "score": 0.9927,
+   "error_m": 0.7096,
+   "distorted": false
+  },
+  {
+   "session": "0013",
+   "start": 0,
+   "score": 0.9778,
+   "error_m": 0.7756,
+   "distorted": false
+  },
+  {
+   "session": "0013",
+   "start": 30,
+   "score": 0.9792,
+   "error_m": 0.4082,
+   "distorted": false
+  },
+  {
+   "session": "0013",
+   "start": 60,
+   "score": 0.9904,
+   "error_m": 0.1714,
+   "distorted": false
+  },
+  {
+   "session": "0013",
+   "start": 90,
+   "score": 0.9857,
+   "error_m": 0.2258,
+   "distorted": false
+  },
+  {
+   "session": "0013",
+   "start": 120,
+   "score": 0.9918,
+   "error_m": 0.2029,
+   "distorted": false
+  },
+  {
+   "session": "0013",
+   "start": 150,
+   "score": 0.9953,
+   "error_m": 0.579,
+   "distorted": false
+  },
+  {
+   "session": "0013",
+   "start": 180,
+   "score": 0.9933,
+   "error_m": 0.3913,
+   "distorted": false
+  },
+  {
+   "session": "0013",
+   "start": 210,
+   "score": 0.993,
+   "error_m": 0.3194,
+   "distorted": false
+  },
+  {
+   "session": "0013",
+   "start": 240,
+   "score": 0.9895,
+   "error_m": 0.174,
+   "distorted": false
+  },
+  {
+   "session": "0013",
+   "start": 270,
+   "score": 0.9581,
+   "error_m": 0.2994,
+   "distorted": false
+  },
+  {
+   "session": "0013",
+   "start": 300,
+   "score": 0.9329,
+   "error_m": 0.2525,
+   "distorted": false
+  },
+  {
+   "session": "0013",
+   "start": 330,
+   "score": 0.9517,
+   "error_m": 0.1462,
+   "distorted": false
+  },
+  {
+   "session": "0013",
+   "start": 360,
+   "score": 0.9493,
+   "error_m": 0.1787,
+   "distorted": false
+  },
+  {
+   "session": "0014",
+   "start": 0,
+   "score": 0.9938,
+   "error_m": 0.7757,
+   "distorted": false
+  },
+  {
+   "session": "0014",
+   "start": 30,
+   "score": 0.9897,
+   "error_m": 0.5298,
+   "distorted": false
+  },
+  {
+   "session": "0014",
+   "start": 60,
+   "score": 0.9956,
+   "error_m": 0.1706,
+   "distorted": false
+  },
+  {
+   "session": "0014",
+   "start": 90,
+   "score": 0.9969,
+   "error_m": 0.0771,
+   "distorted": false
+  },
+  {
+   "session": "0014",
+   "start": 120,
+   "score": 0.9933,
+   "error_m": 0.2063,
+   "distorted": false
+  },
+  {
+   "session": "0014",
+   "start": 150,
+   "score": 0.9918,
+   "error_m": 0.4546,
+   "distorted": false
+  },
+  {
+   "session": "0014",
+   "start": 180,
+   "score": 0.9938,
+   "error_m": 0.2856,
+   "distorted": false
+  },
+  {
+   "session": "0014",
+   "start": 210,
+   "score": 0.9967,
+   "error_m": 0.3313,
+   "distorted": false
+  },
+  {
+   "session": "0014",
+   "start": 240,
+   "score": 0.9978,
+   "error_m": 0.1002,
+   "distorted": false
+  },
+  {
+   "session": "0014",
+   "start": 270,
+   "score": 0.9971,
+   "error_m": 0.1503,
+   "distorted": false
+  },
+  {
+   "session": "0014",
+   "start": 300,
+   "score": 0.9844,
+   "error_m": 0.3779,
+   "distorted": false
+  },
+  {
+   "session": "0014",
+   "start": 330,
+   "score": 0.9835,
+   "error_m": 0.311,
+   "distorted": false
+  },
+  {
+   "session": "0014",
+   "start": 360,
+   "score": 0.9394,
+   "error_m": 0.4231,
+   "distorted": false
+  },
+  {
+   "session": "0015",
+   "start": 0,
+   "score": 0.9938,
+   "error_m": 0.7715,
+   "distorted": false
+  },
+  {
+   "session": "0015",
+   "start": 30,
+   "score": 0.9973,
+   "error_m": 0.5243,
+   "distorted": false
+  },
+  {
+   "session": "0015",
+   "start": 60,
+   "score": 0.9932,
+   "error_m": 0.1793,
+   "distorted": false
+  },
+  {
+   "session": "0015",
+   "start": 90,
+   "score": 0.9975,
+   "error_m": 0.1019,
+   "distorted": false
+  },
+  {
+   "session": "0015",
+   "start": 120,
+   "score": 0.9956,
+   "error_m": 0.3433,
+   "distorted": false
+  },
+  {
+   "session": "0015",
+   "start": 150,
+   "score": 0.9927,
+   "error_m": 0.7556,
+   "distorted": false
+  },
+  {
+   "session": "0015",
+   "start": 180,
+   "score": 0.9976,
+   "error_m": 0.4044,
+   "distorted": false
+  },
+  {
+   "session": "0015",
+   "start": 210,
+   "score": 0.9984,
+   "error_m": 0.3267,
+   "distorted": false
+  },
+  {
+   "session": "0015",
+   "start": 240,
+   "score": 0.9956,
+   "error_m": 0.1263,
+   "distorted": false
+  },
+  {
+   "session": "0015",
+   "start": 270,
+   "score": 0.9965,
+   "error_m": 0.1843,
+   "distorted": false
+  },
+  {
+   "session": "0015",
+   "start": 300,
+   "score": 0.9855,
+   "error_m": 0.6438,
+   "distorted": false
+  },
+  {
+   "session": "0015",
+   "start": 330,
+   "score": 0.8964,
+   "error_m": 0.8506,
+   "distorted": false
+  },
+  {
+   "session": "0016",
+   "start": 0,
+   "score": 0.9867,
+   "error_m": 0.5668,
+   "distorted": false
+  },
+  {
+   "session": "0016",
+   "start": 30,
+   "score": 0.9899,
+   "error_m": 0.4646,
+   "distorted": false
+  },
+  {
+   "session": "0016",
+   "start": 60,
+   "score": 0.9973,
+   "error_m": 0.3457,
+   "distorted": false
+  },
+  {
+   "session": "0016",
+   "start": 90,
+   "score": 0.9928,
+   "error_m": 0.262,
+   "distorted": false
+  },
+  {
+   "session": "0016",
+   "start": 120,
+   "score": 0.9813,
+   "error_m": 0.4098,
+   "distorted": false
+  },
+  {
+   "session": "0016",
+   "start": 150,
+   "score": 0.9874,
+   "error_m": 0.6552,
+   "distorted": false
+  },
+  {
+   "session": "0016",
+   "start": 180,
+   "score": 0.9856,
+   "error_m": 0.8459,
+   "distorted": false
+  },
+  {
+   "session": "0016",
+   "start": 210,
+   "score": 0.9695,
+   "error_m": 1.1405,
+   "distorted": true
+  },
+  {
+   "session": "0016",
+   "start": 240,
+   "score": 0.9608,
+   "error_m": 1.0546,
+   "distorted": true
+  },
+  {
+   "session": "0016",
+   "start": 270,
+   "score": 0.8914,
+   "error_m": 1.1418,
+   "distorted": true
+  },
+  {
+   "session": "0016",
+   "start": 300,
+   "score": 0.8767,
+   "error_m": 1.1226,
+   "distorted": true
+  },
+  {
+   "session": "0016",
+   "start": 330,
+   "score": 0.8425,
+   "error_m": 1.5558,
+   "distorted": true
+  },
+  {
+   "session": "0016",
+   "start": 360,
+   "score": 0.9459,
+   "error_m": 1.1172,
+   "distorted": true
+  },
+  {
+   "session": "0016",
+   "start": 390,
+   "score": 0.9468,
+   "error_m": 1.1491,
+   "distorted": true
+  },
+  {
+   "session": "0017",
+   "start": 0,
+   "score": 0.9791,
+   "error_m": 0.7571,
+   "distorted": false
+  },
+  {
+   "session": "0017",
+   "start": 30,
+   "score": 0.9902,
+   "error_m": 0.4998,
+   "distorted": false
+  },
+  {
+   "session": "0017",
+   "start": 60,
+   "score": 0.9911,
+   "error_m": 0.3886,
+   "distorted": false
+  },
+  {
+   "session": "0017",
+   "start": 90,
+   "score": 0.9968,
+   "error_m": 0.3058,
+   "distorted": false
+  },
+  {
+   "session": "0017",
+   "start": 120,
+   "score": 0.9949,
+   "error_m": 0.2291,
+   "distorted": false
+  },
+  {
+   "session": "0017",
+   "start": 150,
+   "score": 0.9885,
+   "error_m": 1.0422,
+   "distorted": true
+  },
+  {
+   "session": "0017",
+   "start": 180,
+   "score": 0.9505,
+   "error_m": 0.5602,
+   "distorted": false
+  },
+  {
+   "session": "0017",
+   "start": 210,
+   "score": 0.94,
+   "error_m": 0.2487,
+   "distorted": false
+  },
+  {
+   "session": "0017",
+   "start": 240,
+   "score": 0.9616,
+   "error_m": 0.4752,
+   "distorted": false
+  },
+  {
+   "session": "0017",
+   "start": 270,
+   "score": 0.9772,
+   "error_m": 0.7204,
+   "distorted": false
+  },
+  {
+   "session": "0017",
+   "start": 300,
+   "score": 0.9602,
+   "error_m": 0.7473,
+   "distorted": false
+  },
+  {
+   "session": "0018",
+   "start": 0,
+   "score": 0.9876,
+   "error_m": 0.6239,
+   "distorted": false
+  },
+  {
+   "session": "0018",
+   "start": 30,
+   "score": 0.996,
+   "error_m": 0.2639,
+   "distorted": false
+  },
+  {
+   "session": "0018",
+   "start": 60,
+   "score": 0.9979,
+   "error_m": 0.0846,
+   "distorted": false
+  },
+  {
+   "session": "0018",
+   "start": 90,
+   "score": 0.9989,
+   "error_m": 0.1461,
+   "distorted": false
+  },
+  {
+   "session": "0018",
+   "start": 120,
+   "score": 0.9964,
+   "error_m": 0.2268,
+   "distorted": false
+  },
+  {
+   "session": "0018",
+   "start": 150,
+   "score": 0.9942,
+   "error_m": 0.6364,
+   "distorted": false
+  },
+  {
+   "session": "0018",
+   "start": 180,
+   "score": 0.9623,
+   "error_m": 0.9761,
+   "distorted": false
+  },
+  {
+   "session": "0018",
+   "start": 210,
+   "score": 0.8417,
+   "error_m": 2.0507,
+   "distorted": true
+  },
+  {
+   "session": "0018",
+   "start": 240,
+   "score": 0.8959,
+   "error_m": 1.4738,
+   "distorted": true
+  },
+  {
+   "session": "0018",
+   "start": 270,
+   "score": 0.9509,
+   "error_m": 1.2091,
+   "distorted": true
+  },
+  {
+   "session": "0018",
+   "start": 300,
+   "score": 0.8486,
+   "error_m": 0.9989,
+   "distorted": false
+  },
+  {
+   "session": "0019",
+   "start": 0,
+   "score": 0.9351,
+   "error_m": 0.5572,
+   "distorted": false
+  },
+  {
+   "session": "0019",
+   "start": 30,
+   "score": 0.9485,
+   "error_m": 0.3744,
+   "distorted": false
+  },
+  {
+   "session": "0019",
+   "start": 60,
+   "score": 0.934,
+   "error_m": 0.3208,
+   "distorted": false
+  },
+  {
+   "session": "0019",
+   "start": 90,
+   "score": 0.9772,
+   "error_m": 0.4892,
+   "distorted": false
+  },
+  {
+   "session": "0019",
+   "start": 120,
+   "score": 0.9915,
+   "error_m": 0.6825,
+   "distorted": false
+  },
+  {
+   "session": "0019",
+   "start": 150,
+   "score": 0.9869,
+   "error_m": 0.953,
+   "distorted": false
+  },
+  {
+   "session": "0019",
+   "start": 180,
+   "score": 0.8918,
+   "error_m": 0.785,
+   "distorted": false
+  },
+  {
+   "session": "0019",
+   "start": 210,
+   "score": 0.9222,
+   "error_m": 0.7909,
+   "distorted": false
+  },
+  {
+   "session": "0019",
+   "start": 240,
+   "score": 0.85,
+   "error_m": 0.9895,
+   "distorted": false
+  }
+ ],
+ "threshold": {
+  "distorted": 25,
+  "windows": 244,
+  "youden_j": 0.7511,
+  "score_below": 0.9757
+ },
+ "holdout_windows": [
+  {
+   "day": "2012-01-08",
+   "start": 0,
+   "score": 0.9957,
+   "error_m": 0.5389,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-01-08",
+   "start": 30,
+   "score": 0.9969,
+   "error_m": 0.4519,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-01-08",
+   "start": 60,
+   "score": 0.997,
+   "error_m": 0.357,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-01-08",
+   "start": 90,
+   "score": 0.9989,
+   "error_m": 0.2382,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-01-08",
+   "start": 120,
+   "score": 0.9985,
+   "error_m": 0.201,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-01-08",
+   "start": 150,
+   "score": 0.9952,
+   "error_m": 0.5717,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-01-08",
+   "start": 180,
+   "score": 0.9976,
+   "error_m": 0.6415,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-01-08",
+   "start": 210,
+   "score": 0.9866,
+   "error_m": 0.5021,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-01-08",
+   "start": 240,
+   "score": 0.8991,
+   "error_m": 1.7967,
+   "distorted": true,
+   "flagged": true
+  },
+  {
+   "day": "2012-01-08",
+   "start": 270,
+   "score": 0.8553,
+   "error_m": 1.8349,
+   "distorted": true,
+   "flagged": true
+  },
+  {
+   "day": "2012-02-04",
+   "start": 0,
+   "score": 0.8766,
+   "error_m": 0.6952,
+   "distorted": false,
+   "flagged": true
+  },
+  {
+   "day": "2012-02-04",
+   "start": 30,
+   "score": 0.8097,
+   "error_m": 0.7731,
+   "distorted": false,
+   "flagged": true
+  },
+  {
+   "day": "2012-02-04",
+   "start": 60,
+   "score": 0.9749,
+   "error_m": 0.9994,
+   "distorted": false,
+   "flagged": true
+  },
+  {
+   "day": "2012-02-04",
+   "start": 90,
+   "score": 0.9949,
+   "error_m": 0.671,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-02-04",
+   "start": 120,
+   "score": 0.9971,
+   "error_m": 0.3724,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-02-04",
+   "start": 150,
+   "score": 0.9975,
+   "error_m": 0.2858,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-02-04",
+   "start": 180,
+   "score": 0.9962,
+   "error_m": 0.3779,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-02-04",
+   "start": 210,
+   "score": 0.9945,
+   "error_m": 0.7324,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-02-04",
+   "start": 240,
+   "score": 0.9934,
+   "error_m": 0.3667,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-02-04",
+   "start": 270,
+   "score": 0.9971,
+   "error_m": 0.536,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-02-04",
+   "start": 300,
+   "score": 0.9983,
+   "error_m": 0.1956,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-02-04",
+   "start": 330,
+   "score": 0.9979,
+   "error_m": 0.3129,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-02-04",
+   "start": 360,
+   "score": 0.9953,
+   "error_m": 0.4994,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-02-12",
+   "start": 0,
+   "score": 0.9087,
+   "error_m": 0.1504,
+   "distorted": false,
+   "flagged": true
+  },
+  {
+   "day": "2012-02-12",
+   "start": 30,
+   "score": 0.8572,
+   "error_m": 0.1298,
+   "distorted": false,
+   "flagged": true
+  },
+  {
+   "day": "2012-02-12",
+   "start": 60,
+   "score": 0.9862,
+   "error_m": 0.3055,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-02-12",
+   "start": 90,
+   "score": 0.9955,
+   "error_m": 0.5192,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-02-12",
+   "start": 120,
+   "score": 0.9939,
+   "error_m": 0.935,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-02-12",
+   "start": 150,
+   "score": 0.9815,
+   "error_m": 1.9675,
+   "distorted": true,
+   "flagged": false
+  },
+  {
+   "day": "2012-02-12",
+   "start": 180,
+   "score": 0.9715,
+   "error_m": 8.5003,
+   "distorted": true,
+   "flagged": true
+  },
+  {
+   "day": "2012-02-12",
+   "start": 210,
+   "score": 0.9283,
+   "error_m": 3.2221,
+   "distorted": true,
+   "flagged": true
+  },
+  {
+   "day": "2012-02-12",
+   "start": 240,
+   "score": 0.8924,
+   "error_m": 0.6474,
+   "distorted": false,
+   "flagged": true
+  },
+  {
+   "day": "2012-02-12",
+   "start": 270,
+   "score": 0.8603,
+   "error_m": 0.7436,
+   "distorted": false,
+   "flagged": true
+  },
+  {
+   "day": "2012-02-19",
+   "start": 0,
+   "score": 0.9522,
+   "error_m": 0.5277,
+   "distorted": false,
+   "flagged": true
+  },
+  {
+   "day": "2012-02-19",
+   "start": 30,
+   "score": 0.9538,
+   "error_m": 0.3523,
+   "distorted": false,
+   "flagged": true
+  },
+  {
+   "day": "2012-02-19",
+   "start": 60,
+   "score": 0.9075,
+   "error_m": 0.3976,
+   "distorted": false,
+   "flagged": true
+  },
+  {
+   "day": "2012-02-19",
+   "start": 90,
+   "score": 0.9802,
+   "error_m": 0.3435,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-02-19",
+   "start": 120,
+   "score": 0.9937,
+   "error_m": 0.5846,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-02-19",
+   "start": 150,
+   "score": 0.9927,
+   "error_m": 0.6096,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2012-02-19",
+   "start": 180,
+   "score": 0.8883,
+   "error_m": 1.622,
+   "distorted": true,
+   "flagged": true
+  },
+  {
+   "day": "2012-02-19",
+   "start": 210,
+   "score": 0.7413,
+   "error_m": 2.2406,
+   "distorted": true,
+   "flagged": true
+  },
+  {
+   "day": "2012-02-19",
+   "start": 240,
+   "score": 0.5751,
+   "error_m": 3.2709,
+   "distorted": true,
+   "flagged": true
+  },
+  {
+   "day": "2012-02-19",
+   "start": 270,
+   "score": 0.2123,
+   "error_m": 4.8443,
+   "distorted": true,
+   "flagged": true
+  },
+  {
+   "day": "2012-02-19",
+   "start": 300,
+   "score": 0.2443,
+   "error_m": 5.696,
+   "distorted": true,
+   "flagged": true
+  },
+  {
+   "day": "2013-04-05",
+   "start": 0,
+   "score": 0.9736,
+   "error_m": 0.7023,
+   "distorted": false,
+   "flagged": true
+  },
+  {
+   "day": "2013-04-05",
+   "start": 30,
+   "score": 0.9821,
+   "error_m": 0.3746,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2013-04-05",
+   "start": 60,
+   "score": 0.9789,
+   "error_m": 0.3163,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2013-04-05",
+   "start": 90,
+   "score": 0.9596,
+   "error_m": 0.3769,
+   "distorted": false,
+   "flagged": true
+  },
+  {
+   "day": "2013-04-05",
+   "start": 120,
+   "score": 0.9761,
+   "error_m": 0.4827,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2013-04-05",
+   "start": 150,
+   "score": 0.9898,
+   "error_m": 0.7017,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2013-04-05",
+   "start": 180,
+   "score": 0.9845,
+   "error_m": 0.8819,
+   "distorted": false,
+   "flagged": false
+  },
+  {
+   "day": "2013-04-05",
+   "start": 210,
+   "score": 0.9508,
+   "error_m": 0.7275,
+   "distorted": false,
+   "flagged": true
+  }
+ ],
+ "rule": {
+  "all_rmse_m": 1.8859,
+  "kept_rmse_m": 0.7929,
+  "kept_fraction": 0.5899,
+  "change": -0.5796,
+  "recall": 0.9,
+  "false_alarm": 0.3095,
+  "holds": false
+ }
+}

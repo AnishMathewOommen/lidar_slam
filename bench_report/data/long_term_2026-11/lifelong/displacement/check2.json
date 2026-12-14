@@ -1,0 +1,201 @@
+{
+ "pair": [
+  "0002",
+  "0003"
+ ],
+ "unaltered": {
+  "core_points": 67936,
+  "registration_m": 0.0535,
+  "median_lod_m": 0.0725,
+  "significant_share": 0.0797,
+  "significant_up_share": 0.0289,
+  "abs_distance_p50_p95_m": [
+   0.0184,
+   0.3514
+  ],
+  "fill_m3": 71.08,
+  "cut_m3": -30.16,
+  "seconds": 64
+ },
+ "patches": [
+  {
+   "centre": [
+    66.96,
+    90.29,
+    10.91
+   ],
+   "normal_z": 0.04,
+   "shift_m": 0.1,
+   "cores": 32,
+   "recovered_m": 0.0613,
+   "significant_share": 0.312,
+   "median_lod_m": 0.0702
+  },
+  {
+   "centre": [
+    -15.33,
+    9.52,
+    0.32
+   ],
+   "normal_z": 1.0,
+   "shift_m": -0.1,
+   "cores": 30,
+   "recovered_m": -0.0965,
+   "significant_share": 1.0,
+   "median_lod_m": 0.0637
+  },
+  {
+   "centre": [
+    -65.0,
+    112.95,
+    8.55
+   ],
+   "normal_z": 0.02,
+   "shift_m": 0.2,
+   "cores": 29,
+   "recovered_m": 0.1779,
+   "significant_share": 1.0,
+   "median_lod_m": 0.0666
+  },
+  {
+   "centre": [
+    45.78,
+    32.45,
+    9.02
+   ],
+   "normal_z": 0.02,
+   "shift_m": -0.2,
+   "cores": 18,
+   "recovered_m": -0.1788,
+   "significant_share": 1.0,
+   "median_lod_m": 0.106
+  },
+  {
+   "centre": [
+    -38.56,
+    32.0,
+    20.0
+   ],
+   "normal_z": 0.03,
+   "shift_m": 0.5,
+   "cores": 34,
+   "recovered_m": 0.4778,
+   "significant_share": 1.0,
+   "median_lod_m": 0.0749
+  },
+  {
+   "centre": [
+    -0.93,
+    -16.47,
+    -0.47
+   ],
+   "normal_z": 1.0,
+   "shift_m": -0.5,
+   "cores": 6,
+   "recovered_m": -0.4918,
+   "significant_share": 1.0,
+   "median_lod_m": 0.086
+  },
+  {
+   "centre": [
+    -87.02,
+    85.47,
+    8.71
+   ],
+   "normal_z": 0.05,
+   "shift_m": 0.1,
+   "cores": 27,
+   "recovered_m": 0.0498,
+   "significant_share": 0.37,
+   "median_lod_m": 0.0809
+  },
+  {
+   "centre": [
+    -45.22,
+    99.01,
+    3.87
+   ],
+   "normal_z": 1.0,
+   "shift_m": -0.1,
+   "cores": 33,
+   "recovered_m": -0.0961,
+   "significant_share": 0.97,
+   "median_lod_m": 0.0676
+  },
+  {
+   "centre": [
+    -38.06,
+    163.64,
+    8.05
+   ],
+   "normal_z": 0.99,
+   "shift_m": 0.2,
+   "cores": 6,
+   "recovered_m": 0.1796,
+   "significant_share": 1.0,
+   "median_lod_m": 0.0772
+  },
+  {
+   "centre": [
+    -107.16,
+    84.73,
+    10.54
+   ],
+   "normal_z": 1.0,
+   "shift_m": -0.2,
+   "cores": 17,
+   "recovered_m": -0.1809,
+   "significant_share": 0.941,
+   "median_lod_m": 0.0761
+  },
+  {
+   "centre": [
+    -13.41,
+    112.3,
+    9.57
+   ],
+   "normal_z": 0.3,
+   "shift_m": 0.5,
+   "cores": 3,
+   "recovered_m": 0.4562,
+   "significant_share": 0.667,
+   "median_lod_m": 0.197
+  },
+  {
+   "centre": [
+    -93.37,
+    64.0,
+    2.4
+   ],
+   "normal_z": 1.0,
+   "shift_m": -0.5,
+   "cores": 26,
+   "recovered_m": -0.474,
+   "significant_share": 1.0,
+   "median_lod_m": 0.0712
+  }
+ ],
+ "rule": {
+  "a_unaltered_significant_share": 0.0797,
+  "a_holds": true,
+  "b_patches_recovered_within_3cm": 9,
+  "b_holds": false,
+  "c_big_patches_detected_80pct": 7,
+  "c_holds": false,
+  "holds": false
+ },
+ "year": {
+  "core_points": 19880,
+  "registration_m": 0.082,
+  "median_lod_m": 0.1062,
+  "significant_share": 0.1295,
+  "significant_up_share": 0.1296,
+  "abs_distance_p50_p95_m": [
+   0.0284,
+   0.6223
+  ],
+  "fill_m3": 86.94,
+  "cut_m3": -60.47,
+  "seconds": 37
+ }
+}

@@ -385,7 +385,11 @@ def export(log: str | Path, run: str | Path, out: str | Path, image_topic: str, 
     ``depth_max``). ``lidar_extrinsic`` is ``base_from_lidar`` as for ``extrinsic``; without it
     the transform comes from ``/tf_static`` (``lidar_frame``, by default the scans' frame_id).
     """
-    from PIL import Image  # noqa: F401  (fail early without Pillow)
+    try:
+        from PIL import Image  # noqa: F401  (fail early without Pillow)
+    except ImportError as e:
+        raise ImportError('python -m lidarslam colmap needs Pillow 13 or newer (Python 3.11+): '
+                          "pip install 'lidarslam[gsplat]'") from e
     log, run, out = Path(log), Path(run), Path(out)
     if every < 1:
         raise ValueError('every must be 1 or more')

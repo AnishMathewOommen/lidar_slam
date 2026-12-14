@@ -1,0 +1,39 @@
+{
+ "sessions": [
+  {
+   "session": "0001",
+   "tried": 690,
+   "kept": 372,
+   "median_offset_m": 0.0783,
+   "sequence": "2024-03-18-christ-church-02",
+   "with_truth": 403,
+   "horizontal_rmse_before_m": 0.077,
+   "horizontal_rmse_after_m": 0.0752
+  },
+  {
+   "session": "0002",
+   "tried": 270,
+   "kept": 167,
+   "median_offset_m": 0.1035,
+   "sequence": "2024-03-18-christ-church-03",
+   "with_truth": 162,
+   "horizontal_rmse_before_m": 0.0253,
+   "horizontal_rmse_after_m": 0.0553
+  },
+  {
+   "session": "0004",
+   "tried": 855,
+   "kept": 391,
+   "median_offset_m": 0.1164,
+   "sequence": "2024-03-20-christ-church-05",
+   "with_truth": 512,
+   "horizontal_rmse_before_m": 0.0717,
+   "horizontal_rmse_after_m": 0.0751
+  }
+ ],
+ "rule": {
+  "far_off": [],
+  "max_rise_m": 0.03,
+  "holds": null
+ }
+}

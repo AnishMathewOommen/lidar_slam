@@ -96,6 +96,13 @@ private:
   tf2_ros::Buffer tfbuffer_;
   tf2_ros::TransformListener listener_;
   tf2_ros::TransformBroadcaster broadcaster_;
+  // publish_map_to_odom_tf: the correction map <- odom (doPoseAdjustment) and the frame of the
+  // odometry it corrects (from the odometry messages).
+  std::mutex map_to_odom_mtx_;
+  Eigen::Isometry3d map_to_odom_ {Eigen::Isometry3d::Identity()};
+  std::string odom_frame_id_;
+  rclcpp::TimerBase::SharedPtr map_to_odom_timer_;
+  void publishMapToOdom();
 
     // Compiler firewall for the ROS-free backend, registration engine,
     // voxel filter and 3D-BBS verifier. Their PCL/pclomp/descriptor headers

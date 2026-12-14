@@ -53,7 +53,7 @@ GOVERNANCE_PATH = REPO_ROOT / 'GOVERNANCE.md'
 CITATION_PATH = REPO_ROOT / 'CITATION.cff'
 MKDOCS_CONFIG_PATH = REPO_ROOT / 'mkdocs.yml'
 GITIGNORE_PATH = REPO_ROOT / '.gitignore'
-DOCS_INDEX_PATH = REPO_ROOT / 'docs' / 'index.md'
+DOCS_INDEX_PATH = REPO_ROOT / 'docs' / 'home.md'
 GETTING_STARTED = REPO_ROOT / 'docs' / 'getting-started.md'
 GETTING_STARTED_JA = REPO_ROOT / 'docs' / 'getting-started-ja.md'
 USABILITY_SCORECARD_DOC = REPO_ROOT / 'docs' / 'usability-scorecard.md'
@@ -1321,7 +1321,8 @@ def test_release_metadata_and_core_package_versions_match(tmp_path: Path):
     assert 'scripts/build_release_bundle.py' in release_workflow
     for bundled_path in (
         'mkdocs.yml',
-        'docs/index.md',
+        'docs/home.md',
+        'docs/index.html',
         'docs/assets',
         'docs/releases/',
         'docs/autoware-map-authoring.md',

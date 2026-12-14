@@ -37,6 +37,7 @@ from pathlib import Path
 from launch import LaunchContext
 from launch.actions import DeclareLaunchArgument
 from launch.utilities import perform_substitutions
+import pytest
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -98,6 +99,8 @@ def test_defaults_track_a_standalone_mid360(monkeypatch):
     assert parameters['use_sim_time'] is False
     # Livox drivers publish acceleration in g; RKO-LIO detects and converts it.
     assert parameters['imu_acceleration_unit'] == 'auto'
+    assert parameters['samplewise_gyro_prediction'] is True
+    assert parameters['max_tilt_correction_deg'] == 1.0
 
     context.launch_configurations['use_sim_time'] = 'true'
     context.launch_configurations['base_frame'] = 'base_link'
@@ -106,3 +109,24 @@ def test_defaults_track_a_standalone_mid360(monkeypatch):
     (parameters,) = created[0]['parameters']
     assert parameters['use_sim_time'] is True
     assert parameters['base_frame'] == 'base_link'
+
+
+@pytest.mark.parametrize(
+    'name', ['rko_lio_mid360.yaml', 'rko_lio_mid360_handheld_outdoor.yaml']
+)
+def test_mid360_profiles_predict_attitude_from_the_gyro_samples(name):
+    """A swing over dropped scans left a 16 deg tilt with the mean-rate guess (rko_lio#48)."""
+    module = _load_launch_module()
+    parameters = module.load_rko_params(PARAM_PATH.parent / name)
+    assert parameters['samplewise_gyro_prediction'] is True
+    assert parameters['max_tilt_correction_deg'] == 1.0
+    # The prediction acts only with the sample-wise deskew (RKO-LIO's default).
+    assert parameters.get('samplewise_gyro_deskew', True) is True
+    assert parameters.get('deskew', True) is True
+    rko_params = (
+        REPO_ROOT / 'Thirdparty' / 'rko_lio' / 'rko_lio' / 'driver' / 'driver_config.cpp'
+    )
+    if rko_params.is_file():
+        source = rko_params.read_text(encoding='utf-8')
+        assert 'declare<bool>("samplewise_gyro_prediction"' in source
+        assert 'declare<double>("max_tilt_correction_deg"' in source

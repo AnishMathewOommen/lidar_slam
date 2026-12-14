@@ -1,0 +1,151 @@
+{
+ "sessions": [
+  {
+   "day": "2012-02-04",
+   "committed": true,
+   "submaps": 280,
+   "with_truth": 280,
+   "knots": 3,
+   "shift_m_p50": 1.1561,
+   "factor_0.0": {
+    "rmse_m": 449.2098,
+    "horizontal_rmse_m": 449.1467,
+    "vertical_rmse_m": 7.5302
+   },
+   "factor_0.5": {
+    "rmse_m": 449.045,
+    "horizontal_rmse_m": 448.9905,
+    "vertical_rmse_m": 6.9964
+   },
+   "factor_1.0": {
+    "rmse_m": 448.881,
+    "horizontal_rmse_m": 448.8344,
+    "vertical_rmse_m": 6.467
+   }
+  },
+  {
+   "day": "2012-02-12",
+   "committed": true,
+   "submaps": 235,
+   "with_truth": 235,
+   "knots": 3,
+   "shift_m_p50": 0.9459,
+   "factor_0.0": {
+    "rmse_m": 406.2923,
+    "horizontal_rmse_m": 406.2654,
+    "vertical_rmse_m": 4.6741
+   },
+   "factor_0.5": {
+    "rmse_m": 406.2586,
+    "horizontal_rmse_m": 406.2311,
+    "vertical_rmse_m": 4.733
+   },
+   "factor_1.0": {
+    "rmse_m": 406.2255,
+    "horizontal_rmse_m": 406.1967,
+    "vertical_rmse_m": 4.8321
+   }
+  },
+  {
+   "day": "2012-02-19",
+   "committed": true,
+   "submaps": 322,
+   "with_truth": 322,
+   "knots": 4,
+   "shift_m_p50": 0.7593,
+   "factor_0.0": {
+    "rmse_m": 413.7749,
+    "horizontal_rmse_m": 413.71,
+    "vertical_rmse_m": 7.3297
+   },
+   "factor_0.5": {
+    "rmse_m": 413.9006,
+    "horizontal_rmse_m": 413.8334,
+    "vertical_rmse_m": 7.4617
+   },
+   "factor_1.0": {
+    "rmse_m": 414.0267,
+    "horizontal_rmse_m": 413.957,
+    "vertical_rmse_m": 7.5943
+   }
+  },
+  {
+   "day": "2012-04-29",
+   "committed": true,
+   "submaps": 199,
+   "with_truth": 199,
+   "knots": 3,
+   "shift_m_p50": 0.5863,
+   "factor_0.0": {
+    "rmse_m": 395.7636,
+    "horizontal_rmse_m": 395.6485,
+    "vertical_rmse_m": 9.5429
+   },
+   "factor_0.5": {
+    "rmse_m": 395.6015,
+    "horizontal_rmse_m": 395.4864,
+    "vertical_rmse_m": 9.5408
+   },
+   "factor_1.0": {
+    "rmse_m": 395.4396,
+    "horizontal_rmse_m": 395.3244,
+    "vertical_rmse_m": 9.5473
+   }
+  },
+  {
+   "day": "2013-01-10",
+   "committed": true,
+   "submaps": 143,
+   "with_truth": 143,
+   "knots": 5,
+   "shift_m_p50": 0.3031,
+   "factor_0.0": {
+    "rmse_m": 413.5085,
+    "horizontal_rmse_m": 413.4623,
+    "vertical_rmse_m": 6.1869
+   },
+   "factor_0.5": {
+    "rmse_m": 413.5788,
+    "horizontal_rmse_m": 413.5321,
+    "vertical_rmse_m": 6.2156
+   },
+   "factor_1.0": {
+    "rmse_m": 413.6493,
+    "horizontal_rmse_m": 413.602,
+    "vertical_rmse_m": 6.2492
+   }
+  },
+  {
+   "day": "2013-04-05",
+   "committed": true,
+   "submaps": 143,
+   "with_truth": 143,
+   "knots": 4,
+   "shift_m_p50": 0.3807,
+   "factor_0.0": {
+    "rmse_m": 406.0247,
+    "horizontal_rmse_m": 405.9417,
+    "vertical_rmse_m": 8.2107
+   },
+   "factor_0.5": {
+    "rmse_m": 406.0733,
+    "horizontal_rmse_m": 405.9901,
+    "vertical_rmse_m": 8.2203
+   },
+   "factor_1.0": {
+    "rmse_m": 406.1219,
+    "horizontal_rmse_m": 406.0385,
+    "vertical_rmse_m": 8.232
+   }
+  }
+ ],
+ "rule": {
+  "committed": 6,
+  "median_none_m": 409.8639,
+  "median_half_m": 409.8816,
+  "median_full_m": 409.8994,
+  "half_change": 0.0,
+  "half_max_rise_m": 0.1234,
+  "holds": false
+ }
+}

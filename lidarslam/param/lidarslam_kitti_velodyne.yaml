@@ -33,8 +33,9 @@ scan_matcher:
 
 graph_based_slam:
     ros__parameters:
-      registration_method: "NDT"
+      registration_method: "SMALL_GICP"
       ndt_resolution: 1.0
+      gicp_max_correspondence_distance: 3.0
       ndt_num_threads: 2
       voxel_leaf_size: 0.1
       threshold_loop_closure_score: 0.7

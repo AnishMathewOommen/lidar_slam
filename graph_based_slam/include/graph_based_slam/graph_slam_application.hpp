@@ -51,6 +51,7 @@ struct GraphSlamApplicationConfig
   backend_core::LoopSearchConfig loop_search;
   std::string registration_method {"NDT"};
   double ndt_resolution {3.0};
+  double ndt_step_size {0.1};
   int ndt_num_threads {0};
   double gicp_max_correspondence_distance {30.0};
   double gicp_transformation_epsilon {1e-8};

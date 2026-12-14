@@ -1,0 +1,128 @@
+{
+ "sessions": [
+  {
+   "day": "2012-01-08",
+   "committed": true,
+   "submaps": 283,
+   "with_truth": 283,
+   "knots": 10,
+   "shift_m_p50": 0.4936,
+   "factor_0.0": {
+    "rmse_m": 0.8762,
+    "horizontal_rmse_m": 0.8379,
+    "vertical_rmse_m": 0.2563
+   },
+   "factor_0.5": {
+    "rmse_m": 0.8056,
+    "horizontal_rmse_m": 0.764,
+    "vertical_rmse_m": 0.2555
+   },
+   "factor_1.0": {
+    "rmse_m": 0.8473,
+    "horizontal_rmse_m": 0.807,
+    "vertical_rmse_m": 0.2584
+   }
+  },
+  {
+   "day": "2012-02-04",
+   "committed": true,
+   "submaps": 388,
+   "with_truth": 388,
+   "knots": 13,
+   "shift_m_p50": 0.6519,
+   "factor_0.0": {
+    "rmse_m": 0.6826,
+    "horizontal_rmse_m": 0.5855,
+    "vertical_rmse_m": 0.351
+   },
+   "factor_0.5": {
+    "rmse_m": 0.6356,
+    "horizontal_rmse_m": 0.5436,
+    "vertical_rmse_m": 0.3292
+   },
+   "factor_1.0": {
+    "rmse_m": 0.7666,
+    "horizontal_rmse_m": 0.7014,
+    "vertical_rmse_m": 0.3093
+   }
+  },
+  {
+   "day": "2012-02-12",
+   "committed": true,
+   "submaps": 301,
+   "with_truth": 301,
+   "knots": 11,
+   "shift_m_p50": 0.543,
+   "factor_0.0": {
+    "rmse_m": 3.3234,
+    "horizontal_rmse_m": 3.3073,
+    "vertical_rmse_m": 0.3267
+   },
+   "factor_0.5": {
+    "rmse_m": 3.3499,
+    "horizontal_rmse_m": 3.3284,
+    "vertical_rmse_m": 0.3794
+   },
+   "factor_1.0": {
+    "rmse_m": 3.4006,
+    "horizontal_rmse_m": 3.3688,
+    "vertical_rmse_m": 0.464
+   }
+  },
+  {
+   "day": "2012-02-19",
+   "committed": true,
+   "submaps": 312,
+   "with_truth": 312,
+   "knots": 11,
+   "shift_m_p50": 0.5126,
+   "factor_0.0": {
+    "rmse_m": 2.3997,
+    "horizontal_rmse_m": 2.3389,
+    "vertical_rmse_m": 0.5365
+   },
+   "factor_0.5": {
+    "rmse_m": 2.2413,
+    "horizontal_rmse_m": 2.2052,
+    "vertical_rmse_m": 0.4007
+   },
+   "factor_1.0": {
+    "rmse_m": 2.1296,
+    "horizontal_rmse_m": 2.1007,
+    "vertical_rmse_m": 0.3496
+   }
+  },
+  {
+   "day": "2013-04-05",
+   "committed": true,
+   "submaps": 240,
+   "with_truth": 240,
+   "knots": 8,
+   "shift_m_p50": 0.3979,
+   "factor_0.0": {
+    "rmse_m": 0.6926,
+    "horizontal_rmse_m": 0.6096,
+    "vertical_rmse_m": 0.3288
+   },
+   "factor_0.5": {
+    "rmse_m": 0.6638,
+    "horizontal_rmse_m": 0.5763,
+    "vertical_rmse_m": 0.3293
+   },
+   "factor_1.0": {
+    "rmse_m": 0.6935,
+    "horizontal_rmse_m": 0.6099,
+    "vertical_rmse_m": 0.3301
+   }
+  }
+ ],
+ "rule": {
+  "committed": 5,
+  "median_none_m": 0.8379,
+  "median_half_m": 0.764,
+  "median_full_m": 0.807,
+  "half_change": -0.0882,
+  "half_max_rise_m": 0.0211,
+  "holds": false
+ }
+}

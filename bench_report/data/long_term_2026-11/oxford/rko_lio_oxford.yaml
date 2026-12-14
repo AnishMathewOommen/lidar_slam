@@ -1,0 +1,26 @@
+# RKO-LIO for Oxford Spires sequences converted with scripts/convert_oxford_spires_sequence.py
+# (Hesai QT64 and the Alphasense IMU). bench_report/params/oxford_keble05_gyro002_jerk1000.yaml
+# with the close-scene settings the earlier Oxford Spires runs used (p3_spires_session.sh, G12).
+lidar_topic: /hesai/pandar
+imu_topic: /alphasense_driver_ros/imu
+base_frame: base_link
+extrinsic_imu2base_quat_xyzw_xyz: [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+extrinsic_lidar2base_quat_xyzw_xyz: [-0.000644947, 0.001879371, 0.712962475, 0.701199373, -0.000651709, -0.015510343, 0.084632658]
+deskew: true
+voxel_size: 0.25
+max_range: 100.0
+min_range: 0.7
+initialization_phase: true
+double_downsample: true
+max_iterations: 50
+convergence_criterion: 3.0e-05
+icp_keypoint_voxel_multiplier: 2.25
+initialization_max_gyro_rad_s: 0.02
+max_expected_jerk: 1000.0
+close_scene_max_median_range: 12.0
+close_scene_max_correspondence_distance: 0.25
+close_scene_localizability_boost: 10.0
+close_scene_localizability_normal_only: true
+close_scene_min_inlier_fraction: 0.6
+min_icp_keypoints: 100
+keypoint_shortfall_voxel_multiplier: 1.0

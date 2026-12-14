@@ -70,7 +70,8 @@ class Metadata(HTMLParser):
 
 def check(site):
     descriptions = set()
-    for filename, language in [('index.html', 'en'), ('getting-started.html', 'en'),
+    # index.html is the browser app's page (docs/index.html); home.html the documentation home.
+    for filename, language in [('index.html', 'en'), ('home.html', 'en'), ('getting-started.html', 'en'),
                                ('getting-started-ja.html', 'ja'), ('comparison.html', 'en')]:
         meta = Metadata()
         meta.feed((site / filename).read_text(encoding='utf-8'))
@@ -89,7 +90,7 @@ def check(site):
             raise ValueError(f'{filename}: invalid page schema type or context')
         if schema.get('description') != meta.description or schema.get('inLanguage') != language:
             raise ValueError(f'{filename}: schema description or language disagrees')
-    print('Verified metadata on four rendered entry pages.')
+    print('Verified metadata on five rendered entry pages.')
 
 
 if __name__ == '__main__':

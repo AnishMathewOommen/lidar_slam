@@ -2373,3 +2373,1525 @@ reported alongside: from 2,951 to 778,928 per session for both stores, slightly 
 four sessions (by 2-8%) and fewer in the other two (2012-04-29 by 13%, 2013-04-05 by 17%).
 2012-04-29 overlaps the store little, and most of what it decides is contradicted in both. The
 deferred trace stays on whenever a correction is on. No ground truth was read.
+
+### Where the removals of store E are contradicted (development, 2026-11-28)
+
+Four of the audit sessions (2012-01-08, 2012-02-04, 2012-02-12 and 2012-02-19) were appended
+again to copies of E, keeping their evidence (`lifelong/removal_breakdown_run.sh`). 2012-04-29
+and 2013-04-05 were not used, so they stay out of this development. The removed voxels the four
+sessions decided are split by `lifelong/removal_breakdown.py` (`lifelong/removal_breakdown.json`).
+The totals are those of the audit (6.25 M decided, 1.20 M contradicted, share 0.192):
+
+| Last removing decision: misses / max(1, hits) | Decided | Contradicted share |
+| --- | ---: | ---: |
+| 8-9 | 2,878,713 | 0.237 |
+| 10-11 | 1,855,118 | 0.184 |
+| 12-15 | 1,309,835 | 0.125 |
+| 16-31 | 210,845 | 0.058 |
+
+| Height above the store's submap positions within 10 m | Decided | Contradicted share |
+| --- | ---: | ---: |
+| -0.8 to 0.5 m | 1,932,199 | 0.114 |
+| 0.5 to 3 m | 3,425,173 | 0.229 |
+| above 3 m | 739,567 | 0.216 |
+
+| Days between mapping and removal | Decided | Contradicted share |
+| --- | ---: | ---: |
+| under 30 | 397,731 | 0.162 |
+| 30-120 | 1,620,907 | 0.173 |
+| 120-365 | 3,523,924 | 0.179 |
+| over 365 | 711,975 | 0.315 |
+
+The contradictions are the removals decided closest to the rule (misses at least 8 times the
+hits, which are zero for 93% of them): the share falls steadily as the misses grow. Removals of
+voxels above the sensor height are contradicted twice as often as those near it, and removals of
+voxels mapped more than a year earlier more often still. The range from the store's submap
+positions makes less difference (`removal_breakdown.json`). No ground truth was read.
+
+### The map quality of the corrected lifelong store (preregistered 2026-11-28, before the run)
+
+The height corrections (tilt and profile) and the change evidence traced where the session is
+committed were each judged by their own checks. This compares the maps a user gets.
+
+- **Maps:** the Autoware map exported from `stores/lifelong` (A: the 20-session chain as
+  first committed, without the height corrections, evidence traced at the anchor) and from
+  `stores/lifelong_trace` (E: the same base session, 19 updates, bags and order, with the
+  corrections on and the evidence traced after them). Both exports exist; neither is scored
+  before this is committed. The differences combine the corrections and the removals; the store
+  in between (D) is no longer kept, so they are not separated.
+- **Metrics (`lifelong/map_quality_run.sh`):** `map_quality_report` with its frozen metric
+  profile and a 0.1 m downsample, as `scripts/run_map_quality_check.sh`: the mean map entropy
+  (MME, nats; lower is sharper), the mean RMS thickness of the planar patches (m) and the planar
+  coverage. Each map is scored three times.
+- **Rule:** E is the **better map** when all of the following hold:
+  - the three reports of each map are byte-identical;
+  - E's MME is lower than A's;
+  - E's mean plane thickness is lower than A's;
+  - E's planar coverage is at most 0.02 below A's.
+  If the MME and the thickness disagree, the result is mixed. The p95 thickness, the patch count
+  and the point counts are reported alongside. No ground truth is read. The result is reported
+  whatever it is.
+
+#### Results of the map-quality comparison (2026-11-28)
+
+The three reports of each map are byte-identical (`lifelong/map_quality.jsonl`):
+
+| | A (as first committed) | E (corrected, evidence after) |
+| --- | ---: | ---: |
+| points (after the 0.1 m downsample) | 14,907,965 | 14,245,842 |
+| MME | −0.7356 nats | −0.7448 nats |
+| mean plane thickness | 0.0646 m | 0.0776 m |
+| p95 plane thickness | 0.1111 m | 0.1195 m |
+| planar patches | 136,386 | 95,474 |
+| planar coverage | 0.263 | 0.318 |
+| occupied root voxels | 226,438 | 201,978 |
+
+| Rule | | |
+| --- | --- | --- |
+| byte-identical reports | both | met |
+| MME lower for E | −0.7356 → −0.7448 | met |
+| mean plane thickness lower for E | 0.0646 → 0.0776 m | not met |
+| planar coverage at most 0.02 below A's | 0.263 → 0.318 | met |
+
+**Mixed:** the MME and the plane thickness disagree, so E is not shown to be the better map by
+these metrics. E is slightly sharper by the entropy, fills 11% fewer root voxels with 4% fewer
+points, and more of it is planar (0.318 against 0.263), but in fewer, thicker patches. The
+frozen extractor accepts a patch up to 0.15 m thick, so the thickness is the mean over different
+sets of patches: where A's sessions sit at different heights, the extractor can split a surface
+into thin patches per layer, or leave it unaccepted, while E's merged surface becomes one wider
+patch. These metrics cannot separate that from a thicker surface; the height consistency
+(0.1105 m in E) and the audits remain the evidence for the corrections. No ground truth was read.
+
+### Why 2012-04-29 contradicts the removals (development, 2026-11-28)
+
+In both audits, 2012-04-29 kept about 85% of the removed voxels it decided, against 9-23% for the
+other sessions. It was appended once more to a copy of E and kept
+(`lifelong/probe_session_run.sh`, `lifelong/probe_session.py`, `lifelong/probe_2012-04-29.json`).
+It anchored 3.3 s into its 15.6 s window and committed 14 submaps.
+
+- **It is not misplaced.** Its 14 submaps are compared with the store's: the median height
+  difference is −0.014 m and none is beyond ±0.06 m. With fewer than 20 compared submaps
+  neither height correction is fitted, but none is needed here.
+- **The removals it contradicts are recent.** 23,133 of its 25,207 contradicted voxels were
+  removed last by the two latest sessions of the chain, 2012-12-01 (8,644) and 2013-02-23
+  (14,489), seven and ten months after it. The contradiction holds at every height (0.89 near
+  the sensor height, 0.82 at 0.5-3 m, 0.93 above 3 m) and every range.
+- **Its keeps are weak.** 15,043 of the contradicted voxels (60%) are kept with exactly two hits,
+  the least the rule allows; a 16 s pass sees each surface only a few times.
+
+So 2012-04-29 describes the place as it was before the winter sessions that removed these voxels,
+from a brief pass. Some of what it keeps may well have gone by 2013 (the leaves of spring, for
+one), and without ground truth or images this cannot be separated from wrong removals. The same
+holds, less strongly, for every audit session older than the removing session: the audits' paired
+comparison of D and E is unaffected, but a contradicted share also counts real changes after the
+audit session. 2013-04-05, the only audit session after every session of the chain, has the
+lowest share (0.086 in E).
+
+### Rule for later audits of removals (2026-11-28)
+
+The probe of 2012-04-29 showed that a session older than the session that removed a voxel can
+contradict a removal that was right: the place changed in between. From here on, a check that
+scores removals against sessions outside the store follows these rules, fixed before its data:
+
+- **Primary score:** only the removals decided by store sessions **older than the audit
+  session** are scored. A removal by a later session is not evidence against the audit session's
+  view, nor the other way round.
+- **Reported alongside:** the share over all removals, as before, and the share split by whether
+  the removing session is older or newer than the audit session.
+- **Audit sessions:** sessions recorded after the store's latest session are preferred; an audit
+  session older than every removing session scores nothing and is reported as such.
+
+Earlier results are not rescored: the comparison of D and E is paired (the same audit sessions,
+removals by the same sessions in both), and its rule was fixed before its data.
+
+### The long-term store at a second site (preregistered 2026-11-28, before the run)
+
+Every check of the long-term store so far is on NCLT (one campus, one Segway, one Velodyne).
+This one asks whether the pipeline, with its defaults as they are now, also holds on another
+site, rig and kind of motion: Oxford Spires (handheld Hesai QT64 and Alphasense IMU, CC BY-NC-SA
+4.0). Nothing is tuned on it; no ground truth is read.
+
+- **Data** (converted without ROS 2 by `scripts/convert_oxford_spires_sequence.py`, every second
+  point; the odometry settings are those of the earlier Oxford Spires runs,
+  `oxford/rko_lio_oxford.yaml`):
+  - **Bodleian Library:** 2024-03-15-bodleian-library-01 starts the store, and
+    2024-05-20-bodleian-library-02, recorded 66 days later, is added. Neither has been used by
+    this project.
+  - **Christ Church:** 2024-03-18-christ-church-01 starts the store, then 02, 03 and 04 (the
+    same day) and 2024-03-20-christ-church-05 and 06 (two days later) are added in this order.
+    01-04 and 06 were used before, in the offline multi-session join (not by the live store).
+- **Runs (`oxford/oxford_chain.sh`):** `live` with its defaults (tilt correction, height profile,
+  height check at 1.5 m), each update with `--relocalize-anywhere --detect-changes`, offline
+  (not `--realtime`). Then `lifelong/consistency_score.py` and `store export` per store.
+  A smoke run of the converter and `live` on 2024-03-13-observatory-quarter-02, which is in
+  neither store, came first.
+- **Rule:** the long-term store **holds at the second site** when all of the following hold:
+  - (a) every update anchors and is committed;
+  - (b) both stores export;
+  - (c) in each store, every session with at least 20 compared submaps has a height
+    consistency (95th percentile of |dz| against the other sessions) of at most 0.30 m.
+  Anything else fails, and each failure is reported with its cause as far as the logs show it.
+  Reported alongside: anchor times, the corrections applied, removed voxels, wall time and peak
+  memory. The result is reported whatever it is.
+
+**Result (2026-11-28): fails.** The run stopped at the two-hour limit of the session's background
+jobs with Christ Church 04, 05 and 06 not run, and was not resumed: Christ Church 03 had
+already failed (a). The Christ Church store, as committed (01 and 02), was then scored and
+exported by hand with the same two commands. Results: `oxford/bodleian/`,
+`oxford/christ_church/` (`chain.jsonl`, `consistency.jsonl`, the tail of the export log).
+
+| Update | Anchor (s after start) | Compared submaps | Corrections | Height check (p95 \|dz\|) | Outcome | Removed voxels | Wall / data | Peak memory |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Bodleian 02 | 472 (of 499) | 15 | none (below 20) | 0.60 m, not checked | committed | 460,360 | 673 s / 499 s | 1.9 GiB |
+| Christ Church 02 | 113 | 11 | none (below 20) | 0.11 m, not checked | committed | 429,141 | 1519 s / 592 s | 1.8 GiB |
+| Christ Church 03 | 3 | 44 | tilt (roll -4.0°, -0.28 m), profile (3 knots, up to 0.95 m) | 3.48 m | **refused** | - | 223 s / 312 s | 1.0 GiB |
+
+- (a) fails: Christ Church 03 anchored 3 s after its start but was refused by the height check.
+  Its median height difference is -0.04 m and its 95th percentile 3.8 m before the corrections,
+  3.3 m after the tilt and 3.5 m after the profile, so most of its submaps agree with the store
+  and a part of them is metres off, which a tilt and a smooth offset cannot fit. The logs do not
+  show which part or why (a wrong anchor of that part, odometry drift, or a different floor of
+  the building were not examined).
+- (b) holds: both stores export (Christ Church with its two committed sessions).
+- (c) holds vacuously: no session in either store has 20 compared submaps (Bodleian 0 and 15,
+  Christ Church 11 and 11), so none is scored and none of the height fits ran on a committed
+  session. Bodleian 02 went in at its anchor transform with a median height difference of 0.43 m
+  (p95 0.60 m), well above the 0.11 m of NCLT.
+
+So the long-term store does not hold at the second site as it is: the refusal kept a session that
+disagreed in height out of the map, as it is meant to, but an update was lost, and both committed
+updates overlap their store too briefly for the height corrections, so Bodleian 02 is 0.4 m off.
+Bodleian 02 also anchored only 27 s before its end. Nothing was tuned after the run.
+
+**Why Christ Church 03 was refused (2026-11-29, after the result).** It was on two levels the
+height check cannot tell apart, not off in height. The check compares each submap with the median
+height of the stored submap positions within 1.5 m (XY). Where Christ Church 02 had passed both
+under a place and over it, about 3.9 m higher, that median falls on the level the session was
+not on. `oxford/height_levels.py` (`oxford/christ_church/height_levels_03.json`, the session's
+poses as corrected before the refusal; the animation is
+`oxford/render_height_levels_3d.py`, Oxford Spires data, CC BY-NC-SA 4.0):
+
+![Christ Church 03 on the upper level](../assets/images/long_term_two_levels_christ_church.gif)
+
+
+- 4 of the 44 compared submaps differ by more than 1.5 m from the median (3.95, 3.99, 3.76 and
+  1.85 m). Each is about 3.5 m up, where the stored heights within 1.5 m are two groups, -0.45 to
+  -0.31 m and 3.33 to 3.68 m, and each is within 0.09 m of the upper group.
+- Measured to the nearest stored height instead of the median, no submap differs by more than
+  1.5 m and the 95th percentile is 0.40 m, not 3.48 m. The session would have passed the check.
+- 11 of the 584 neighbourhoods of the stored submaps themselves span more than 2 m in height.
+
+The tilt and height-profile fits use the same median, so they were also fitted partly to the
+wrong level; the -4.0° roll is at the edge of the tilt search (±4°). The anchor itself places most
+of the session on the store (median difference 0.00 m before the fits). No NCLT session was
+refused, and whether its overlaps have stacked places was not checked. A comparison that keeps
+levels apart (the nearest stored height, or a 3D neighbourhood) is the candidate fix; it is not
+made here, and it would be checked on data this diagnosis has not used.
+
+### Does the kept map localize later drives better than the first map? (preregistered 2026-11-29, before the run)
+
+The long-term store has been checked for whether sessions anchor, agree in height and remove what
+has gone. Its purpose is that a later drive can localize in the map. This asks, on NCLT, whether
+a later drive localizes better in the map the store had kept up to then than in the first map.
+No ground truth is read.
+
+- **Maps** (store E, `stores/lifelong_trace`, 20 sessions): for each session k = 2..19,
+  A is session 0000 (2012-01-15) alone, and B is sessions 0000..k-1 as the store exported them
+  before session k was added: their points less the removals their own change evidence decided.
+  Session k is in neither. Both are downsampled to 0.2 m voxels.
+- **Scans:** session k's submaps within 5 m (XY) of a submap position of 0000, so that A covers
+  them, at their store poses, downsampled to 0.5 m voxels.
+- **Registration** (`lifelong/localization/`, PCL NDT built from `ndt_eval.cpp`): resolution
+  2.0 m, step 0.1, 30 iterations as Autoware's defaults, transformation epsilon 0.001 (at
+  Autoware's 0.01 PCL's NDT stops after one iteration; chosen on k = 1, where B is A, which is not
+  scored). Each scan starts from its store pose perturbed by a fixed draw (x and y uniform in
+  ±1 m, yaw in ±5°, seed k), the same for A and B.
+- **Per scan:** the inlier fraction, the share of scan points within 0.3 m of a map point at the
+  NDT result. **Per session:** the median over its scans. Sessions with fewer than 20 scans are
+  left out.
+- **Rule:** the kept map **localizes later drives better** when both of the following hold:
+  - (a) B's median inlier fraction is higher than A's in at least 75% of the scored sessions;
+  - (b) the median over the scored sessions of B's minus A's median is at least 0.05.
+  Anything else does not hold, and the result is reported whatever it is.
+- **Reported alongside:** the share of scans with an inlier fraction below 0.5 for A and B; the
+  NDT transformation probability; B minus A against the days since 2012-01-15; the distance of
+  the NDT result from the store pose. That distance is not ruled on: the store poses were fitted
+  to the stored sessions, with height corrections.
+- **What it cannot tell apart:** B holds more sessions than A, so it covers more and is denser
+  as well as newer. A gain says the kept map serves later drives better, not why.
+
+### Height comparison that keeps stacked levels apart (preregistered 2026-11-29, before the run)
+
+Christ Church 03 was refused because the height check compared it with the median of two
+levels. `lidarslam.height_check.HeightReference` now splits the stored heights near a position
+where they are more than 2.0 m apart (`LEVEL_GAP_M`), keeps the levels with at least three
+positions, and compares with the median of the level nearest the position. Where there is one
+level, nothing changes. The tilt fit, the height profile and the height check all use it. A
+session that drifts by about a floor height onto another level would now be taken as on it.
+
+The installed release does not have the change, so the runs use the installed package with the
+repository's `height_check.py` (`oxford/with_module.py`).
+
+- **No harm on NCLT:** `lifelong/consistency_score.py` on store E (20 sessions, poses unchanged),
+  with the median as before and with the levels.
+- **Christ Church** (`oxford/levels_chain.sh`): a copy of the Christ Church store (01 and 02,
+  without the refused 03) gets 03, 04, 05 and 06 in order, with the live defaults and
+  `--relocalize-anywhere --detect-changes`, as in the second-site check. 04, 05 and 06 have
+  never been run into this store. 03 is the session the change was made for, so it is reported
+  and not scored.
+- **Rule:** the change **holds** when all of the following hold:
+  - (a) on NCLT, every session with at least 20 compared submaps changes its height consistency
+    (95th percentile of |dz| against the other sessions) by at most 0.02 m;
+  - (b) Christ Church 04, 05 and 06 each anchor and are committed;
+  - (c) in the new Christ Church store, every session with at least 20 compared submaps has a
+    height consistency of at most 0.30 m;
+  - (d) the new Christ Church store exports.
+  Anything else does not hold, and the result is reported whatever it is, with 03, the
+  corrections, wall time and peak memory.
+
+**Result of the localization check (2026-11-29): holds.** In all 18 scored sessions (2012-02-02
+to 2013-02-23) the kept map B gives a higher median inlier fraction than the first map A (rule:
+at least 75%), and the median difference is +0.105 (rule: at least 0.05).
+`lifelong/localization/localization.jsonl` has every scan.
+
+| Session | Scans | Inlier fraction A → B | Scans below 0.5, A → B | NDT probability A → B |
+| --- | --- | --- | --- | --- |
+| 2012-02-02 | 335 | 0.902 → 0.952 | 2.4% → 0.9% | 5.86 → 6.63 |
+| 2012-03-31 | 137 | 0.851 → 0.979 | 22.6% → 5.8% | 5.56 → 6.95 |
+| 2012-06-15 | 175 | 0.832 → 0.981 | 3.4% → 0.0% | 5.62 → 7.63 |
+| 2012-08-04 | 192 | 0.765 → 0.983 | 4.7% → 0.0% | 5.58 → 7.61 |
+| 2012-09-28 | 222 | 0.758 → 0.984 | 5.4% → 0.0% | 5.46 → 7.61 |
+| 2012-12-01 | 170 | 0.905 → 0.995 | 1.2% → 0.0% | 5.96 → 7.92 |
+| 2013-02-23 | 104 | 0.897 → 0.983 | 2.9% → 0.0% | 5.65 → 7.65 |
+
+(Seven of the 18 rows; the others lie between them.)
+
+- **The first map ages with the seasons.** A's median falls from 0.90 in winter 2012 to 0.76 in
+  August and September and comes back to about 0.90 by December and February: the first map was
+  made in January. B stays between 0.95 and 0.996 all year.
+- Scans below 0.5 with A, a rough share of failed localizations: 1.2-6.1% in most sessions,
+  22.6% in 2012-03-31. With B: 0.9% for 2012-02-02, 5.8% for 2012-03-31, and none in the other 16.
+- The distance of the NDT result from the store pose is not lower with B in every session (median
+  0.12-0.68 m with B, 0.19-0.86 m with A). It was not ruled on.
+- As preregistered, B has more sessions than A, so it covers more and is denser. A denser map
+  has more points within 0.3 m of a scan. The seasonal fall and recovery of A's fraction point
+  to the map getting old, not only to density, but the check does not separate the two.
+
+**The freshness of the kept map** (`lifelong/freshness/`, from the same store; the share of the
+map's 0.5 m cells last observed more than N days before the date). On 2013-02-23, after the last
+session, 54% of the map's 37,000 m² had been observed in the last 30 days and 7.1% not in the
+last 180 days. The first map alone would have been 405 days old everywhere.
+
+![Freshness of the kept NCLT map](../assets/images/long_term_freshness_nclt.gif)
+
+**Result of the level-aware comparison (2026-11-29): holds.** `lifelong/consistency_median.jsonl`,
+`lifelong/consistency_levels.jsonl`, `oxford/christ_church_levels/`.
+
+- (a) On NCLT store E, no session's height consistency changed (0.000 m in all 20): its overlaps
+  have no stacked levels 2 m apart.
+- (b) Christ Church 04, 05 and 06 anchored and were committed, and so was 03.
+- (c) Every session of the new Christ Church store has at least 20 compared submaps and a height
+  consistency of 0.108-0.159 m (scored with the levels).
+- (d) The store exports.
+
+| Update | Anchor (s after start) | Tilt (roll, pitch, offset) | Profile (max offset) | Height check (compared, p95) | Removed voxels | Wall / data | Peak memory |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 03 (not scored) | 3 | 0.5°, 0.5°, -0.01 m | 0.05 m | 42, 0.15 m | 87,588 | 335 s / 312 s | 1.7 GiB |
+| 04 | 47 | -0.5°, -0.25°, -0.32 m | 0.06 m | 102, 0.15 m | 559,942 | 1761 s / 599 s | 2.8 GiB |
+| 05 (two days later) | 16 | 0.5°, 0.25°, -0.09 m | 0.98 m | 272, 0.13 m | 363,861 | 2027 s / 800 s | 3.4 GiB |
+| 06 (two days later) | 59 | -0.5°, -0.5°, -0.07 m | 0.32 m | 402, 0.14 m | 1,447,240 | 2397 s / 1044 s | 4.1 GiB |
+
+03, refused before at 3.48 m, now goes in with a 0.5° tilt where the median had pulled it to
+-4.0° (the edge of the search), and its p95 is 0.15 m. The first run stopped at the two-hour
+limit of the session's background jobs during 06's conversion; 06 was run again from the start,
+with 03-05 kept. The level-aware comparison is in the repository, not yet in a release.
+
+### Several robots updating one store at the same time (preregistered 2026-11-29, before the run)
+
+Until now sessions were added to a store one after another. Two at once lost one: `Store.commit`
+wrote the list it had read when it opened the store, plus its own session, over `store.json`.
+Every change of `store.json` (commit, rollback, edits) now holds a lock (`store.lock`) and reads
+the list again first. A session committed while another ran is recorded in the later one's
+entry (`concurrent_with`). An export is installed only if the list has not changed while it
+was built, and new session directories are claimed atomically. Each robot still localizes in,
+fits its heights to and traces its changes through the sessions committed when it started; it
+does not see the robots running beside it.
+
+- **Run** (`lifelong/multi_robot/multi_robot_run.sh`): store E cut after its first 15 sessions
+  (2012-01-15 to 2012-10-28), twice. Into one copy, the three robots 2012-11-04, 2012-11-16 and
+  2012-11-17 run at the same time; into the other, the same three run one after another. Same
+  bags and options as the chain, `--relocalize-anywhere --detect-changes`, with the installed
+  package and the repository's `store.py` and `height_check.py`. Then
+  `lifelong/consistency_score.py` and `store export` on both. If the 15 GB machine runs out of
+  memory with three at once, the check is repeated with the first two robots and reported so.
+- **Rule:** robots **can share a store** when all of the following hold:
+  - (a) in the concurrent store, all three robots anchor and are committed (18 sessions listed);
+  - (b) the concurrent store exports;
+  - (c) in the concurrent store, each robot's height consistency (95th percentile of |dz|
+    against all other sessions) is at most 0.30 m;
+  - (d) each robot's height consistency in the concurrent store is within 0.10 m of the same
+    robot's in the sequential store.
+  Anything else does not hold, and the result is reported whatever it is.
+- **Reported alongside:** anchor times, `concurrent_with`, the removed voxels of each robot in
+  both stores (a concurrent robot does not see the others, so their changes are not traced
+  against each other), wall time of the three at once against one after another, and peak memory.
+
+**Result (2026-11-29): holds.** `lifelong/multi_robot/` (`robots.jsonl`, both consistency files,
+the concurrent store's `store.json`).
+
+- (a) All three robots anchored and were committed: 18 sessions listed. They finished in the
+  order 2012-11-17, 2012-11-04, 2012-11-16, so 2012-11-04 records
+  `concurrent_with: [2012-11-17]` and 2012-11-16 records both.
+- (b) Both stores export.
+- (c) Height consistency in the concurrent store: 0.047, 0.116 and 0.104 m (2012-11-04, -16,
+  -17).
+- (d) Against the sequential store: within 0.002 m for each robot. No session of the 15 below
+  them moved by more than 0.001 m.
+
+| Robot | Anchor (s after start) | Removed voxels, at once / in order | Wall at once / in order | Peak memory |
+| --- | --- | --- | --- | --- |
+| 2012-11-04 | 3.6 | 2,263,515 / 2,263,515 | 479 s / 319 s | 4.2 GiB |
+| 2012-11-16 | 25.4 | 2,831,833 / 3,047,474 | 520 s / 359 s | 4.3 GiB / 4.6 GiB |
+| 2012-11-17 | 3.5 | 1,187,830 / 1,316,451 | 426 s / 306 s | 3.8 GiB / 4.2 GiB |
+
+The three at once took 520 s, one after another 984 s, on 4 cores. In order, 2012-11-16 and
+2012-11-17 also traced their scans through the robots before them and removed 8% and 11% more;
+at once they did not see each other, so what one robot saw gone in another's fresh points is
+left for a later session.
+
+### A map server for several robots (preregistered 2026-11-29, before the run)
+
+A store's lock needs one file system. Robots on their own computers share a store through
+`python -m lidarslam serve STORE` instead (`lidarslam/map_server.py`): each robot keeps a mirror
+of the store, pulls the committed sessions it lacks, maps a live session into the mirror as
+before (relocalizing, fitting heights and tracing changes against what it pulled), and pushes
+the new session (`live --map-server URL --store MIRROR`). The server is the only writer: it
+commits the pushed session under the lock with the sessions committed since the robot pulled as
+`concurrent_with`, and rebuilds the Autoware bundle, whose 20 m cells robots fetch around a
+position (`GET /map/cells?x=&y=&r=`).
+
+- **Run** (`lifelong/map_server/map_server_run.sh`): the server serves store E cut after its
+  first 15 sessions; robots 2012-11-04, 2012-11-16 and 2012-11-17, each with its own mirror,
+  start at the same time on the same machine. Same bags and options as the previous check.
+- **Rule:** the map server **serves several robots** when all of the following hold:
+  - (a) all three robots anchor and their sessions are committed on the server (18 listed), each
+    with `concurrent_with` naming exactly the robots committed before it;
+  - (b) the server rebuilds the bundle with all 18 sessions, and serves cells around a position;
+  - (c) each robot's height consistency on the served store is within 0.01 m of the same robot's
+    in the concurrent store of the previous check (`lifelong/multi_robot/`).
+  Anything else does not hold, and the result is reported whatever it is.
+- **Reported alongside:** whether each robot's `submaps.bin` is byte-identical to the previous
+  check's, the data each robot pulled, anchor times, wall time and peak memory.
+
+**Result (2026-11-29): holds.** `lifelong/map_server/` (`robots.jsonl`, `served_store.json`,
+`server_events.log`, `map.json`, `cells_origin.json`, `consistency_served.jsonl`).
+
+- (a) All three robots anchored (3.5, 3.6 and 25.4 s after their start) and were committed on
+  the server, in the order they finished: 2012-11-17 as 0015, 2012-11-04 as 0016
+  (`concurrent_with: [0015]`) and 2012-11-16 as 0017 (`[0015, 0016]`). Each robot had committed
+  its session as 0015 in its own mirror; the server gave the ids.
+- (b) The server rebuilt the bundle after the pushes and ended with all 18 sessions (171 cells of
+  20 m). The bundle with 17 sessions was dropped: the list had changed while it was built. 30
+  cells lie within 50 m of the origin.
+- (c) Each robot's height consistency on the served store equals the concurrent store's (0.047,
+  0.116 and 0.104 m; difference 0.000 m), and each robot's `submaps.bin` is byte-identical to the
+  previous check's.
+
+Each robot pulled the 15 sessions (3.7-4.2 GB with its own session) over HTTP on the same
+machine, mapped and pushed in 344-448 s, at a peak of 3.7-4.3 GiB. A robot's mirror holds whole
+sessions; pulling only what the robot needs near its path is not done.
+
+### Surface displacement between sessions (preregistered 2026-11-30, before the run)
+
+A store holds the same place mapped again and again; `python -m lidarslam store displacement
+STORE --from A --to B --out DIR` measures how far its surfaces moved between two sessions
+(`lidarslam/displacement.py`, M3C2): core points every 0.5 m on the surfaces of A (curvature at
+most 0.02 within 1 m, which leaves out foliage), the normal there, and the difference of the two
+sessions' mean positions along it in a 0.5 m cylinder. The sessions are re-aligned by one robust
+translation per 30 m tile first. Each displacement has a 95% level of detection (the points'
+spread in the cylinder plus 1.96 times the robust spread of all displacements, taken as the
+registration error); larger ones are significant, and on up-facing surfaces they add up to fill
+and cut volumes per 5 m cell. Written: `displacement.pcd`, `displacement.npz`, `summary.json`,
+`cells.csv`. The method's settings were chosen on 0001 -> 0002, which is not scored.
+
+- **Run** (`lifelong/displacement/displacement_check.py`, on store E's points):
+  1. 0016 (2012-11-16) -> 0017 (2012-11-17), one day apart, as recorded;
+  2. the same pair with 12 patches of 0017 moved: centres drawn (seed 0) among the surface cores
+     of run 1, at least 20 m apart, and every point of 0017 within 3 m of a centre moved along the
+     centre's normal by ±0.10, ±0.20 and ±0.50 m (two patches each). A patch's recovered
+     displacement is the median, over the cores within 1.5 m of its centre, of run 2's
+     displacement minus run 1's.
+  3. 0000 (2012-01-15) -> 0019 (2013-02-23), reported only.
+- **Rule:** displacement is **measured usefully** when all of the following hold:
+  - (a) in run 1, at most 10% of the core points are significant;
+  - (b) at least 10 of the 12 patches are recovered within 0.03 m of their shift;
+  - (c) in every patch moved by 0.20 m or more, at least 80% of the cores are significant.
+  Anything else does not hold, and the result is reported whatever it is.
+- **Reported alongside:** the median level of detection, the registration term, the share of
+  significant up-facing cores, run time, and run 3's volumes.
+
+**Result (2026-11-30): does not hold.** `lifelong/displacement/check.json`.
+
+- (a) holds: in 0016 -> 0017, 8.6% of the 46,519 core points are significant (8.0% of the
+  up-facing ones).
+- (b) fails: 9 of the 12 patches are recovered within 0.03 m. The other three are moved inwards
+  and come out short: -0.20 m as -0.143 m, -0.50 m as -0.388 m (10 cores, level of detection
+  0.67 m) and -0.50 m as -0.452 m. The nine others are within 0.001-0.023 m.
+- (c) fails: of the six patches moved by 0.20 m or more, three are mostly significant (the
+  +0.50 m two and one -0.50 m). The 0.20 m patches are not: the median level of detection on this
+  pair is 0.255 m, of which the registration term is 0.224 m.
+
+So the displacement itself is measured to a few centimetres where it is larger than the noise,
+but the noise of this pair is a quarter of a metre: what this store can tell as moved, between
+these two sessions, is about 0.3 m and more. On the development pair 0001 -> 0002 the
+registration term was 0.098 m. 2012-11-16 was one of the sessions that drifted most in height
+before its correction (a 0.76 m offset and a profile of up to 0.58 m), and the registration term
+takes in all of it.
+
+Run 3 (0000 -> 0019, fourteen months): 19,609 core points, median level of detection 0.193 m,
+13% significant (14% of the up-facing), 91 m³ of fill and 70 m³ of cut in significant up-facing
+surface. Nothing was tuned after the run.
+
+### Surface displacement with tile-wise ICP (preregistered 2026-11-30, before the run)
+
+The first check failed on its registration term. `lidarslam.displacement.realign` now
+re-aligns the later session onto the earlier before M3C2: one rigid transform per 30 m tile
+(point-to-plane ICP on both sessions' surface points within 5 m of the tile, 0.2 m voxels,
+Huber weights at 0.1 m, 20 iterations), then the per-tile translation as before. On the
+development pairs the registration term fell from 0.098 to 0.081 m (0001 -> 0002) and from
+0.224 to 0.080 m (0016 -> 0017, the first check's pair, now development). A movement that covers
+a whole tile is still taken as misalignment.
+
+- **Run:** `lifelong/displacement/displacement_check.py POINTS OUT 0002 0003`: the same three
+  runs as the first check on a pair neither check has used, 0002 (2012-02-02) -> 0003
+  (2012-02-05), three days apart, and 0000 -> 0019 reported.
+- **Rule:** the same as the first check: (a) at most 10% of the core points significant in the
+  unaltered pair; (b) at least 10 of the 12 patches recovered within 0.03 m of their shift;
+  (c) in every patch moved by 0.20 m or more, at least 80% of the cores significant. Anything
+  else does not hold, and the result is reported whatever it is.
+
+**Result (2026-11-30): does not hold, narrowly.** `lifelong/displacement/check2.json`.
+
+- (a) holds: 8.0% of the 67,936 core points of 0002 -> 0003 are significant (2.9% of the
+  up-facing ones).
+- (b) fails: 9 of 12 patches within 0.03 m. The three others are two wall patches moved by
+  +0.10 m, recovered as +0.061 and +0.050 m, and a +0.50 m patch with three cores, recovered as
+  +0.456 m. The other nine are within 0.003-0.026 m.
+- (c) fails: 7 of the 8 patches moved by 0.20 m or more are significant in at least 80% of their
+  cores; the three-core patch is at 67%.
+
+With the ICP the median level of detection is 0.073 m (registration term 0.054 m), a third of the
+first check's. Moves of 0.10 m are significant on the ground (100% and 97% of the cores of the
+two -0.10 m patches) but only partly on walls (31% and 37%), where the re-alignment takes in about
+half of a 0.10 m move: its Huber scale is 0.10 m, so a move that small is not down-weighted.
+Run 3 (0000 -> 0019): median level of detection 0.106 m, 13% significant, 87 m³ of fill and
+60 m³ of cut. Nothing was tuned after the run.
+
+### Surface displacement, third check (preregistered 2026-11-30, before the run)
+
+Two changes after the second check, made on the development pairs (0001 -> 0002, 0002 -> 0003
+and 0016 -> 0017):
+
+- The re-alignment's Huber scale is 0.03 m (`HUBER_M`, was 0.10 m), so that a 0.10 m move is
+  down-weighted rather than taken in.
+- A wall's normals are oriented one way (`_orient`: up for surfaces facing up or down, else
+  towards +x): before, a near-vertical normal took its sign from a tiny z, so neighbouring cores
+  of one wall could disagree and a move came out with the wrong sign.
+
+On 0002 -> 0003 and 0016 -> 0017 the patches were then recovered within 0.03 m in 12 of 12.
+
+- **Run:** `displacement_check.py POINTS OUT 0006 0007`: 0006 (2012-03-25) -> 0007 (2012-03-31),
+  six days apart, sessions no displacement check has used (0007 is the session of the chain whose
+  height consistency is worst, 0.39 m), and 0000 -> 0019 reported.
+- **Rule:** the same as the first two checks: (a) at most 10% of the core points significant in
+  the unaltered pair; (b) at least 10 of the 12 patches recovered within 0.03 m; (c) in every
+  patch moved by 0.20 m or more, at least 80% of the cores significant. Anything else does not
+  hold, and the result is reported whatever it is.
+
+**Result (2026-11-30): does not hold.** `lifelong/displacement/check3.json`.
+
+- (a) holds: 6.5% of the 27,081 core points of 0006 -> 0007 are significant.
+- (b) holds: 10 of 12 patches within 0.03 m. The two others: a +0.20 m patch with 8 cores came
+  out as +0.124 m, and a +0.50 m patch as +0.102 m.
+- (c) fails: only 2 of the 8 patches moved by 0.20 m or more are significant in at least 80% of
+  their cores. The median level of detection of this pair is 0.230 m (registration term
+  0.176 m), so a 0.20 m move is below it.
+
+0007 (2012-03-31) is the chain's worst session for height (0.39 m); the tile-wise ICP brings its
+registration term to 0.176 m, against 0.05-0.08 m for the development pairs. The three checks
+recovered 9, 9 and 10 of their 12 patches within 0.03 m (the method changing between them), but
+what counts as
+significant depends on how well the two sessions were mapped: a level of detection of 0.07-0.11 m
+for most pairs, about 0.23-0.26 m with a session that drifted. Run 3 (0000 -> 0019): median level
+of detection 0.098 m, 13.5% significant, 88 m³ of fill and 61 m³ of cut. Nothing was tuned after
+the run, and the method is left as it is: `summary.json` reports each run's level of detection,
+which is what a user needs to read its result.
+
+### Volumes from surface displacement (preregistered 2026-11-30, before the run)
+
+`store displacement` reports fill and cut volumes: on up-facing surfaces, per 0.5 m plan square,
+the mean significant displacement times the square's area. They were checked only on a synthetic
+plane (within 30%). This checks them on real data.
+
+- **Run** (`lifelong/displacement/volume_check.py POINTS OUT 0014 0015`): 0014 (2012-10-28) ->
+  0015 (2012-11-04), a pair no displacement check has used, as recorded and with 8 ground
+  patches of 0015 raised or lowered by ±0.15, ±0.30, ±0.50 and ±1.00 m: 6 m x 6 m squares centred
+  on up-facing cores (seed 0, at least 30 m apart, each with up-facing cores in at least 80% of
+  its 0.5 m plan squares); the points of 0015 in the square within 0.5 m of the centre's height
+  move vertically. A patch's estimated volume is the method's volume inside the square with the
+  patch moved minus without; its true volume is 36 m² times the height.
+- **Rule:** the volumes **hold** when at least 5 of the 6 patches moved by 0.30 m or more are
+  estimated within 15% of their true volume. Anything else does not hold, and the result is
+  reported whatever it is.
+- **Reported alongside:** the ±0.15 m patches, each patch's coverage, and the volumes with every
+  displacement counted (significant or not), as an alternative.
+
+**Result (2026-11-30): does not hold.** `lifelong/displacement/volume.json`. 3 of the 6 patches
+moved by 0.30 m or more are within 15%; every patch is estimated short.
+
+| Height | True | Estimated | Error | Coverage |
+| --- | --- | --- | --- | --- |
+| +0.15 m | 5.4 m³ | 4.37 m³ | -19% | 92% |
+| -0.15 m | -5.4 m³ | -4.35 m³ | -19% | 83% |
+| +0.30 m | 10.8 m³ | 9.50 m³ | -12% | 97% |
+| -0.30 m | -10.8 m³ | -9.62 m³ | -11% | 98% |
+| +0.50 m | 18.0 m³ | 13.72 m³ | -24% | 86% |
+| -0.50 m | -18.0 m³ | -15.67 m³ | -13% | 98% |
+| +1.00 m | 36.0 m³ | 26.55 m³ | -26% | 88% |
+| -1.00 m | -36.0 m³ | -18.76 m³ | -48% | 82% |
+
+The shortfall follows the coverage, the share of the square's 0.5 m plan squares that have an
+up-facing core: 11-13% short at 97-98%, 24-48% short at 82-88%. The method counts only squares
+with a core, so a square it does not see adds nothing. Even fully covered, about a tenth is
+missing, probably at the edges of the square and where its ground lies more than 0.5 m from the
+centre's height (the injection did not move it); this was not examined. Counting every
+displacement, significant or not, changes the estimates by 0.02-1.03 m³. This pair's median level of detection is 0.054 m.
+Nothing was tuned after the run.
+
+### Volumes from surface displacement, second check (preregistered 2026-11-30, before the run)
+
+Changes after the first volume check, made on its pair (0014 -> 0015, now development):
+
+- **Method** (`displacement.volume_squares`): a plan square without an up-facing core takes the
+  mean of the covered squares within 2 squares, when they lie on opposite sides of it (a hole,
+  not the margin of a surface); a covered square with no significant core counts 0.
+- **Check** (`volume_check.py`): the first check's truth was wrong in two ways. A patch must be
+  bare ground in both sessions (at least 90% of each session's points in the square within 0.5 m
+  of the centre's height): the -1.00 m patch had something standing on it in 0015 that the
+  injection left in place, so the square did not lose 36 m³. And the volume is summed within 1 m
+  of the square, since the cylinders blur its edges outwards. Patches are at least 20 m apart
+  (30 m found too few bare ones).
+
+On 0014 -> 0015 all 8 patches were then within 8% (-7.8% to +5.5%).
+
+- **Run:** `volume_check.py POINTS OUT 0008 0009`: 0008 (2012-05-11) -> 0009 (2012-05-27), a
+  pair no displacement check has used.
+- **Rule:** as in the first check, the volumes **hold** when at least 5 of the 6 patches moved by
+  0.30 m or more are estimated within 15% of their true volume. Anything else does not hold, and
+  the result is reported whatever it is.
+
+**Result (2026-11-30): does not hold.** `lifelong/displacement/volume2.json`. 3 of the 6 patches
+moved by 0.30 m or more are within 15%.
+
+| Height | True | Estimated | Error | Every displacement counted | Coverage |
+| --- | --- | --- | --- | --- | --- |
+| +0.15 m | 5.4 m³ | 3.71 m³ | -31% | 4.37 m³ | 86% |
+| -0.15 m | -5.4 m³ | -2.74 m³ | -49% | -3.34 m³ | 81% |
+| +0.30 m | 10.8 m³ | 6.65 m³ | -38% | 8.68 m³ | 84% |
+| -0.30 m | -10.8 m³ | -8.84 m³ | -18% | -9.26 m³ | 87% |
+| +0.50 m | 18.0 m³ | 17.14 m³ | -5% | 16.11 m³ | 83% |
+| -0.50 m | -18.0 m³ | -15.07 m³ | -16% | -14.38 m³ | 81% |
+| +1.00 m | 36.0 m³ | 30.67 m³ | -15% | 29.87 m³ | 83% |
+| -1.00 m | -36.0 m³ | -31.85 m³ | -12% | -32.75 m³ | 81% |
+
+This pair's median level of detection is 0.115 m, twice the development pair's (0.054 m), and
+its patches are less covered (81-87%, against 97% or more). Moves of 0.15 and 0.30 m, one to three
+times the level of detection, come out 18-49% short, since part of their cores are not
+significant and count 0 (counting every displacement recovers some of it). Moves of 0.50 m and
+1.00 m, four to nine times it, are 5-16% short. So the volumes can be read, to about 15%, for
+changes several times the run's level of detection, and they are low for changes near it. The
+method is left as it is.
+
+### Does the store's accuracy hold as sessions are added? (preregistered 2026-11-30, before the run)
+
+The store's height consistency (0.11 m) has been measured, not how far the sessions are apart
+horizontally, nor whether that grows as sessions are added. `lifelong/accuracy/misalignment.py`
+measures it without ground truth: for each session k of store E (1 .. 19), the tile-wise ICP of
+`lidarslam.displacement.realign` (30 m tiles) fitted from k onto (i) session 0000, the first map,
+and (ii) sessions 0000 .. k-1, the store k was committed to. The translation each tile needs, at
+its centre, is k's misalignment there, horizontal and vertical.
+
+- **Rule:** the store's accuracy **degrades** as sessions are added when, against the first map,
+  the median horizontal misalignment of the last five sessions (0015-0019) is more than 1.5 times
+  that of the first five (0001-0005) and more than 0.05 m above it. Otherwise it holds. Either
+  way, the per-session numbers against both references are reported, and they set the baseline
+  for any correction.
+
+**Result (2026-11-30): holds by the rule, but the measure is in doubt.**
+`lifelong/accuracy/misalignment.jsonl`.
+
+- By the rule it does not degrade: against the first map, the median horizontal misalignment is
+  0.303 m for 0001-0005 and 0.379 m for 0015-0019 (1.25 times, 0.08 m more).
+- The numbers are large and do not behave like misalignment. Against the first map, the
+  sessions' median horizontal misalignment is 0.17-1.00 m (median 0.37 m), vertical 0.06-0.52 m
+  (median 0.11 m), rotation 0.2-2.4°. Against the store each session was committed to, they are
+  not smaller but larger (horizontal median 0.43 m, rotation 0.68°), although that is what the
+  session was aligned to. The 30 m tiles' surfaces may not fix the transform in every direction
+  (a street of parallel walls leaves the translation along it free), and the ICP's translation
+  then wanders; this was not examined. The vertical numbers (median 0.08-0.11 m) agree with the
+  height consistency (0.11 m).
+
+So the check cannot tell how accurate the store is horizontally. A measure that only counts
+directions the surfaces fix (displacements along the normals, as in M3C2), or the ground truth,
+is needed before any correction is judged.
+
+### Store accuracy against ground truth (preregistered 2026-11-30, before the ground truth is read)
+
+With the user's go-ahead, the NCLT ground truth is read for this check (until now it was used
+only to choose stretches of data). `lifelong/accuracy/store_ape.py`: every session's committed
+submaps in the store frame, as the export places them after the height corrections, stamped from
+the session's own optimized trajectory; the ground truth of that date interpolated at the stamps;
+one rigid transform (no scale) from the store frame to the ground truth fitted to all twenty
+sessions together, since the store is one map; each session's error after it (RMSE 3D,
+horizontal, vertical), and, as context, after fitting the session on its own.
+
+- **Rule:** the store's accuracy **degrades** as sessions are added when the median horizontal
+  RMSE of 0015-0019 is more than 1.5 times that of 0001-0005 and more than 0.10 m above it.
+  Otherwise it holds. The per-session numbers are reported whatever the result, and set the
+  baseline for any correction.
+
+**Result (2026-11-30): holds, narrowly.** `lifelong/accuracy/store_ape.json`. All 7,191 committed
+submaps of the twenty sessions were stamped and had ground truth.
+
+- The median horizontal RMSE is 0.491 m for 0001-0005 and 0.706 m for 0015-0019: 1.44 times and
+  0.21 m more. The rule needed more than 1.5 times, so it holds, but the later sessions are worse.
+- Over all twenty sessions, after the one store-to-truth transform: RMSE 3D median 0.61 m,
+  horizontal median 0.54 m (0.37-1.49 m), vertical median 0.30 m (0.22-0.46 m). The worst are
+  2012-03-31 (1.49 m horizontal, the session whose height drifted most), 2012-12-01 (1.03 m) and
+  2012-11-16 (0.95 m).
+- Fitting each session on its own leaves a median of 0.50 m (0.33-0.95 m): most of the error is
+  inside each session, the shape of its own trajectory, not where the store placed it. Where the
+  two differ most, the placement adds to it: 2012-03-31 0.85 -> 1.49 m, 2012-05-26 0.33 -> 0.57 m,
+  2012-11-16 0.71 -> 0.95 m.
+
+How much of the shape error is the ground truth's own (NCLT's is built from RTK GPS and LiDAR
+scan matching) was not examined. So the store does not lose accuracy quickly, but the map is good
+to about half a metre horizontally and a third of a metre vertically against the ground truth, and
+the error is mostly each session's own trajectory; aligning a session better to the store at
+commit could only remove the part between the per-session and the store fit.
+
+### A 3D translation profile at commit, against ground truth (preregistered 2026-11-30, before the run)
+
+Most of the error is inside each session. The height profile already bends a session in height
+along its path; `lifelong/accuracy/profile3d_eval.py` tries the same in 3D: a translation every 30
+submaps along the session, fitted from the session's surface points to the surfaces of the
+sessions committed before it (point-to-plane, translation only, Huber 0.03 m, minimum norm along
+directions the surfaces do not fix), linear between knots. It is applied offline to store E's
+committed placement in the chain's order (each session against the corrected ones before it),
+without running the sessions again, and scored with `store_ape.py` against the same ground truth.
+The store's first session is not moved, so the store can only become as accurate as its shape.
+
+- **Rule:** the 3D profile **improves** the store when both hold: (a) the median horizontal RMSE
+  of sessions 0001-0019 falls by at least 15% from `store_ape.json` (0.5364 m over all twenty;
+  the baseline is recomputed over 0001-0019); (b) no session's horizontal RMSE rises by more than
+  0.10 m. Anything else does not hold, and the result is reported whatever it is, with the
+  vertical and 3D RMSE and each session's shifts.
+
+**Result (2026-11-30): does not hold, on (b).** `lifelong/accuracy/profile3d.json`,
+`profile3d_ape.json`.
+
+- (a) holds: the median horizontal RMSE of 0001-0019 falls from 0.573 m to 0.449 m (-21.5%). The
+  3D median falls from 0.616 to 0.540 m; the vertical is unchanged (0.299 -> 0.300 m).
+- (b) fails: 2012-11-04 rises by 0.131 m (0.493 -> 0.625 m). Four more rise by less than 0.10 m
+  (2012-02-18, 2012-08-20, 2012-09-28, 2012-10-28; 0.02-0.04 m), and 2012-03-31 is still the
+  worst (1.49 -> 1.30 m).
+- The largest gains are the sessions the store had placed worst: 2012-02-02 0.65 -> 0.39 m,
+  2012-05-26 0.57 -> 0.37 m, 2012-11-16 0.95 -> 0.75 m, 2012-12-01 1.03 -> 0.78 m. The shifts'
+  median per session is 0.19-0.74 m.
+
+So bending a session onto the store pays off where the store placed it badly, and costs a few
+centimetres to a decimetre where it was already placed well, since the store's own error is then
+copied into it. Nothing was tuned after the run.
+
+### Shrunk 3D profile on hold-out sessions (preregistered 2026-11-30, before the run)
+
+The full 3D profile copies the store's own error into sessions it had placed well. Moving a
+session only halfway onto the store (a factor of 0.5) is the choice that minimizes the error if
+the store's and the session's errors are independent and alike, and was fixed on that ground, not
+on the results above. Since store E's ground truth has now been used, the check runs on NCLT
+sessions outside its chain whose ground truth has not been read: 2012-02-04, 2012-02-12,
+2012-02-19, 2012-04-29, 2013-01-10 and 2013-04-05 (their `_gatein` logs).
+
+- **Run:** `lifelong/accuracy/holdout_run.sh` appends each, live with the shipped defaults and
+  `--relocalize-anywhere --detect-changes`, to its own copy of store E;
+  `lifelong/accuracy/holdout_profile_eval.py` fits its 3D profile against E's twenty sessions and
+  scores its committed submaps moved by 0, 0.5 and 1 times the profile, after the store-to-truth
+  transform fitted on E as committed (the same for every factor).
+- **Rule:** the halfway profile **improves** the hold-out sessions when all hold: (a) at least 4 of
+  the 6 are committed; (b) their median horizontal RMSE with the factor 0.5 is at least 10% below
+  that with 0; (c) no session's horizontal RMSE rises by more than 0.10 m from 0 to 0.5. Anything
+  else does not hold, and the result is reported whatever it is, with the factor 1.
+
+**Result (2026-11-30): void.** `lifelong/accuracy/holdout_profile_void.json`. None of the six
+hold-out sessions anchored: all six were committed in their own frames, without a store
+transform, so their errors came out at about 400 m and say nothing about the profile. The
+`_gatein` logs record the gate area of the earlier Scan Context check, which store E does not
+cover; this was not checked before the run. The rule meant anchored sessions (the scoring did not
+check it). The ground truth of those six dates was read for this run, over those logs' stretches.
+A hold-out check needs sessions that overlap store E, such as the stretches the removal audit
+converted from NCLT's archives (`fresh_windows.json`), which have to be downloaded again.
+
+### Shrunk 3D profile on hold-out sessions, second run (preregistered 2026-11-30, before the run)
+
+The same check on sessions that overlap store E: the stretches the removal audit used
+(`fresh_windows.json`: 2012-01-08, 2012-02-04, 2012-02-12, 2012-02-19 and 2013-04-05, 5-9 minutes
+each), converted again from NCLT's archives (`lifelong/accuracy/holdout_run2.sh`). The ground
+truth of four of those dates was read in the void run, over other stretches (the gate area). A
+session committed without a store transform (never anchored) is now not scored.
+
+- **Rule:** as before, the halfway profile **improves** the hold-out sessions when all hold:
+  (a) at least 4 of the 5 are anchored and committed; (b) their median horizontal RMSE with the
+  factor 0.5 is at least 10% below that with 0; (c) no session's horizontal RMSE rises by more
+  than 0.10 m from 0 to 0.5. Anything else does not hold, and the result is reported whatever it
+  is, with the factor 1.
+
+**Result (2026-11-30): does not hold, on (b).** `lifelong/accuracy/holdout_profile2.json`. All
+five were anchored and committed ((a) holds) and no session got worse by more than 0.10 m ((c)
+holds: the largest rise is 0.021 m, 2012-02-12). The median horizontal RMSE fell from 0.838 m
+with no profile to 0.764 m with the halfway one, an 8.8% drop, short of the 10% asked for.
+
+| session | none (m) | halfway (m) | full (m) |
+|---|---|---|---|
+| 2012-01-08 | 0.838 | 0.764 | 0.807 |
+| 2012-02-04 | 0.586 | 0.544 | 0.701 |
+| 2012-02-12 | 3.307 | 3.328 | 3.369 |
+| 2012-02-19 | 2.339 | 2.205 | 2.101 |
+| 2013-04-05 | 0.610 | 0.576 | 0.610 |
+
+The halfway profile lowered the error of four sessions of five and was never worse than the full
+one by more than 0.10 m; the full profile raised 2012-02-04 by 0.116 m, as it raised 2012-11-04
+in the store. Two sessions (2012-02-12, 2012-02-19) stay at 2-3 m whatever the factor: they
+anchored, but at least part of them was placed metres off, which a profile fitted by small
+point-to-plane steps cannot pull back. The halfway profile is a consistent small gain, not the
+10% the rule asked for; it is not adopted on this result.
+
+### Finding distorted stretches without ground truth (preregistered 2026-12-01, before the run)
+
+The two hold-out sessions that stayed 2-3 m off (2012-02-12, 2012-02-19) were anchored correctly:
+fitted to the ground truth on their own, their error barely falls (3.00 m and 1.97 m), and the
+rotation left over after E's transform is about 0.5°. Their own trajectories bend within the run,
+by up to 8.5 m in the middle of 2012-02-12 and 5.3 m at the end of 2012-02-19, while the store is
+matched only once, at the anchor (exploratory, from the second hold-out run). A robot has no ground
+truth, so before correcting such stretches it has to find them. The question: does how well a
+stretch of a session overlaps the store's points tell where it is distorted?
+
+- **Run:** `lifelong/accuracy/drift_detect.py` on the five hold-out sessions of the second run,
+  as committed. Each is cut into windows of 30 submaps; a window's score is the fraction of its
+  points (0.2 m voxels) within 0.3 m of store E's twenty sessions' points, with no ground truth.
+  A window is distorted when the mean horizontal error of its submaps after E's store-to-truth
+  transform exceeds 1.0 m. Windows with fewer than 10 submaps with truth or 500 points are left out.
+- **Rule:** the overlap **finds** distorted stretches when (a) at least 5 windows are distorted
+  and (b) the AUC of (1 - score) for distorted against the rest is at least 0.80. Anything else
+  does not hold. Reported too, as context: recall and false alarms when flagging below 0.5.
+  The ground truth of these stretches was read in the second run; their window scores were not.
+
+**Result (2026-12-01): holds.** `lifelong/accuracy/drift_detect.json`. Of 52 windows, 10 are
+distorted ((a) holds) and the AUC is 0.895 ((b) holds). Flagging below 0.5 finds only 2 of the
+10 (no false alarms): the threshold set before the run was too low, as fine windows scored 0.81
+to 1.00. The overlap follows 2012-02-19's drift closely (0.89, 0.74, 0.58, 0.21, 0.24 as the
+error grows from 1.6 to 5.7 m) and the end of 2012-01-08 (0.90, 0.86 at 1.8 m). It misses most
+of the bulge in the middle of 2012-02-12: the window 8.5 m off still overlaps at 0.97. A shift
+along a street keeps the points on the store's surfaces, so the overlap cannot see it; and a fine
+window can score as low as 0.81 where the place has changed. The overlap is a usable
+ground-truth-free signal for drift across structure, not along it, and its threshold has to be
+set on other sessions before it is used.
+
+### Store tracking against drift on hold-out sessions (preregistered 2026-12-02, before the run)
+
+The overlap check found the drift of 2012-02-19 and the end of 2012-01-08, but nothing corrects
+it: a session is matched to the store once, at its anchor. `live --track-store` (experimental)
+keeps matching each keyframe against the store near its predicted place after the anchor and
+adds the accepted matches as factors to a pose graph of the session, whose poses the store then
+uses. It was tried on NCLT once, against vertical drift (2012-03-31, "Check of store tracking
+against vertical drift"), and failed there with 10 accepted factors where few stored submaps lay
+near the path. The hold-out stretches lie inside store E, so there it has the store to hold on to.
+
+- **Run:** `lifelong/accuracy/holdout_track_run.sh OVERLAY holdout_track --track-store`: the five
+  stretches of the second hold-out run, converted again from NCLT's archives, each appended live
+  as there plus `--track-store` to its own copy of store E. `lifelong/accuracy/holdout_compare.py`
+  scores each against the second run's session as committed (the baseline), with the same
+  store-to-truth transform fitted on E. With tracking the tilt and height-profile corrections are
+  off (as the shipped option does); the rule is on horizontal error.
+- **Rule:** store tracking **reduces the error** of the hold-out sessions when all hold: (a) at
+  least 4 of the 5 are anchored and committed in both; (b) their median horizontal RMSE is at
+  least 10% below the baseline's; (c) no session's horizontal RMSE rises by more than 0.10 m.
+  Anything else does not hold. Reported as context: accepted tracking factors per session. The
+  result is reported whatever it is; it does not by itself change any default.
+
+**Result (2026-12-02): does not hold, on (b) and (c).** `lifelong/accuracy/holdout_track.json`.
+All five were anchored and committed ((a) holds; 2012-02-12 was run again after its download was
+cut off by the server, a failure before the session started). The median horizontal RMSE rose
+from 0.838 m to 1.068 m (+27%), and 2012-01-08 and 2012-02-04 rose by 0.230 m and 0.180 m.
+
+| session | baseline (m) | `--track-store` (m) | tracking factors | accepted at submaps |
+|---|---|---|---|---|
+| 2012-01-08 | 0.838 | 1.068 | 57 | 4–154, then 216, 220, 230 (of 283) |
+| 2012-02-04 | 0.586 | 0.765 | 67 | 2–263 (of 388) |
+| 2012-02-12 | 3.307 | 3.354 | 8 | |
+| 2012-02-19 | 2.339 | 2.309 | 30 | 2–49 (of 312) |
+| 2013-04-05 | 0.610 | 0.580 | 73 | 6–188 (of 240) |
+
+Tracking holds on only while the session is still close to the store: 2012-02-19's factors stop
+at submap 49, before its drift begins, and its last tenth stays 5.3 m off. Each match must lie
+within 0.20 m and 2° of where the current transform predicts it; once drift outgrows that between
+two accepted matches, every later match is refused and the graph has nothing to pull with
+(exploratory; that it is the gate and not the registration that refuses them is not yet
+measured). The tracked poses also lose the tilt and height-profile corrections, and the vertical
+RMSE rose in four of the five sessions.
+
+#### Why store tracking lets go (diagnostic, 2026-12-02)
+
+Every tracking match after the anchor, logged by outcome on the five hold-out sessions
+(`lifelong/accuracy/track_diag/`; same runs, the accepted counts equal the result above less the
+anchor):
+
+| session | accepted | refused by the 0.20 m / 2° gate | registration failed | gate offsets p10 / p50 / p90 |
+|---|---|---|---|---|
+| 2012-01-08 | 56 | 97 | 125 | 0.24 / 0.39 / 0.98 m |
+| 2012-02-04 | 66 | 200 | 118 | 0.30 / 0.62 / 1.55 m |
+| 2012-02-12 | 7 | 155 | 133 | 0.35 / 0.55 / 1.79 m |
+| 2012-02-19 | 29 | 101 | 178 | 0.35 / 0.55 / 1.81 m |
+| 2013-04-05 | 72 | 83 | 78 | 0.22 / 0.35 / 0.53 m |
+
+Both refuse, in turn. On 2012-02-19 the last match is accepted at submap 50; from submap 60 to
+about 210 the registration still succeeds but lands a median 0.55 m from the prediction and the
+gate refuses it, while the drift grows; from submap 240 on, with the drift at 3-5 m, every
+registration fails. The gate lets go first, while the store could still have pulled the session
+back. Most refused offsets lie between 0.3 and 2 m. Whether those refused matches are right
+(closer to the truth than the prediction) is not measured here.
+
+### Store tracking with a gate that widens with distance (preregistered 2026-12-02, before the run)
+
+`live --track-gate-growth G` (with `--track-store`; experimental, default 0, which is the
+tracking above unchanged) widens the distance within which a tracking match is accepted from
+0.20 m by G metres per metre of odometry (straight line) since the last accepted match, up to
+2 m (`relocalization.tracking_gate`). The 2° yaw gate stays: it refused almost none of the
+matches in the diagnostic. G = 0.02 is fixed here, as the order of a LiDAR odometry's drift per
+distance; it was chosen after the diagnostic's refused offsets were seen, but not on their
+distances, which were not logged.
+
+- **Run:** `lifelong/accuracy/holdout_track_run.sh OVERLAY holdout_gate --track-store
+  --track-gate-growth 0.02` on the five hold-out stretches (the kept conversions), scored by
+  `lifelong/accuracy/holdout_compare.py` against the second hold-out run as committed (no
+  tracking), as before.
+- **Rule:** the same as for store tracking: the widened gate **reduces the error** when (a) at
+  least 4 of the 5 are anchored and committed in both; (b) their median horizontal RMSE is at
+  least 10% below the baseline's; (c) no session's horizontal RMSE rises by more than 0.10 m.
+  Anything else does not hold. Reported as context: accepted tracking factors, and the same
+  comparison against `--track-store` alone.
+
+**Result (2026-12-02): does not hold, on (b) and (c).** `lifelong/accuracy/holdout_gate.json`
+(against no tracking) and `holdout_gate_vs_track.json` (against `--track-store` alone). All five
+were anchored and committed; the median horizontal RMSE rose from 0.838 m to 2.848 m and
+2013-04-05 rose by 2.92 m.
+
+| session | no tracking (m) | `--track-store` (m, factors) | widened gate (m, factors) |
+|---|---|---|---|
+| 2012-01-08 | 0.838 | 1.068 (57) | 1.526 (86) |
+| 2012-02-04 | 0.586 | 0.765 (67) | 0.488 (150) |
+| 2012-02-12 | 3.307 | 3.354 (8) | 3.506 (168) |
+| 2012-02-19 | 2.339 | 2.309 (30) | 2.848 (81) |
+| 2013-04-05 | 0.610 | 0.580 (73) | 3.533 (7) |
+
+The wider gate lets wrong matches in as well as right ones. 2013-04-05 kept only 7 factors: an
+early one turned the whole session by about 1.6° (its own shape still fits the truth to 0.71 m),
+after which nothing matched and its error grew to 4.5 m. On 2012-02-19 the middle of the session
+held closer (0.37 m instead of 0.83 m in its fifth tenth), but the end drifted further, to 6.6 m.
+Only 2012-02-04 improved. A match far from the prediction needs evidence that it is right before
+the graph takes it, not just a wider gate.
+
+### Store tracking that confirms far corrections (preregistered 2026-12-02, before the run)
+
+The widened gate failed because a single wrong match was taken. `live --track-confirm-far` (with
+`--track-store`; experimental, off by default) keeps the 0.20 m / 2° gate, and a match between
+0.20 m and 2 m from its prediction (yaw still within 2°) is held, not taken: it is accepted only
+when the next registered match asks for the same correction, within 0.20 m and 1°
+(`relocalization.CONFIRM_M`, `CONFIRM_DEG`); a different correction replaces the held one. The
+anchor already waits for two agreeing keyframes in the same way. The limits are fixed here, on
+that analogy, before the run; no gate growth.
+
+- **Run:** `lifelong/accuracy/holdout_track_run.sh OVERLAY holdout_confirm --track-store
+  --track-confirm-far` on the five hold-out stretches (the kept conversions), scored by
+  `lifelong/accuracy/holdout_compare.py` against the second hold-out run as committed.
+- **Rule:** as for the two arms before: (a) at least 4 of the 5 anchored and committed in both;
+  (b) median horizontal RMSE at least 10% below the baseline's; (c) no session's horizontal RMSE
+  rises by more than 0.10 m. Anything else does not hold. Context: accepted factors, and the
+  comparison against `--track-store` alone.
+
+**Result (2026-12-02): does not hold, on (a), (b) and (c).** `lifelong/accuracy/holdout_confirm.json`
+and `holdout_confirm_vs_track.json`. Only two of the five were committed: the height check
+(`--max-height-drift`, 1.5 m) refused 2012-01-08, 2012-02-04 and 2012-02-12, whose tracked
+submaps differed in height from the store by 1.86 m, 2.28 m and 1.78 m at the 95th percentile
+(the tilt and height-profile corrections are off with tracking). The two committed got worse:
+2012-02-19 from 2.339 m to 3.623 m (82 factors) and 2013-04-05 from 0.610 m to 2.250 m (51).
+Two agreeing corrections in a row are not enough evidence here: consecutive keyframes of one
+place register to the same stored keyframes and can repeat the same wrong correction.
+
+Four ways of correcting a session's drift against the store have now failed on these hold-out
+sessions: a 3D profile fitted at the commit (halfway: −8.8%, short of −10%), store tracking as
+shipped (+27%), with a widened gate (+240%) and with confirmed far corrections (two of five
+committed). None is adopted; all stay off by default.
+
+### Keeping distorted stretches out of the store (preregistered 2026-12-02, before the run)
+
+Correcting a session's drift against the store has failed four ways; the overlap with the store
+found distorted stretches (AUC 0.895). Instead of correcting them, a session's distorted stretches
+could be kept out of the store. The threshold set before that check (0.5) was too low; here it is
+set on other sessions first.
+
+- **Run:** `lifelong/accuracy/exclusion_check.py`. (1) Threshold, on store E: each of its twenty
+  sessions in windows of 30 submaps, scored by the fraction of a window's points (0.2 m voxels)
+  within 0.3 m of the other nineteen sessions' points; distorted when the window's mean
+  horizontal error after E's store-to-truth transform exceeds 1.0 m. The threshold maximizes
+  recall minus false alarms (Youden's J) over E's windows. (2) Test, on the five hold-out
+  sessions of the second run as committed, scored against all twenty sessions as in the overlap
+  check: the submaps of windows scoring below the threshold are left out.
+- **Rule:** leaving the flagged stretches out **keeps the map more accurate** when (a) store E
+  has at least 5 distorted windows; (b) the pooled horizontal RMSE of the hold-out submaps kept
+  is at least 20% below that of all of them; (c) at least 80% of the hold-out submaps are kept.
+  Anything else does not hold. Reported as context: recall and false alarms on the hold-out
+  windows. The hold-out windows' scores were seen in the overlap check (their threshold was not
+  set on them); E's leave-one-out scores have not been computed.
+
+**Result (2026-12-02): does not hold, on (c).** `lifelong/accuracy/exclusion_check.json`. Store E
+has 25 distorted windows of 244 ((a) holds) and the threshold came out at a score of 0.976
+(Youden's J 0.75). On the hold-out sessions, leaving out the windows below it lowered the pooled
+horizontal RMSE from 1.886 m to 0.793 m (−58%, (b) holds) but kept only 59% of the submaps
+((c) fails): it found 9 of the 10 distorted windows and also flagged 13 of the 42 fine ones
+(31%). Most false alarms score 0.81-0.97, where the place differs from the stored sessions
+(the start and end of 2012-02-12, 2012-02-04 and 2012-02-19) rather than the session drifting,
+and E's own sessions, compared with nineteen others that cover the same places, score higher
+than a new session does. The overlap separates drift from change only where the drift is large
+(2012-02-19 from submap 210: 0.74 to 0.21).
+
+The two experimental tracking options tried above, `--track-gate-growth` and
+`--track-confirm-far`, were removed again before merging, as neither is adopted; their code is in
+commits 778ee71e and 8d88c22d of the `claude/lifelong-reanchor` branch. The runs above can be
+repeated by restoring them into an overlay.
+
+### Where the hold-out sessions' drift comes from (diagnostic, 2026-12-02)
+
+`lifelong/accuracy/session_drift.py` (exploratory): each hold-out stretch's frontend odometry and
+backend trajectory, each fitted to the ground truth on its own.
+
+| session | odometry RMSE | backend RMSE | end drift, odometry / backend | path | loop edges | self-revisits |
+|---|---|---|---|---|---|---|
+| 2012-01-08 | 1.26 m | 0.81 m | 3.14 / 2.10 m | 396 m | 2 | none |
+| 2012-02-04 | 0.52 m | 0.38 m | 0.95 / 0.15 m | 577 m | 3 | none |
+| 2012-02-12 | 2.76 m | 3.01 m | 0.56 / 0.64 m | 446 m | 0 | none |
+| 2012-02-19 | 1.78 m | 1.98 m | 6.01 / 5.95 m | 456 m | 0 | none |
+| 2013-04-05 | 0.53 m | 0.51 m | 1.12 / 1.08 m | 348 m | 0 | none |
+
+(End drift: the error at the end after a fit to the first fifth. Self-revisits: ground-truth
+positions within 3 m of the path more than 60 s earlier.)
+
+None of the five stretches passes the same place twice, so the backend has no loop to close and
+the session's shape is its odometry's. The odometry's scale is right (10 s chords within 2% of
+the truth, median 0.98-1.00); its heading is not: against the ground-truth yaw it wanders by
+1-3°, and on 2012-02-19 it grows to 3.3-3.6° over the last third, which over the last 150 m
+accounts for the 6 m. On 2012-02-12 the heading error stays within 3° and the end returns to
+0.56 m, so the 8.5 m in the middle is not explained by the odometry's heading; the ground truth
+there moves faster than the vehicle can (544 samples above 2.5 m/s between 285 and 341 s), so
+part of that error may be in the ground truth. Without revisits only the store can correct the
+heading, which is what store tracking does; whether the matches it refused (0.3-2 m from its
+prediction) were right is the open question that decides whether a better acceptance test can
+make it work.
+
+#### Were the refused tracking matches right? (preregistered 2026-12-02, before the run)
+
+- **Run:** the five hold-out bags with `--relocalize-anywhere --detect-changes --track-store` as in
+  "Store tracking against drift on hold-out sessions", with a diagnostic copy of
+  `relocalization.py` that logs, for every registered tracking match, the keyframe's odometry
+  position and the predicted and registered store-frame positions and yaws. Each match is
+  timed by the nearest odometry pose and its ground truth is taken into the store frame by the
+  inverse of store E's store-to-truth transform (fitted on its twenty sessions as committed).
+- **Measure:** for matches refused by the gate (registered more than 0.20 m from the
+  prediction), the horizontal distance of the prediction and of the registration to the
+  ground truth.
+- **Rule:** the refused matches are **mostly right** when, pooled over the five sessions, the
+  registration is closer to the truth than the prediction in at least 70% of them and the median
+  of (prediction error − registration error) is at least 0.20 m. If so, a better acceptance test
+  is worth building; if not, correcting a session against the store by its keyframe matches is
+  set aside. The store's own error (median 0.5 m against the truth) limits what a right match
+  can show.
+
+**Result (2026-12-02): holds, narrowly.** `lifelong/accuracy/match_truth.json`. Of 866 registered
+tracking matches, 636 were refused by the gate (corrected 2026-12-02 from 556, a miscount; the per-session table was right). The registration was closer to the truth than
+the prediction in 73.6% of those (rule: 70%), by a median of 0.216 m (rule: 0.20 m); their
+median error fell from 0.688 m (prediction) to 0.405 m (registration). The accepted matches
+change nothing (47.8% closer, median gain 0.000 m): within 0.20 m the prediction and the store
+are equally good.
+
+| session | refused | closer | median gain |
+|---|---|---|---|
+| 2012-01-08 | 97 | 78% | 0.16 m |
+| 2012-02-04 | 200 | 85% | 0.38 m |
+| 2012-02-12 | 155 | 52% | 0.04 m |
+| 2012-02-19 | 101 | 95% | 0.31 m |
+| 2013-04-05 | 83 | 57% | 0.16 m |
+
+By offset from the prediction (exploratory): 0.2-0.4 m, 62% closer; 0.4-0.7 m, 78%; 0.7-1.0 m,
+82%; 1.0-1.5 m, 70%, with 28% of them more than 0.5 m worse; beyond 1.5 m, 89%. So the gate threw
+away mostly right corrections, above all on 2012-02-19, where 95% were right while its drift
+grew. The widened gate still failed because a few wrong ones, among them one that turned
+2013-04-05 by 1.6°, did more harm than the right ones did good: a better acceptance test has to
+reject those few, by something other than the offset. Yaw against the truth was not checked here.
+
+#### What tells a wrong tracking match (exploratory, 2026-12-02)
+
+`lifelong/accuracy/match_features.py` on a third run of the same five hold-out bags with
+`--track-store`, whose diagnostic copy of `relocalization.py` saves each registered match's thinned
+window points and poses (`match_features.json`; the 866 matches and their offsets are the same as
+in the run above). Per refused match: the correction's offset and yaw, and the fraction of the
+window's points within 0.3 m of store E's points placed at the prediction and at the
+registration. AUC for telling the matches that moved the session more than 0.5 m away from the
+truth (27 of 636) from the rest:
+
+| quantity | all five | without 2012-02-12 (8 of 481) |
+|---|---|---|
+| offset | 0.815 | 0.795 |
+| yaw of the correction | 0.508 | |
+| overlap at the registration (low = wrong) | 0.916 | 0.879 |
+| gain in overlap from prediction to registration | 0.472 | 0.971 |
+
+Nineteen of the 27 harmful matches are on 2012-02-12, whose ground truth is in doubt there, so
+the second column is the safer read; it rests on 8 cases. Wrong corrections overlap the store
+less at their registered pose (median 0.948 against 0.994). Without 2012-02-12, accepting a
+refused match only when at least 98% of its points lie within 0.3 m of the store at the
+registration would keep 431 of 481, 83% of them closer to the truth (median gain 0.26 m), with 2
+harmful. These numbers were found on the same sessions; a test of such an acceptance needs
+sessions not used here. In the live session the overlap would be against the stored keyframes it
+registers to, not store E's exported points, which has not been checked.
+
+Against the stored keyframe windows, which a live session holds (`match_features.py ... windows`,
+`match_features_windows.json`), the overlap at the registration still ranks the harmful matches
+(AUC 0.872 over all five, 0.864 without 2012-02-12), but every value is close to 1: the harmful
+ones have a median of 0.995 against 0.999 for the rest, as the windows are dense where the
+registration was fitted. Without 2012-02-12, accepting refused matches at 0.997 or above would
+keep 411 of 481, 82% closer to the truth (median gain 0.26 m), with 3 harmful; at 0.998, 370 with
+2. A threshold that close to 1 depends on the windows' density and the 0.3 m radius, so it needs
+fixing before, and testing on, sessions not used here.
+
+### Store tracking with an overlap gate, on new stretches (preregistered 2026-12-02, before the runs)
+
+`live --track-overlap-gate F` (with `--track-store`; experimental, off by default; removed after the result below) keeps the
+0.20 m / 2° gate and also accepts a match up to 2 m from its prediction (yaw still within 2°)
+when at least the fraction F of its window's points (0.2 m voxels), at the registered pose, lie
+within 0.3 m of the stored keyframe windows whose submaps are within 30 m
+(`relocalization.StartupRelocalization.overlap`). F = 0.997 is fixed here from the exploratory
+analysis above (without 2012-02-12: 411 of 481 refused matches kept, 3 harmful).
+
+That analysis used the five hold-out stretches, so the check runs on new ones: for each NCLT
+session outside store E's chain, its longest pass through the lifelong square other than the one
+already used (`lifelong/accuracy/second_passes.py`, from 1 Hz ground-truth positions only, as
+for `fresh_windows.json`; `second_passes.json`). Four sessions have one of at least 120 s:
+2012-01-08 (349 s), 2012-02-04 (219 s), 2012-02-12 (262 s) and 2012-02-19 (199 s).
+
+- **Run:** `lifelong/accuracy/second_run.sh OVERLAY NAME [options]` appends each to its own copy
+  of store E with `--relocalize-anywhere --detect-changes` and: B, nothing more (the baseline);
+  T, `--track-store`; O, `--track-store --track-overlap-gate 0.997`. `holdout_compare.py` scores O
+  against B (and T against B as context) with E's store-to-truth transform.
+- **Rule:** the overlap gate **reduces the error** when (a) at least 3 of the 4 are anchored and
+  committed in both B and O; (b) their median horizontal RMSE in O is at least 10% below B's;
+  (c) no session's horizontal RMSE rises by more than 0.10 m from B to O. Anything else does not
+  hold; the result is reported whatever it is and changes no default.
+
+**Result (2026-12-02): does not hold — the overlap gate makes the error about five times larger.**
+All four sessions are anchored and committed in B, T and O, so (a) is met. Horizontal RMSE
+(`second_O_vs_B.json`, `second_T_vs_B.json`):
+
+| Session | B | T (`--track-store`) | O (`+ --track-overlap-gate 0.997`) | O tracking observations |
+|---|---|---|---|---|
+| 2012-01-08 | 0.432 m | 0.714 m | 2.212 m | 97 |
+| 2012-02-04 | 0.528 m | 1.075 m | 2.366 m | 51 |
+| 2012-02-12 | 0.424 m | 0.338 m | 4.294 m | 71 |
+| 2012-02-19 | 0.449 m | 0.434 m | 1.609 m | 99 |
+| median | 0.441 m | 0.574 m (+30%) | 2.289 m (+419%) | |
+
+(b) fails (+419%, not −10%) and (c) fails in every session (largest rise 3.87 m). Plain
+`--track-store` also does not help on these stretches (+30%, largest rise 0.55 m), as on the
+hold-out ones. The exploratory finding — far matches that lie on the stored windows are mostly
+closer to the truth — does not carry over to accepting them as observations: on new stretches the
+accepted far matches pull the session far off. Why is not diagnosed here. The
+`--track-overlap-gate` option is removed again (its code stays in commit 69870d7d); no default
+changes. Baseline anchoring alone (B) stays at 0.42–0.53 m on these stretches.
+
+### Does the store's error build up across sessions, or is it each session's own? (diagnostic, 2026-12-03)
+
+Not preregistered: a split of numbers already measured in `store_ape.json` (2026-11-30), made
+after it. `lifelong/accuracy/placement_split.py` takes each session's 3D RMSE after the one
+store-to-truth transform, subtracts the RMSE after fitting the session on its own (its shape),
+and calls the rest the placement — the part the store's placement of the session adds
+(`placement_split.json`).
+
+| Sessions | after store fit | own shape | placement |
+|---|---|---|---|
+| 0001-0005 (median) | 0.555 m | 0.490 m | 0.126 m |
+| 0015-0019 (median) | 0.779 m | 0.673 m | 0.146 m |
+
+The placement hardly grows (+0.02 m over 15 sessions); the later sessions are worse because their
+own trajectories are (+0.18 m), most of all 2012-12-01 (own fit 0.95 m) and 2012-11-16 (0.71 m).
+So the store does not build up error as sessions are added; the accuracy left to gain is in each
+session's own trajectory (or the ground truth's), which store tracking at run time did not
+improve (the checks above).
+
+### How much could re-optimizing the sessions together gain? (preregistered 2026-12-03, before the run)
+
+Re-optimizing a finished session together with the store (its own pose graph plus edges to the
+other sessions' submaps) can only pull it toward where the other sessions put the same place. If
+the sessions' errors at a place are shared (a common distortion, or the ground truth's own), it
+cannot help; if they are independent, it can, up to their average. Before building it, its
+ceiling is measured from numbers already collected (`store_ape.collect`, E's one store-to-truth
+transform). `lifelong/accuracy/consensus_ceiling.py`: for each committed submap, its horizontal
+error vector (store, aligned, minus ground truth); its place is every submap of the other sessions
+whose ground-truth position is within 3 m. Where at least 3 other sessions are there, the
+submap's error is replaced by the mean error over itself and one submap per other session (the
+nearest); elsewhere it is kept. Each session's horizontal RMSE after that is its ceiling. Also
+reported: the correlation of the error vectors between sessions at a place.
+
+- **Rule:** re-optimizing the sessions together is **worth building** when the median horizontal
+  RMSE of the twenty sessions at their ceiling is at least 25% below the current one (0.54 m), and
+  at least 60% of the submaps have a place with 3 other sessions. Otherwise it is not built: the
+  error a joint optimization could remove is too small to be worth it.
+
+**Result (2026-12-03): worth building, narrowly.** `lifelong/accuracy/consensus_ceiling.json`.
+97% of the submaps have a place with at least 3 other sessions. The median horizontal RMSE of the
+twenty sessions is 0.536 m now and 0.396 m at the ceiling (−26%, the rule needed −25%).
+
+- The worst sessions gain most: 2012-03-31 1.49 -> 0.66 m, 2012-12-01 1.03 -> 0.50 m,
+  2012-11-16 0.95 -> 0.43 m, 2012-03-25 0.76 -> 0.36 m. Sessions already near 0.4 m hardly move
+  (2012-02-18 0.39 -> 0.39 m, 2012-09-28 0.37 -> 0.37 m).
+- The error vectors of different sessions at a place are partly shared (correlation 0.32 in x,
+  0.42 in y), and the ceiling bottoms out at 0.33-0.44 m: that part is common to all sessions (a
+  distortion every session has, or the ground truth's own) and no joint optimization removes it.
+- It is a ceiling: a joint optimization sees the other sessions through registration, not through
+  their ground truth, and moves a session as a whole pose graph, not submap by submap.
+
+### Re-optimizing each session against the others, after the fact (preregistered 2026-12-03, before the run)
+
+`lifelong/accuracy/reopt_loo.py`, offline, on store E as committed. For each session s, leave
+one out: every third of its submaps (the stored keyframe window, the session's body frame) is
+registered from its placed store pose against each of the other 19 sessions on its own (one
+`_core.StoreRelocalizer` per session; the same registration as startup relocalization and
+tracking). A registration is kept when it lands within 1.0 m and 3° of the placed pose. Each kept
+one is an absolute pose observation of that submap (Huber, information 2000, the tracking
+graph's); `optimize_tracking` then re-optimizes all of s's submap poses (its placed poses as the
+chain, 3 adjacent constraints each) with the other sessions held where they are. Every session is
+re-optimized against the original placements of the others (no iteration). The re-optimized
+submaps are scored as in `store_ape.py`, with E's one store-to-truth transform fitted before
+(unchanged).
+
+- **Rule:** re-optimizing **improves the store** when (a) every session gets at least 30 kept
+  observations; (b) the median horizontal RMSE of the twenty sessions is at least 10% below the
+  current 0.536 m; (c) no session's horizontal RMSE rises by more than 0.10 m. Anything else does
+  not hold; the result is reported whatever it is and changes no default. As context: the ceiling
+  above (0.396 m) and the error after refitting the store-to-truth transform.
+
+**Result (2026-12-03): holds.** `lifelong/accuracy/reopt_loo.json`. Every session got at least
+534 kept observations (2012-03-31; 712-1694 for the others), (a) is met. The median horizontal
+RMSE of the twenty sessions goes from 0.536 m to 0.437 m (−18.5%, (b) needed −10%); the largest
+rise is 0.066 m (2012-09-28, 0.374 -> 0.440 m; also 2012-02-18 0.395 -> 0.456 m), within (c)'s
+0.10 m. With the store-to-truth transform refitted after, the median is 0.417 m; the ceiling was
+0.396 m.
+
+| Session | before | after | Session | before | after |
+|---|---|---|---|---|---|
+| 2012-01-15 | 0.475 | 0.416 | 2012-05-26 | 0.573 | 0.311 |
+| 2012-01-22 | 0.426 | 0.351 | 2012-06-15 | 0.457 | 0.377 |
+| 2012-02-02 | 0.646 | 0.458 | 2012-08-04 | 0.594 | 0.436 |
+| 2012-02-05 | 0.491 | 0.361 | 2012-08-20 | 0.500 | 0.466 |
+| 2012-02-18 | 0.395 | 0.456 | 2012-09-28 | 0.374 | 0.440 |
+| 2012-03-17 | 0.617 | 0.438 | 2012-10-28 | 0.385 | 0.378 |
+| 2012-03-25 | 0.761 | 0.458 | 2012-11-04 | 0.493 | 0.415 |
+| 2012-03-31 | 1.492 | 1.362 | 2012-11-16 | 0.946 | 0.640 |
+| 2012-05-11 | 0.459 | 0.393 | 2012-11-17 | 0.600 | 0.381 |
+| | | | 2012-12-01 | 1.026 | 0.865 |
+| | | | 2013-02-23 | 0.706 | 0.510 |
+
+Seventeen of twenty improve. The two worst sessions improve least (2012-03-31 and 2012-12-01,
+the fewest kept observations: their errors exceed the 1.0 m acceptance in places). Limits: it was
+measured on store E, the store its ceiling was measured on (nothing was tuned after the ceiling);
+each session was re-optimized against the others' original placements, so the twenty results are
+not one consistent store; and the run is offline (about 70 min on 4 cores for twenty sessions).
+
+### Re-optimizing a new session against the store, on new stretches (preregistered 2026-12-03, before the run)
+
+The check above re-optimized store E's own sessions. Here the same method (`reopt_loo.py`'s
+per-session step, unchanged: every third submap, each stored session on its own, kept within
+1.0 m and 3°, `optimize_tracking`) re-optimizes a new session against E's twenty: the four second
+stretches (2012-01-08, 2012-02-04, 2012-02-12, 2012-02-19) as committed by the baseline arm B of
+"Store tracking with an overlap gate, on new stretches" (`accuracy/second_B/<day>/E`, session
+0020). `lifelong/accuracy/reopt_new.py` scores them as `holdout_compare.py` does (E's one
+store-to-truth transform), before and after.
+
+- **Rule:** re-optimizing a new session **improves it** when (a) at least 3 of the 4 get at least
+  30 kept observations; (b) their median horizontal RMSE after is at least 10% below before (B:
+  0.441 m); (c) no session's horizontal RMSE rises by more than 0.10 m. Anything else does not
+  hold; the result is reported whatever it is.
+
+**Result (2026-12-03): does not hold — no harm, but too little gain.** `reopt_new.json`. All four
+get enough observations (411-823). Horizontal RMSE: 2012-01-08 0.432 -> 0.392 m, 2012-02-04
+0.528 -> 0.529 m, 2012-02-12 0.424 -> 0.332 m, 2012-02-19 0.449 -> 0.447 m; median 0.441 ->
+0.419 m (−4.8%, (b) needed −10%); largest rise 0.001 m. These four were already near the floor
+the sessions share (0.33-0.44 m at the ceiling above), where E's own sessions also hardly moved
+(2012-02-18, 2012-09-28, 2012-10-28); E's gains came from sessions at 0.57-0.95 m. So it is not
+confirmed on new data: on sessions that start near half a metre it neither helps nor harms, and
+whether it helps a new session that starts far off has not been tested on data not seen before.
+
+### Re-optimizing sessions at the second site, against ground truth (preregistered 2026-12-03, before the ground truth is read)
+
+On NCLT, re-optimizing a session against the others (`reopt_loo.py`) lowered store E's median
+horizontal RMSE by 18.5%, its gains all from sessions far off (0.57-0.95 m), and on four new
+NCLT sessions that started near 0.44 m it neither helped nor harmed. Sessions far off on data not
+seen before are needed. The Christ Church store of "Height comparison that keeps stacked levels
+apart" (`spires/christ_church_levels/store`, six sessions: 2024-03-18-christ-church-01 to 04,
+2024-03-20-christ-church-05 and 06, Oxford Spires, CC BY-NC-SA 4.0) was built with no ground
+truth read, and the method has not seen it. Oxford Spires gives each sequence a ground-truth
+trajectory (`processed/trajectory/gt-tum.txt`, from the site's terrestrial laser scan, one frame
+per site).
+
+- **Scoring** (`oxford/spires_ape.py`): each committed submap's stamp from the session's
+  `submaps.bin`, its store-frame position as export places it (`height_check.submap_poses`), the
+  ground truth interpolated at the stamp (submaps outside it are left out); one rigid transform
+  from the store frame to the ground truth fitted to all six sessions; each session's horizontal
+  RMSE after it.
+- **Method** (`oxford/spires_reopt.py`): `reopt_loo.py`'s per-session step, unchanged (every
+  third submap against each other session on its own, kept within 1.0 m and 3°,
+  `optimize_tracking`), for each of the six against the other five; scored before and after with
+  the transform fitted before.
+- **Rule:** a session is **far off** when its horizontal RMSE before is at least 0.50 m.
+  Re-optimizing **helps sessions far off on new data** when (a) at least one session is far off
+  and every far-off session gets at least 30 kept observations; (b) the far-off sessions' median
+  horizontal RMSE after is at least 10% below before; (c) no session (far off or not) rises by
+  more than 0.10 m. If no session is far off, the check cannot be made and is reported as such.
+  Anything else does not hold; the result is reported whatever it is.
+
+**Amendment (2026-12-03, before any session is scored).** Oxford Spires publishes `gt-tum.txt`
+for only three of the six: christ-church-02, 03 and 05 (01, 04 and 06 have none; only each
+file's first line was seen, to check the download). So: all six are still re-optimized as above
+(each against the other five), but only 02, 03 and 05 are scored, with the store-to-truth
+transform fitted on those three; (a)-(c) apply to them. Nothing else changes.
+
+**Result (2026-12-03): cannot be made — no session is far off.** `oxford/christ_church/spires_reopt.json`.
+The three scored sessions are already within 0.08 m of the ground truth horizontally:
+
+| Session | kept observations | before | after |
+|---|---|---|---|
+| christ-church-02 | 372 | 0.077 m | 0.075 m |
+| christ-church-03 | 167 | 0.025 m | 0.055 m |
+| christ-church-05 | 391 | 0.072 m | 0.075 m |
+
+No session reaches 0.50 m, so (a) fails for want of a far-off session and the rule cannot decide.
+On these accurate sessions the re-optimization changes little (largest rise 0.03 m, 03; the
+median registration offset to the other sessions is 0.08-0.13 m). Two things follow, neither
+measured beyond this: at this site the store is an order of magnitude more accurate than store
+E on NCLT (0.03-0.08 m against 0.37-1.49 m), with the same pipeline and defaults; and NCLT's floor
+of 0.33-0.44 m that no session goes below may be as much the NCLT ground truth's (RTK GPS and
+LiDAR scan matching) or the Segway rig's as the store's. Whether re-optimizing helps a far-off
+new session is still not confirmed on data not seen before.
+
+### Re-optimizing far-off new sessions (preregistered 2026-12-03, before the run)
+
+Re-optimizing against the other sessions has helped only store E's own far-off sessions; new
+sessions far off have not been available. The tracking arms of "Store tracking with an overlap
+gate, on new stretches" left eight: the four second stretches as committed with `--track-store`
+(arm T, `accuracy/second_T/<day>/E`, session 0020: 0.714, 1.075, 0.338, 0.434 m horizontal RMSE)
+and with `--track-store --track-overlap-gate 0.997` (arm O, `second_O`: 2.212, 2.366, 4.294,
+1.609 m). They are far off because a tracking option pulled them off, not by their own drift, so
+they test recovery from a wrong placement, not from odometry drift. The method is unchanged
+(`reopt_new.py`, the per-session step of `reopt_loo.py`: every third submap against each of E's
+twenty sessions on its own, kept within 1.0 m and 3° of the placed pose, `optimize_tracking`), as
+is the scoring (E's one store-to-truth transform). `lifelong/accuracy/reopt_far.py` runs both arms
+and applies the rule.
+
+- **Rule** (as at the second site): a session is **far off** when its horizontal RMSE before is at
+  least 0.50 m (here: T 2012-01-08 and 2012-02-04, all four of O; six). Re-optimizing **recovers
+  far-off new sessions** when (a) every far-off session gets at least 30 kept observations; (b)
+  their median horizontal RMSE after is at least 10% below before; (c) no session of the eight
+  rises by more than 0.10 m. Anything else does not hold; the result is reported whatever it is.
+  Expected limit, stated before the run: the 1.0 m acceptance may keep few registrations where a
+  session is metres off (arm O).
+
+**Result (2026-12-04): does not hold — four far-off sessions recover, two get worse.**
+`reopt_far.json` (and `reopt_far_second_T.json`, `reopt_far_second_O.json`). (a) is met (at
+least 247 kept observations each). Horizontal RMSE before -> after:
+
+| Arm | Session | kept | before | after |
+|---|---|---|---|---|
+| T | 2012-01-08 | 683 | 0.714 m | 0.715 m |
+| T | 2012-02-04 | 295 | 1.075 m | 0.582 m |
+| T | 2012-02-12 | 747 | 0.338 m | 0.342 m |
+| T | 2012-02-19 | 586 | 0.434 m | 0.412 m |
+| O | 2012-01-08 | 425 | 2.212 m | 0.603 m |
+| O | 2012-02-04 | 247 | 2.366 m | 0.735 m |
+| O | 2012-02-12 | 292 | 4.294 m | 4.996 m |
+| O | 2012-02-19 | 430 | 1.609 m | 1.957 m |
+
+The six far-off sessions' median goes from 1.910 to 0.725 m (−62%, (b) is met), but (c) fails:
+O 2012-02-12 rises by 0.70 m and O 2012-02-19 by 0.35 m. Where a session is metres off, the
+registrations kept within 1.0 m of its wrong placement agree with that placement (median offset
+0.12-0.15 m) and can hold it there or pull it further off; where it is off by a smooth amount, they
+pull it back (O 2012-01-08 and 2012-02-04 to 0.60-0.74 m, near the NCLT floor). Not examined
+further; nothing was tuned. So re-optimizing can recover a far-off new session, but not safely:
+it also made two worse, and it stays an analysis script.
+
+### Is NCLT's 0.4 m floor the ground truth's? (preregistered 2026-12-07, before the RTK data is read)
+
+Store E's sessions do not get below 0.33-0.44 m horizontal RMSE against the NCLT ground truth,
+even at the consensus ceiling, while the same pipeline is within 0.03-0.08 m of Oxford Spires'
+ground truth. NCLT's ground truth is itself an estimate (a SLAM solution with RTK GPS). This
+measures the store, and the ground truth, against a third reference: NCLT's own RTK GPS
+(`sensor_data/<day>_sen.tar.gz`: `gps_rtk.csv` — utime, mode, satellites, latitude, longitude,
+altitude, as in the NCLT development kit — and `gps_rtk_err.csv` — utime, error).
+
+`lifelong/accuracy/rtk_floor.py`:
+
+- RTK samples are kept when `gps_rtk_err.csv`'s error at that utime is at most 0.10 and the mode
+  is not 0; latitude and longitude become local metres as in the development kit (radians if
+  their magnitude is below 2π, else degrees). A submap gets an RTK position interpolated between
+  two kept samples at most 1.1 s apart around its stamp.
+- For store E's twenty sessions (`store_ape.collect`, plus each submap's stamp and heading), on
+  the submaps with an RTK position, three comparisons, each with one rigid transform fitted over
+  all sessions plus one antenna offset in the body frame (alternating least squares, both
+  fitted the same way for the store and for the ground truth): (a) store against RTK; (b) ground
+  truth against RTK; (c) store against ground truth (the earlier measure, on the same submaps).
+  Per session horizontal RMSE; medians over the sessions.
+- **Rule:** with at least 10 sessions of at least 100 submaps with RTK: the floor is **the ground
+  truth's** when (b) ≥ 0.25 m and (a) ≤ (c) − 0.10 m; it is **the store's** when (b) ≤ 0.15 m and
+  (a) ≥ (c) − 0.05 m; otherwise the check does not decide. With too few sessions it does not
+  decide either. The result is reported whatever it is, with the RTK error and mode distributions.
+
+**Amendment (2026-12-07, before the RTK data is read).** NCLT's ground truth and the RTK local
+coordinates are north-east, the store's are x-y: in 2D one is the other's mirror image. Every 2D
+fit above therefore also tries the mirrored reference and keeps the better fit (`rtk_floor.fit`);
+(c) uses the same fit without an antenna offset. Nothing else changes.
+
+**Result (2026-12-07): does not decide — NCLT's RTK GPS is too coarse to be a reference.**
+`rtk_floor.json`. (A first run stopped on a session where no RTK sample passed the filter; that
+empty case was fixed, nothing else.) Of 9,033-16,828 RTK samples per session, 0-127 have an
+estimated error of at most 0.10; the median estimated error is 1.1-3.1 (0.35-1.3 at the 10th
+percentile) where the file has finite values, and seven sessions have none. The modes are 2 and 3
+(no value marks a fixed RTK solution). No session has 100 submaps with a kept RTK position (at
+most 4), so no comparison was made. Whether the 0.4 m floor is the ground truth's or the store's
+cannot be told from NCLT's own sensors: its RTK GPS is a metre-level reference, coarser than the
+floor it would have to resolve.
+
+### A height offset for updates that overlap the store briefly (preregistered 2026-12-07, before the runs)
+
+At the second site, Bodleian 02 anchored 27 s before its end, overlapped the store at 15 submaps
+(the tilt and height-profile fits need 20) and went in 0.43 m above the store (median height
+difference). Bodleian has no ground truth for its first session, so how far off it is cannot be
+measured. Candidate: when an anchored update has 10-19 compared submaps, shift it by minus their
+median height difference (a constant offset only). It came from Bodleian, so it is checked on
+other Oxford Spires sites, with ground truth for the first session and the updates, not used by
+the live store before:
+
+- **Keble College:** 2024-03-12-keble-college-02 starts the store, then 03, 04, 05.
+- **Observatory Quarter:** 2024-03-13-observatory-quarter-01, then 02 (02 was the converter's
+  smoke run).
+- **Blenheim Palace:** 2024-03-14-blenheim-palace-01, then 02, 05.
+
+Runs: `oxford/short_overlap_chain.sh`, as `oxford_chain.sh` (every second point, `live` defaults,
+updates with `--relocalize-anywhere --detect-changes`) with the repository's modules
+(`with_module.py`). Scoring: `oxford/short_overlap_eval.py` — `spires_ape.collect`, one rigid
+transform from the store frame to the ground truth fitted on each site's first session only, and
+each update's horizontal and vertical RMSE; for an update in the band (10-19 compared submaps, no
+height fit applied), its vertical RMSE again after the shift by minus its median height
+difference (`store_height_check.median_dz_m`).
+
+- **Rule:** the offset **helps** when (a) at least 2 updates fall in the band; (b) their median
+  vertical RMSE after the shift is at least 20% below before; (c) none of them rises by more than
+  0.05 m. With fewer than 2 in the band the check does not decide. Anything else does not hold.
+  Every update's numbers are reported whatever the result.
+
+**Result (2026-12-07): does not decide — no update fell in the band.** `oxford/short_overlap/`.
+All eight updates ran; seven anchored and were committed, and the first sessions fit their ground
+truth within 0.05 m horizontally and 0.03 m vertically (the store-to-truth transform). Compared
+submaps: Keble 03 38, 05 154; Observatory 02 88; Blenheim 02 16, 05 64. Blenheim 02 is the only
+one with 10-19, but its tilt fit had already run (on exactly 20 submaps before its outlier trim),
+so it is not in the band as defined. Keble 04 never anchored; it was kept in its own frame (21.98 m
+horizontal RMSE against the site's truth), and `store export` then stops ("sessions mapped in their
+own frames; pass stack_sessions=True").
+
+| Update | compared | horizontal | vertical |
+|---|---|---|---|
+| Keble 03 | 38 | 0.051 m | 0.138 m |
+| Keble 05 | 154 | 0.037 m | 0.095 m |
+| Observatory 02 | 88 | 0.051 m | 0.250 m |
+| Blenheim 02 | 16 (20 for the tilt) | 0.305 m | 1.572 m |
+| Blenheim 05 | 64 | 0.231 m | 0.946 m |
+
+**Diagnostic (after the result, not preregistered): the height corrections themselves.**
+`oxford/short_overlap_uncorrected.py` scores each update at its anchor transform before the tilt
+and the height profile (`store_from_session_uncorrected`, without `store_submap_poses.npy`).
+Vertical RMSE without -> with the corrections: Keble 03 0.065 -> 0.138 m, Keble 05 0.205 ->
+0.095 m, Observatory 02 0.302 -> 0.250 m, Blenheim 02 **0.158 -> 1.572 m**, Blenheim 05 1.536 ->
+0.946 m. Blenheim 02's tilt was fitted on 20 submaps and turned the session by 3.25° in roll; over
+the rest of the session, away from the overlap, that put it a metre and a half off. With a short
+overlap the tilt fit can do much more harm than the offset it removes; the 20-submap minimum does
+not prevent it. This was found on these data, so any guard (a larger minimum, a bound on the
+angle, or an offset only for short overlaps) needs a check on data not used here.
+
+### Only a height offset when the overlap is short (preregistered 2026-12-07, before the runs)
+
+From the diagnostic above: a tilt fitted on a short overlap can put a session far off (Blenheim
+02, 20 submaps, 3.25° roll, 0.16 -> 1.57 m vertical), while on long overlaps the corrections helped
+(64-154 submaps). Candidate guard: with fewer than **50** compared submaps (at the anchor transform,
+before any correction), fit no tilt and no height profile; shift the session by minus the median
+height difference only (from 10 compared submaps; fewer: nothing). With 50 or more, the current
+corrections stay. The 50 and the guard came from the five updates above, so it is checked on site
+chains not run before: **Christ Church** 02 -> 03 -> 05 (2024-03-18-christ-church-02, 03,
+2024-03-20-christ-church-05), **Keble** 03 -> 02 -> 05, **Blenheim** 05 -> 01 -> 02,
+**Observatory** 02 -> 01 — every session with ground truth, the first of each chain as the
+reference. The Keble, Blenheim and Observatory sequences were seen in the diagnostic in other
+orders; Christ Church's heights were not.
+
+- **Runs:** `short_overlap_chain.sh` with the sites `christ_church2`, `keble2`, `blenheim2`,
+  `observatory2` (as before; the current corrections run, unchanged).
+- **Scoring** (`oxford/guard_eval.py`): the store-to-truth transform fitted on each chain's first
+  session; for each update, its positions at the anchor transform (`store_from_session_uncorrected`,
+  without `store_submap_poses.npy`) compared with the stored sessions as committed before it
+  (`height_check.height_differences`): the number compared and their median. The guard's variant
+  is computed offline from these; the current variant is the session as committed.
+- **Rule:** the guard **helps** when, over the updates with 10-49 compared submaps, (a) there are
+  at least 2; (b) their median vertical RMSE with the guard is at least 20% below the current one;
+  (c) none rises by more than 0.05 m. Fewer than 2: the check does not decide. Anything else does
+  not hold. Every update is reported.
+
+**Result (2026-12-07): holds.** `oxford/guard/guard.json`. All seven updates anchored and were
+committed. (A first scoring skipped Blenheim 01: with 18 compared submaps no correction had run,
+so the store has no `store_from_session_uncorrected`; the anchor transform is then the committed
+one, and the scorer was fixed to use it. Nothing else changed.) Three updates have 10-49 compared
+submaps at the anchor transform:
+
+| Update | compared | vertical, current | vertical, guard |
+|---|---|---|---|
+| Christ Church 03 | 42 | 0.127 m | 0.058 m |
+| Keble 02 | 32 | 0.674 m | 0.126 m |
+| Blenheim 01 | 18 | 0.031 m | 0.025 m |
+
+(a) 3 in the band; (b) median 0.127 -> 0.058 m (−54%); (c) none rises (largest change −0.006 m).
+The other four (85-156 compared) keep the current corrections: Christ Church 05 0.242 m, Keble 05
+0.393 m, Blenheim 02 0.148 m, Observatory 01 0.211 m vertical. Horizontal RMSE of all seven:
+0.03-0.12 m. So on chains not run before, replacing the tilt and profile by a constant offset
+below 50 compared submaps lowered the vertical error where it applied and raised it nowhere. The
+guard is not in `live` yet; the threshold of 50 came from the earlier diagnostic and was not
+varied.
+
+**In `live` (2026-12-10).** `height_check.correct` now fits through `fit_correction`: at least
+SHORT_OVERLAP (50) compared submaps, the tilt as before; MIN_OFFSET (10) to 49, a height offset
+only (minus their median height difference; `store_tilt_correction.offset_only`); fewer, nothing.
+`height_check.profile` fits no profile below 50 (`store_height_profile.short_overlap`). Updates
+with 50 or more compared submaps are corrected as before; in NCLT store E every update with a
+recorded tilt fit compared 177-393 submaps (0001 has no record), so it would not change there; it
+was not re-run.

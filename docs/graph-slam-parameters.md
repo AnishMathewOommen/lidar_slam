@@ -35,6 +35,7 @@ the header, then run the script; a test fails while the page is out of date.
 | `loop_overlap_max_distance_m` | `double` | `0.5` |  |
 | `loop_max_drift_ratio` | `double` | `0.0` | If above 0, rejects a loop that moves the query submap by more than loop_max_drift_offset_m + this x the distance travelled between the two submaps. |
 | `loop_max_drift_offset_m` | `double` | `0.5` | Constant term (m) of the drift check (loop_max_drift_ratio). |
+| `loop_min_translation_information_ratio` | `double` | `0.0` | If above 0, rejects a loop whose registration constrains its weakest translation direction less than this fraction of its strongest (loop_verifier GateConfig, the degeneracy gate). |
 | `loop_max_translation_delta_descriptor` | `double` | `-1.0` |  |
 | `loop_max_rotation_delta_deg_descriptor` | `double` | `-1.0` |  |
 
@@ -155,6 +156,8 @@ the header, then run the script; a test fails while the page is out of date.
 | `map_grid_size_y` | `double` | `20.0` |  |
 | `map_leaf_size` | `double` | `0.2` | Voxel size (m) the saved map is downsampled to. |
 | `map_save_points_per_pass` | `int` | `2000000` | The saved map is downsampled from the submap clouds in passes of at most this many points, without assembling the whole map (map_saver::voxelGridFilterStreamed). 0: assemble it and downsample it with one VoxelGrid, as before Phase 4. Not used when the map is also published or the dynamic object filter is on (both need the whole map). |
+| `map_export_formats` | `std::string` | `""` | Extra formats of the saved map besides map.pcd: comma-separated las, laz, ply (map.las / map.laz / map.ply next to map.pcd). Empty: PCD only. |
+| `map_export_las_scale` | `double` | `0.001` | LAS/LAZ coordinate quantum (m). |
 
 ## Optional absolute and inertial constraints
 
@@ -190,6 +193,8 @@ the header, then run the script; a test fails while the page is out of date.
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `use_odom_input` | `bool` | `false` |  |
+| `publish_map_to_odom_tf` | `bool` | `false` | Broadcast TF map -> (the odometry's frame): the latest optimized submap pose times the inverse of its odometry pose, identity until the first optimization, at this rate [Hz]. |
+| `map_to_odom_tf_rate` | `double` | `20.0` |  |
 | `submap_distance_threshold` | `double` | `1.5` | Odometry input (use_odom_input): a scan becomes a new submap once the odometry has moved this far (m) from the last submap. |
 | `odom_cloud_sync_queue_size` | `int` | `100` | Odometry input: queue size of the odometry/cloud synchronizer and history depth of both subscriptions. |
 | `odom_cloud_sync_use_exact_time` | `bool` | `false` | Odometry input: pair odometry and cloud only by identical stamps (ExactTime); false: ApproximateTime. |
@@ -198,4 +203,4 @@ the header, then run the script; a test fails while the page is out of date.
 | `degeneracy_diagnostics_csv_path` | `std::string` | `""` |  |
 | `save_degeneracy_report` | `bool` | `false` |  |
 
-159 parameters.
+164 parameters.

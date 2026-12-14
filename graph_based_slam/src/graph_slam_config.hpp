@@ -97,6 +97,9 @@ struct GraphSlamConfig
   double loop_max_drift_ratio_ {0.0};
   // Constant term (m) of the drift check (loop_max_drift_ratio).
   double loop_max_drift_offset_m_ {0.5};
+  // If above 0, rejects a loop whose registration constrains its weakest translation direction
+  // less than this fraction of its strongest (loop_verifier GateConfig, the degeneracy gate).
+  double loop_min_translation_information_ratio_ {0.0};
   double loop_max_translation_delta_descriptor_ {-1.0};
   double loop_max_rotation_delta_deg_descriptor_ {-1.0};
 
@@ -250,6 +253,11 @@ struct GraphSlamConfig
   // downsample it with one VoxelGrid, as before Phase 4. Not used when the map is also published
   // or the dynamic object filter is on (both need the whole map).
   int map_save_points_per_pass_ {2000000};
+  // Extra formats of the saved map besides map.pcd: comma-separated las, laz, ply
+  // (map.las / map.laz / map.ply next to map.pcd). Empty: PCD only.
+  std::string map_export_formats_;
+  // LAS/LAZ coordinate quantum (m).
+  double map_export_las_scale_ {0.001};
 
   // Optional absolute and inertial constraints.
   bool use_gnss_ {false};
@@ -294,6 +302,10 @@ struct GraphSlamConfig
 
   // Direct odometry input and diagnostics.
   bool use_odom_input_ {false};
+  // Broadcast TF map -> (the odometry's frame): the latest optimized submap pose times the
+  // inverse of its odometry pose, identity until the first optimization, at this rate [Hz].
+  bool publish_map_to_odom_tf_ {false};
+  double map_to_odom_tf_rate_ {20.0};
   // Odometry input (use_odom_input): a scan becomes a new submap once the odometry has moved this
   // far (m) from the last submap.
   double submap_distance_threshold_ {1.5};

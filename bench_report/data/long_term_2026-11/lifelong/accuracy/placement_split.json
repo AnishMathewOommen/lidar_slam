@@ -1,0 +1,152 @@
+{
+ "sessions": [
+  {
+   "session": "0000",
+   "day": "2012-01-15",
+   "store_fit_rmse_m": 0.5596,
+   "own_fit_rmse_m": 0.3747,
+   "placement_m": 0.1849
+  },
+  {
+   "session": "0001",
+   "day": "2012-01-22",
+   "store_fit_rmse_m": 0.4796,
+   "own_fit_rmse_m": 0.3486,
+   "placement_m": 0.131
+  },
+  {
+   "session": "0002",
+   "day": "2012-02-02",
+   "store_fit_rmse_m": 0.7009,
+   "own_fit_rmse_m": 0.6292,
+   "placement_m": 0.0717
+  },
+  {
+   "session": "0003",
+   "day": "2012-02-05",
+   "store_fit_rmse_m": 0.5548,
+   "own_fit_rmse_m": 0.4285,
+   "placement_m": 0.1263
+  },
+  {
+   "session": "0004",
+   "day": "2012-02-18",
+   "store_fit_rmse_m": 0.5369,
+   "own_fit_rmse_m": 0.4898,
+   "placement_m": 0.0471
+  },
+  {
+   "session": "0005",
+   "day": "2012-03-17",
+   "store_fit_rmse_m": 0.6824,
+   "own_fit_rmse_m": 0.5098,
+   "placement_m": 0.1726
+  },
+  {
+   "session": "0006",
+   "day": "2012-03-25",
+   "store_fit_rmse_m": 0.8206,
+   "own_fit_rmse_m": 0.6768,
+   "placement_m": 0.1438
+  },
+  {
+   "session": "0007",
+   "day": "2012-03-31",
+   "store_fit_rmse_m": 1.5606,
+   "own_fit_rmse_m": 0.8456,
+   "placement_m": 0.715
+  },
+  {
+   "session": "0008",
+   "day": "2012-05-11",
+   "store_fit_rmse_m": 0.5472,
+   "own_fit_rmse_m": 0.513,
+   "placement_m": 0.0342
+  },
+  {
+   "session": "0009",
+   "day": "2012-05-26",
+   "store_fit_rmse_m": 0.6164,
+   "own_fit_rmse_m": 0.3282,
+   "placement_m": 0.2882
+  },
+  {
+   "session": "0010",
+   "day": "2012-06-15",
+   "store_fit_rmse_m": 0.5443,
+   "own_fit_rmse_m": 0.4778,
+   "placement_m": 0.0665
+  },
+  {
+   "session": "0011",
+   "day": "2012-08-04",
+   "store_fit_rmse_m": 0.667,
+   "own_fit_rmse_m": 0.5971,
+   "placement_m": 0.0699
+  },
+  {
+   "session": "0012",
+   "day": "2012-08-20",
+   "store_fit_rmse_m": 0.603,
+   "own_fit_rmse_m": 0.5173,
+   "placement_m": 0.0857
+  },
+  {
+   "session": "0013",
+   "day": "2012-09-28",
+   "store_fit_rmse_m": 0.4656,
+   "own_fit_rmse_m": 0.4488,
+   "placement_m": 0.0168
+  },
+  {
+   "session": "0014",
+   "day": "2012-10-28",
+   "store_fit_rmse_m": 0.4869,
+   "own_fit_rmse_m": 0.4546,
+   "placement_m": 0.0323
+  },
+  {
+   "session": "0015",
+   "day": "2012-11-04",
+   "store_fit_rmse_m": 0.5774,
+   "own_fit_rmse_m": 0.4628,
+   "placement_m": 0.1146
+  },
+  {
+   "session": "0016",
+   "day": "2012-11-16",
+   "store_fit_rmse_m": 0.9999,
+   "own_fit_rmse_m": 0.7054,
+   "placement_m": 0.2945
+  },
+  {
+   "session": "0017",
+   "day": "2012-11-17",
+   "store_fit_rmse_m": 0.6492,
+   "own_fit_rmse_m": 0.4031,
+   "placement_m": 0.2461
+  },
+  {
+   "session": "0018",
+   "day": "2012-12-01",
+   "store_fit_rmse_m": 1.0908,
+   "own_fit_rmse_m": 0.9452,
+   "placement_m": 0.1456
+  },
+  {
+   "session": "0019",
+   "day": "2013-02-23",
+   "store_fit_rmse_m": 0.7793,
+   "own_fit_rmse_m": 0.6727,
+   "placement_m": 0.1066
+  }
+ ],
+ "summary": {
+  "store_fit_rmse_m_0001_0005": 0.5548,
+  "store_fit_rmse_m_0015_0019": 0.7793,
+  "own_fit_rmse_m_0001_0005": 0.4898,
+  "own_fit_rmse_m_0015_0019": 0.6727,
+  "placement_m_0001_0005": 0.1263,
+  "placement_m_0015_0019": 0.1456
+ }
+}
