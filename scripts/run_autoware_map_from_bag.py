@@ -1226,7 +1226,7 @@ def maybe_verify_map(output_dir: Path, enabled: bool) -> None:
 
     verify_log_path = output_dir / 'verify_autoware_map.log'
     verify_command = [
-        'python3',
+        sys.executable,
         str(SCRIPT_DIR / 'verify_autoware_map.py'),
         str(pointcloud_map_dir),
     ]

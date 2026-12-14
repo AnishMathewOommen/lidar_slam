@@ -2207,6 +2207,28 @@ def test_core_engine_maps_a_livox_custom_msg_bag_with_the_livox_preset(tmp_path:
         module.build_execution_plan(profile_id=None, engine='ros2', **common)
 
 
+def test_map_verification_runs_with_the_runner_interpreter(monkeypatch, tmp_path: Path):
+    """The map verifier runs with the interpreter that runs the product."""
+    # It needs PyYAML, which the python3 on PATH may lack (pipx, a venv not activated),
+    # as the other steps already do.
+    module = _load_module()
+    (tmp_path / 'pointcloud_map').mkdir()
+    commands = []
+
+    def fake_run(command, **kwargs):
+        commands.append(command)
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(module.subprocess, 'run', fake_run)
+    module.maybe_verify_map(tmp_path, enabled=True)
+
+    assert commands == [[
+        sys.executable,
+        str(REPO_ROOT / 'scripts' / 'verify_autoware_map.py'),
+        str(tmp_path / 'pointcloud_map'),
+    ]]
+
+
 def test_auto_engine_prefers_ros2_and_falls_back_to_the_core(monkeypatch):
     module = _load_module()
     monkeypatch.setattr(module, 'core_engine_status', lambda: (True, 'lidarslam test'))
