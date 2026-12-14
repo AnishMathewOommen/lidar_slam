@@ -36,7 +36,9 @@
 //   in:  {tool: 'las', points (as saved; transferred), placed (the saved frame) | null}
 //   out: {bytes (LAS 1.2, each point classed), counts, trees}         (classify.js, poles.js)
 //   in:  {tool: 'poles', revision, placed, title}
-//   out: {items: [{kind, x, y, z (map frame), height, width}], csv (saved frame)}   poles and trees (poles.js)
+//   out: {items: [{kind, x, y, z (map frame), height, width, dbh, dbhArc, lean, leanAzimuth,
+//         crownBase, crownDiameter, crownArea, crownVolume}], csv (saved frame)}
+//                                            poles and trees, and their sizes (poles.js, tree_structure.js)
 //   in:  {tool: 'merge', points (this map as saved, map frame; transferred), transform, threshold}
 //   out: {points (merged, map frame), fromSecond}                     the two maps as one (map_diff.js)
 //   or {error} for any.
@@ -47,7 +49,8 @@ import { horizontalSlice, sectionDxf, sectionSvg, thinCells, verticalSection } f
 import { changeObjects, compareMaps, compose, diffCsv, diffPly, mergeMaps, objectsCsv, transformCloud } from './map_diff.js';
 import { measureVolume, thicknessRange, volumeCsv, volumeSvg } from './volume.js';
 import { classifyPoints } from './classify.js';
-import { classTrees, findPoles, polesCsv } from './poles.js';
+import { classTrees, findPoles, growCrowns, polesCsv } from './poles.js';
+import { measureAll } from './tree_structure.js';
 import { encodeLas } from './map_export.js';
 import { readIfc } from './ifc_read.js';
 import { compareDesign, designCsv, designPly, designSummary } from './design_diff.js';
@@ -241,12 +244,19 @@ function mapFrame(points, placed) {
   return out;
 }
 
-// Poles and trees, found about a local origin (a far opened map) and moved back; the CSV in the
-// saved frame.
+// Poles and trees, found about a local origin (a far opened map) and moved back, with their sizes
+// (each one's points: the stem, and a tree's crown grown about it, the ground and walls left out);
+// the CSV in the saved frame.
 function poles(data) {
   const map = keptMap(data.revision);
   const { points, ox, oy } = aboutLocalOrigin(map.points);
-  const items = findPoles(points).items.map((it) => ({ ...it, x: it.x + ox, y: it.y + oy }));
+  const classified = classifyPoints(points);
+  const found = findPoles(points, { classified, members: true }).items;
+  const sizes = measureAll(points, found, growCrowns(points, classified, found), classified);
+  const items = found.map(({ members, ...it }, k) => {
+    const { stemX, stemY, dbhRms, ...size } = sizes[k];
+    return { ...it, ...size, x: it.x + ox, y: it.y + oy };
+  });
   return { items, csv: polesCsv(items, { T: data.placed, frame: data.placed ? 'saved (georeferenced)' : 'map', title: data.title || '' }) };
 }
 

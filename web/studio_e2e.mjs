@@ -172,8 +172,9 @@ await step('measure', async () => {
   await enabled('poles-csv');
   const poles = utf8((await save('poles-csv', 'poles_trees.csv')).bytes).trim().split('\n');
   const kinds = poles.slice(3).map((l) => l.split(',')[1]);
-  check(poles[2] === 'id,kind,x,y,ground_z,height,stem_width' && kinds.includes('pole') && kinds.includes('tree'),
-    `poles and trees: ${await text('poles-note')}`);
+  const dbh = poles.slice(3).filter((l) => l.split(',')[7] !== '').length;
+  check(poles[2].startsWith('id,kind,x,y,ground_z,height,stem_width,dbh_cm') && kinds.includes('pole') && kinds.includes('tree') && dbh > 0,
+    `poles and trees, ${dbh} with a diameter: ${await text('poles-note')}`);
   await page.click('#poles-list li:first-child span');
   check((await page.$$('#poles-list li.selected')).length === 1, 'the tallest one looked at');
   await page.click('#quality-run');

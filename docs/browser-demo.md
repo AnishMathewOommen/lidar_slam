@@ -556,7 +556,8 @@ in a fresh page.
 
 **Poles and trees** (in **Measure**) lists the lamp and utility poles, sign
 posts and trees standing in the map, tallest first, each with where it stands
-(the ground at its foot), how tall it is and how thick its stem (to 0.1 m).
+(the ground at its foot), how tall it is and how thick its stem (to 0.1 m),
+and its sizes (below).
 Stems are found in the band 0.5–2 m above the ground (walls of the site plan
 left out): a patch of points at most 0.7 m across, seen through most of the
 band, with almost nothing else around it. The height follows the points up
@@ -570,6 +571,40 @@ low branches, can be missed; posts closer than 1 m count as one; the kind is a
 guess from the shape. The logic is in `docs/demo/poles.js`, checked by
 `node web/poles_check.mjs` on a made-up street (a pole, a lamp post with an
 arm, a tree; a wall, a car, a person, a hedge and a fence that are not).
+
+Each one also gets its sizes, as a forester would take them (in the list and
+the CSV):
+
+- **Diameter at breast height (DBH).** A circle is fitted to the stem's points
+  0.2 m thick at 1.3 m above the ground: first the circle through three points
+  that most points lie near (so a twig or a sign beside the stem does not pull
+  it), then a least-squares fit to those points with the stragglers left out.
+  A map from a road holds only the near side of most trunks, so the diameter
+  is given wherever the points reach at least a quarter of the way round, and
+  the CSV says how far round they reached (`dbh_arc_deg`).
+- **Lean.** The same circle every 0.25 m from 0.5 m to 2.5 m, each looked for
+  close to the one below and about as thick; a line through their centres
+  gives the lean and the way it leans (`lean_toward_deg`, from east or +x
+  towards north). It is left out when there are fewer than four circles or
+  they do not lie on a line (a trunk and a post beside it).
+- **Height**: the highest of its points above the ground at its foot.
+- **Crown** (trees): the tree's points (grown about the stem as for the LAS
+  classes) from the lowest 0.5 m layer above 1 m that reaches 1 m beyond the
+  stem (`crown_base`); seen from above, the outline's area and its width (the
+  mean of its widths along its two main axes, shown in the list), and the
+  volume from adding each layer's outline.
+
+On made-up trees (`node web/tree_structure_check.mjs`) a trunk 36 cm across
+leaning 4°, seen from one side only, measures 36.0 cm and 4.0° the right way; a
+50 cm trunk under an egg-shaped crown 6 m wide and 94 m³ measures 50.0 cm, a
+crown 6.0 m wide and 98.5 m³; a 20 cm pole 20.0 cm; a trunk seen over 60° gets
+no diameter. On the demo map (the MID-360 clip from a car), 13 of the 114 found
+get a diameter, 5 a lean (1.8–3.2°) and 72 a crown: the sensor seldom sees a
+trunk a quarter of the way round from the road. There is no tape-measured
+truth for these trees, so these numbers are not checked against one. Trees
+whose crowns touch share them (a crown grows to the tallest tree first), and a
+crown seen from one side is cut short there. The logic is in
+`docs/demo/tree_structure.js`; it takes about a second for 1.5 million points.
 
 ## Ground and contours
 
