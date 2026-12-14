@@ -48,6 +48,7 @@ SOURCES=(
   "${RKO}/rko_lio/core/voxel_down_sample.cpp"
   "${RKO}/rko_lio/core/process_timestamps.cpp"
   "${RKO}/rko_lio/core/preprocess_scan.cpp"
+  "${RKO}/rko_lio/core/point_to_plane_diagnostics.cpp"
   "${RKO}/rko_lio/driver/driver_config.cpp"
   "${RKO}/rko_lio/driver/offline_driver.cpp"
   "${RKO}/rko_lio/driver/point_cloud.cpp"
