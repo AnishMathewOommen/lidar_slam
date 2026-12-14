@@ -23,6 +23,9 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr)
         return 70
     args = sys.argv[1:] if argv is None else list(argv)
+    # The name the CLI prints in its help and copy-ready commands, as the ROS 2 launcher
+    # (scripts/lidarslam) exports it; unset, they name a source checkout's ./scripts/lidarslam.
+    os.environ['LIDARSLAM_CLI_NAME'] = 'lidarslam-map'
     os.execv(sys.executable, [sys.executable, str(CLI_PATH), *args])
     return 70  # not reached
 
