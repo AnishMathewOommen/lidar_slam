@@ -761,8 +761,10 @@ const DOCTOR = {
     ja: ['点群のバイト順がこのページでは読めない形式です。', 'ROS 2 の入ったパソコンで bag を変換してください。'],
   }),
   lidar_rate: (p, status) => (status === 'pass' ? {
-    en: [`The LiDAR scans ${fmtHz(p.hz)} times a second, with about ${num(p.points)} points each.`],
-    ja: [`LiDAR は 1 秒に ${fmtHz(p.hz)} 回スキャンし、1 回あたり約 ${num(p.points)} 点です。`],
+    en: [`The LiDAR scans ${fmtHz(p.hz)} times a second, with about ${num(p.points)} points each.` +
+      (p.joined > 1 ? ` The page joins ${p.joined} at a time into 0.1 s scans, as the odometry expects.` : '')],
+    ja: [`LiDAR は 1 秒に ${fmtHz(p.hz)} 回スキャンし、1 回あたり約 ${num(p.points)} 点です。` +
+      (p.joined > 1 ? `オドメトリに合わせて、${p.joined} 回分ずつ 0.1 秒のスキャンにまとめて使います。` : '')],
   } : {
     en: [`The LiDAR scans ${fmtHz(p.hz)} times a second; about 10 is usual.`, 'Mapping may still work; try it.'],
     ja: [`LiDAR は 1 秒に ${fmtHz(p.hz)} 回スキャンしています（普通は 10 回くらいです）。`, 'それでも地図はできることが多いので、試してみてください。'],

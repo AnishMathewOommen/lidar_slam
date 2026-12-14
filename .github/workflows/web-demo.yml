@@ -56,6 +56,7 @@ jobs:
           node web/georef_check.mjs "${RUNNER_TEMP}/bags/test_gnss" web/demo_reference.tum "${RUNNER_TEMP}/georef"
           python3 web/georef_verify.py "${RUNNER_TEMP}/georef" --tiles "${RUNNER_TEMP}/tiles"
           node web/i18n_check.mjs
+          node web/scan_merge_check.mjs
           python3 web/guide_check.py
           node web/report_check.mjs
           node web/report_pdf_check.mjs

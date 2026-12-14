@@ -8,7 +8,7 @@
 // (slam_web_mt.js, build_wasm.sh --threads: RKO-LIO's loops on a thread pool, with the same poses
 // and points as the single-threaded one) if the site has it; the page learns which from
 // { type: 'odometry-info', threads } on start.
-/* global importScripts, createSlamModule, Rosbag2, BagDoctor, fzstd */
+/* global importScripts, createSlamModule, Rosbag2, BagDoctor, ScanMerge, fzstd */
 let threads = 1;
 if (self.crossOriginIsolated === true && typeof SharedArrayBuffer === 'function') {
   try {
@@ -19,7 +19,7 @@ if (self.crossOriginIsolated === true && typeof SharedArrayBuffer === 'function'
   }
 }
 if (threads === 1) importScripts('slam_web.js');
-importScripts('ros1_bag.js', 'rosbag2_reader.js', 'sensor_presets.js', 'bag_doctor.js');
+importScripts('ros1_bag.js', 'rosbag2_reader.js', 'sensor_presets.js', 'bag_doctor.js', 'scan_merge.js');
 
 // Views of the module's memory. Taken afresh each time: in the multi-threaded build another thread
 // can grow the (shared) memory, which leaves the module's own HEAP* views short.
@@ -198,6 +198,8 @@ function* bagEvents(lidarId, imuId, keepEvery, gnssId) {
   const lidar = bag.reader.topics.find((t) => t.id === lidarId);
   yield { kind: 'header', nScans: lidar && lidar.count ? lidar.count : 0 };
   const ids = gnssId !== undefined && gnssId !== null ? [lidarId, imuId, gnssId] : [lidarId, imuId];
+  // Fast scans (50, 100 Hz) joined into 0.1 s ones (scan_merge.js); 10 Hz sweeps pass as they are.
+  const merger = ScanMerge.merger(0.1);
   for (const m of bag.reader.messages(ids)) {
     if (m.topicId === gnssId) {
       const f = Rosbag2.decodeNavSatFix(m.data, m.encoding);
@@ -231,11 +233,12 @@ function* bagEvents(lidarId, imuId, keepEvery, gnssId) {
       }
       data = data.subarray(0, width * step);
     }
-    yield {
+    yield* merger.push({
       kind: 'cloud', sec: c.sec, nsec: c.nsec, n: width, width, height: 1, pointStep: step, data,
       fieldsJson: JSON.stringify(c.fields),
-    };
+    });
   }
+  yield* merger.flush();
 }
 
 async function fetchClip(url) {
@@ -451,7 +454,7 @@ async function run(msg) {
         throw Object.assign(new Error('the odometry could not use a point cloud (see the browser console)'), { code: 'bad_cloud' });
       }
       computeMs += performance.now() - t0;
-      scan += 1;
+      scan += ev.parts || 1;
       lastStamp = stamp;
       takeOutputs(n, stamp);
       continue;

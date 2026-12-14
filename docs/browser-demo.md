@@ -49,6 +49,17 @@ VLS-128, told apart by the packets, decoded as `velodyne_pointcloud` does).
    odometry and the loop-closure backend run in two workers at once, and the
    bag is read in 4 MB blocks: the whole 517 MB demo recording (a 1.4 GB
    `.db3`) maps in about 70 s on a 4-core machine.
+   A LiDAR set to scan faster than 30 times a second (a MID-360 at 50 or
+   100 Hz publishes a few thousand points a scan) is joined into 0.1 s scans
+   before the odometry, which is tuned for 10 Hz sweeps and drifts on short
+   ones, when its points count time from their scan's stamp (`offset_time`,
+   the Livox driver's, or `t`, Ouster's): the points' times are moved onto the
+   first scan's stamp (`docs/demo/scan_merge.js`, checked by
+   `node web/scan_merge_check.mjs`). The doctor says so. On `Office1` of the
+   [Elevator-LIO dataset](https://huggingface.co/datasets/xiaofan0100/Elevator-LIO-Dataset)
+   (CC BY 4.0; a MID-360 at 50 Hz, a 94 s walk through an office building's
+   lift lobby), the walk came out 448 m long and the map a smear before;
+   joined, 65 m and the building's walls.
    When the run ends, **What happened while mapping** lists what may have
    gone wrong, in plain words, each marked on the map (click to fly there):
    data gaps, position jumps, stretches where the scans could not tell how far
