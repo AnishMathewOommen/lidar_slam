@@ -24,6 +24,12 @@
 //         baseZ, thickness (per square), csv, svg}                   the volume (volume.js)
 //   in:  {tool: 'second', points}                                   keep another map to compare
 //   in:  {tool: 'getSecond'}  out: {points}                          a copy of it (a project saves it)
+//   in:  {tool: 'designOpen', text}                                 read a design's IFC (ifc_read.js) and keep it
+//   out: {elements, types: {IFC type: count}, skipped: {type: count}}
+//   in:  {tool: 'design', revision, same, transform | null, placed, tolerance, reach, title}
+//   out: {T (the saved frame to the design's), inliers, rms, distance (per map point, m; NaN: not part of
+//        the design), summary, csv, designXyz (its triangles, map frame), centres (per element, map frame)}
+//   in:  {tool: 'designSummary', tolerance, title} / {tool: 'designPly', tolerance}  of the last comparison
 //   in:  {tool: 'diff', revision, threshold, transform | null, placed, title}
 //   out: {T, inliers, rms, yaw, counts, removedXyz, addedXyz, objects {removed, added} (map frame),
 //         ply, csv, objectsCsv (saved frame)}                         (map_diff.js)
@@ -43,6 +49,8 @@ import { measureVolume, thicknessRange, volumeCsv, volumeSvg } from './volume.js
 import { classifyPoints } from './classify.js';
 import { classTrees, findPoles, polesCsv } from './poles.js';
 import { encodeLas } from './map_export.js';
+import { readIfc } from './ifc_read.js';
+import { compareDesign, designCsv, designPly, designSummary } from './design_diff.js';
 import { aboutLocalOrigin, unplacePoint } from './georef.js';
 import { contourInterval, contours, contoursDxf, contoursSvg, hillshade, terrainAsc, terrainGrid } from './terrain.js';
 
@@ -149,6 +157,59 @@ function diff(data) {
     ply: P ? diffPly(transformCloud(P, map.points), transformCloud(P, r.aligned), r.removed, r.added) : diffPly(map.points, r.aligned, r.removed, r.added),
     csv: diffCsv(P ? { ...r, T: compose(P, r.T) } : r, { threshold: data.threshold, title: data.title, frame: P ? 'saved (georeferenced)' : 'map' }),
   };
+}
+
+// The design opened (its elements, ifc_read.js) and the last comparison of the map with it.
+let design = null;
+function designOpen(data) {
+  const r = readIfc(data.text);
+  if (!r.elements.length) throw new Error('no element with a body in this IFC');
+  design = { elements: r.elements, last: null };
+  const types = {};
+  for (const e of r.elements) types[e.type] = (types[e.type] || 0) + 1;
+  return { elements: r.elements.length, types, skipped: r.skipped };
+}
+const placedT = (placed) => (placed ? {
+  R: [Math.cos(placed.yaw), -Math.sin(placed.yaw), 0, Math.sin(placed.yaw), Math.cos(placed.yaw), 0, 0, 0, 1],
+  t: [placed.tx, placed.ty, placed.tz || 0],
+} : null);
+function inverseT(T) {
+  const R = T.R, Rt = [R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]];
+  return { R: Rt, t: [0, 1, 2].map((r) => -(Rt[3 * r] * T.t[0] + Rt[3 * r + 1] * T.t[1] + Rt[3 * r + 2] * T.t[2])) };
+}
+function designCompare(data) {
+  const map = keptMap(data.revision);
+  if (!design) throw new Error('open a design (IFC) first');
+  // In the saved frame (georeferenced or not), then onto the design's.
+  const P = placedT(data.placed);
+  const saved = P ? transformCloud(P, map.points) : map.points;
+  const identity = { R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
+  const r = compareDesign(saved, design.elements, { tolerance: data.tolerance, reach: data.reach, transform: data.same ? identity : data.transform || null });
+  if (!r) throw new Error('too few walls to align the map to the design');
+  design.last = { saved, distance: r.distance, element: r.element };
+  // The design in the map's frame, to draw over it; each element's middle, to look at.
+  const back = inverseT(P ? compose(r.T, P) : r.T);
+  let n = 0;
+  for (const e of design.elements) n += e.triangles.length;
+  const designXyz = new Float32Array(n), centres = [];
+  let o = 0;
+  for (const e of design.elements) {
+    const t = e.triangles;
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let k = 0; k < t.length; k += 3) {
+      const x = t[k], y = t[k + 1], z = t[k + 2];
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+      designXyz[o++] = back.R[0] * x + back.R[1] * y + back.R[2] * z + back.t[0];
+      designXyz[o++] = back.R[3] * x + back.R[4] * y + back.R[5] * z + back.t[1];
+      designXyz[o++] = back.R[6] * x + back.R[7] * y + back.R[8] * z + back.t[2];
+    }
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
+    centres.push([back.R[0] * cx + back.R[1] * cy + back.R[2] * cz + back.t[0], back.R[3] * cx + back.R[4] * cy + back.R[5] * cz + back.t[1],
+      back.R[6] * cx + back.R[7] * cy + back.R[8] * cz + back.t[2], Math.hypot(x1 - x0, y1 - y0, z1 - z0)]);
+  }
+  const distance = r.distance.slice();
+  return { T: r.T, inliers: r.inliers, rms: r.rms, distance, summary: r.summary, centres, designXyz,
+    csv: designCsv(r.summary, { title: data.title, reach: data.reach }) };
 }
 
 function volume(data) {
@@ -266,6 +327,19 @@ self.onmessage = async ({ data }) => {
       if (!secondMap) throw new Error('no map to compare');
       const points = secondMap.slice();
       self.postMessage({ points }, [points.buffer]);
+    } else if (data.tool === 'designOpen') {
+      self.postMessage(designOpen(data));
+    } else if (data.tool === 'design') {
+      const r = designCompare(data);
+      self.postMessage(r, [r.distance.buffer, r.designXyz.buffer]);
+    } else if (data.tool === 'designSummary') {
+      if (!design || !design.last) throw new Error('compare with the design first');
+      const summary = designSummary(design.last.distance, design.last.element, design.elements, data.tolerance);
+      self.postMessage({ summary, csv: designCsv(summary, { title: data.title, reach: data.reach }) });
+    } else if (data.tool === 'designPly') {
+      if (!design || !design.last) throw new Error('compare with the design first');
+      const ply = designPly(design.last.saved, design.last.distance, data.tolerance);
+      self.postMessage({ ply }, [ply.buffer]);
     } else if (data.tool === 'diff') {
       const r = diff(data);
       self.postMessage(r, [r.removedXyz.buffer, r.addedXyz.buffer, r.ply.buffer]);

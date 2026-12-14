@@ -483,6 +483,20 @@
         <div id="diff-note" class="muted geo-note"></div>
         <div id="diff-objects-box" hidden><div class="muted" data-i18n="diff_objects">Changed objects (largest first; click to look)</div>
           <ul id="diff-objects" class="loop-list"></ul></div>
+        <div class="edit-head" data-i18n="design_title" style="margin-top:14px">Against the design (IFC)</div>
+        <div class="muted geo-note" data-i18n="design_hint">Open the building's design as IFC to see how far the map is from it: each point coloured by its distance to the nearest surface of the design (green within the tolerance, yellow to red beyond, grey where nothing of the design is within 0.5 m: furniture, people), and the elements farthest from it listed.</div>
+        <div class="row"><button id="design-open" data-i18n="design_open">Open the design (IFC)</button>
+          <input type="file" id="design-file" accept=".ifc" hidden></div>
+        <div class="row" style="align-items:flex-end">
+          <label class="field" style="flex:0 1 170px"><span data-i18n="design_tolerance">As designed within (m)</span><input type="number" id="design-tolerance" min="0.005" max="0.5" step="0.01" value="0.05"></label>
+        </div>
+        <label class="switch"><input type="checkbox" id="design-same"> <span data-i18n="design_same">Already in the design's frame (no alignment)</span></label>
+        <label class="switch"><input type="checkbox" id="design-color" checked> <span data-i18n="design_color">Colour the map by its distance to the design</span></label>
+        <label class="switch"><input type="checkbox" id="design-show" checked> <span data-i18n="design_show">Show the design</span></label>
+        <div class="row"><button id="design-ply" disabled data-i18n="diff_ply">Coloured PLY</button><button id="design-csv" disabled>CSV</button></div>
+        <div id="design-note" class="muted geo-note"></div>
+        <div id="design-elements-box" hidden><div class="muted" data-i18n="design_elements">The elements farthest from the design (click to look)</div>
+          <ul id="design-elements" class="loop-list"></ul></div>
         <div class="edit-head" data-i18n="merge_title" style="margin-top:14px">Merge</div>
         <div class="muted geo-note" data-i18n="merge_hint">Save this map and the other as one map: all of this map, and of the other (aligned) only what this map lacks, so the overlap is not doubled.</div>
         <div class="row" style="align-items:flex-end">
@@ -580,6 +594,7 @@ import { tilesForBounds } from './osm_tiles.js';
 import { isMapUpload, openMapFiles } from './map_import.js';
 import { LOD_IDLE_MS, PointLod } from './lod.js';
 import { buildReportHtml, reportContent } from './report.js';
+import { designColor } from './design_diff.js';
 import { COMPACT_TO, GROW, LiveThinner, VoxelSet, thinRange, thinToFit, voxelKey } from './voxel_thin.js';
 import { reportPdf } from './report_pdf.js';
 import { projectZip, readProject } from './project.js';
@@ -1442,6 +1457,9 @@ function runTool(message, transfer = []) {
 }
 // The last plan and the map state it was made from (points, edits, georeferencing).
 let planCache = null;
+// The map against a design (set below): its comparison and the map coloured by it.
+let designResult = null, designCloud = null;
+const designColoured = () => !!(designResult && designCloud && $('design-color').checked);
 // The plan of `points` (export frame, handed over) with `trajectory` ([x, y, ...]): {segments, svg, dxf}.
 const computePlan = (points, trajectory) =>
   runTool({ tool: 'plan', points, trajectory, title: 'lidarslam wall plan' }, [points.buffer]);
@@ -1861,6 +1879,7 @@ function clearQuality() {
   clearTerrain();
   clearVolume();
   clearDiff();
+  clearDesign();
   clearPoles();
   if (!qualityReport && !qualityCloud) return;
   qualityReport = null;
@@ -1955,7 +1974,7 @@ function reportData() {
       loops: stats.loops ? loopCount : null, drift: maxLoopCorrection, voxel: mapVoxel,
     },
     quality: qualityReport ? { verdict: qualityVerdict(qualityReport), profile: QUALITY_PROFILE.name, lines: [...$('quality-lines').querySelectorAll('li')].map((li) => li.textContent) } : null,
-    issues, overview, origin: g && g.valid ? g.origin : null, autoware, plan: reportPlan(),
+    issues, overview, origin: g && g.valid ? g.origin : null, autoware, plan: reportPlan(), design: reportDesign(),
     gcp: gcpFit && gcpFit.valid ? { ...gcpFit, name: gcpName, applied: $('gcp-apply').checked, northFirst: $('gcp-north').checked,
       unpicked: gcpPairs.filter((p) => !p.map).map((p) => p.name) } : null,
   };
@@ -2065,7 +2084,7 @@ function showQuality(m) {
 function applyQualityColor() {
   const on = $('quality-color').checked && !!qualityCloud;
   if (qualityCloud) qualityCloud.visible = on;
-  cloudPoints.visible = !on;
+  cloudPoints.visible = !on && !designColoured();
   $('quality-legend').hidden = !on;
 }
 $('quality-color').onchange = applyQualityColor;
@@ -4117,7 +4136,7 @@ function setDiffClouds(removed, added) {
     if (xyz) cloud.geometry.setAttribute('position', new THREE.BufferAttribute(xyz, 3));
     cloud.visible = !!xyz;
   }
-  cloudPoints.visible = !(removed && $('diff-only').checked) && !$('quality-color').checked;
+  cloudPoints.visible = !(removed && $('diff-only').checked) && !$('quality-color').checked && !designColoured();
 }
 function clearDiff() {
   diffGeneration += 1;
@@ -4192,10 +4211,157 @@ $('diff-threshold').oninput = () => {
   diffTimer = setTimeout(() => runDiff(true), 300);
 };
 $('diff-same').onchange = () => { if (diffSecond) runDiff(); };
-$('diff-only').onchange = () => { cloudPoints.visible = !(diffResult && $('diff-only').checked) && !$('quality-color').checked; };
+$('diff-only').onchange = () => { cloudPoints.visible = !(diffResult && $('diff-only').checked) && !$('quality-color').checked && !designColoured(); };
 function diffKey() {
   const threshold = Math.min(2, Math.max(0.02, Number($('diff-threshold').value) || 0.2));
   return JSON.stringify({ revision: mapRevision, threshold, same: $('diff-same').checked, placed: placedFrame() });
+}
+// ----------------------------------------------------------------------- against the design ---
+// A design's IFC (ifc_read.js, read in the studio worker) against the map (design_diff.js): the map
+// in the saved frame aligned to the design (unless already in its frame), each point's distance to
+// it as colours over the map, the design drawn faintly, and the elements farthest from it listed.
+let designName = '', designInfo = null, designGeneration = 0, designTimer = null;
+const designMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({
+  color: 0xe2e8f0, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false,
+}));
+designMesh.renderOrder = 1;
+designMesh.visible = false;
+world.add(designMesh);
+const designTolerance = () => Math.min(0.5, Math.max(0.005, Number($('design-tolerance').value) || 0.05));
+const designKey = () => JSON.stringify({ revision: mapRevision, points: pointCount, same: $('design-same').checked, placed: placedFrame() });
+const DESIGN_KINDS = { WALL: 'wall', WALLSTANDARDCASE: 'wall', CURTAINWALL: 'wall', SLAB: 'slab', ROOF: 'slab', COLUMN: 'column', BEAM: 'beam',
+  DOOR: 'door', WINDOW: 'window', COVERING: 'covering', STAIR: 'stair', STAIRFLIGHT: 'stair', RAILING: 'railing' };
+const designKind = (type) => { const k = DESIGN_KINDS[type.replace(/^IFC/, '')]; return k ? t(`design_kind_${k}`) : type.replace(/^IFC/, ''); };
+function clearDesign() {
+  designGeneration += 1;
+  clearTimeout(designTimer);
+  designResult = null;
+  if (designCloud) { world.remove(designCloud); designCloud.geometry.dispose(); designCloud = null; }
+  designMesh.visible = false;
+  for (const id of ['design-ply', 'design-csv']) $(id).disabled = true;
+  $('design-elements-box').hidden = true;
+  applyDesignView();
+  if (designInfo) $('design-note').textContent = t('design_loaded', { name: designName, n: designInfo.elements });
+}
+function applyDesignView() {
+  if (designCloud) designCloud.visible = designColoured();
+  designMesh.visible = !!designResult && $('design-show').checked;
+  cloudPoints.visible = !designColoured() && !$('quality-color').checked && !(diffResult && $('diff-only').checked);
+}
+// The map's points coloured by their distance (the map as it was compared).
+function colourDesign() {
+  const d = designResult.distance, tol = designTolerance();
+  if (d.length !== pointCount) return;
+  const colors = new Float32Array(d.length * 3);
+  for (let p = 0; p < d.length; p++) colors.set(designColor(d[p], tol), 3 * p);
+  if (!designCloud) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions.slice(0, pointCount * 3), 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    designCloud = new THREE.Points(geometry, new THREE.PointsMaterial({ size: cloudPoints.material.size, sizeAttenuation: cloudPoints.material.sizeAttenuation, vertexColors: true }));
+    world.add(designCloud);
+  } else {
+    designCloud.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  }
+}
+function renderDesign() {
+  const r = designResult, s = r.summary, cm = (v) => (100 * v).toFixed(1);
+  $('design-note').textContent = t('design_note', {
+    name: designName, near: (100 * s.near / Math.max(1, s.points)).toFixed(0), within: (100 * s.within / Math.max(1, s.near)).toFixed(0),
+    tol: cm(s.tolerance), median: cm(s.median), p90: cm(s.p90),
+  }) + ' ' + ($('design-same').checked ? t('design_same_note') : t('design_align_note', {
+    yaw: ((Math.atan2(r.T.R[3], r.T.R[0]) * 180) / Math.PI).toFixed(1), x: r.T.t[0].toFixed(2), y: r.T.t[1].toFixed(2), z: r.T.t[2].toFixed(2),
+    inliers: (100 * (r.inliers || 0)).toFixed(0),
+  }));
+  const items = s.elements.slice(0, 12).map((e) => {
+    const li = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = t('design_element', { kind: designKind(e.type), name: e.name || e.guid, median: cm(e.median) });
+    const detail = document.createElement('small');
+    detail.textContent = t('design_element_detail', { storey: e.storey || '–', p90: cm(e.p90), n: formatCount(e.points), within: (100 * e.within).toFixed(0) });
+    label.append(document.createElement('br'), detail);
+    label.onclick = () => { const c = r.centres[e.index]; flyTo([c[0], c[1], c[2]], Math.max(0.3, c[3] / 14)); };
+    li.append(label);
+    return li;
+  });
+  $('design-elements').replaceChildren(...items);
+  $('design-elements-box').hidden = !items.length;
+}
+async function runDesign() {
+  if (!designInfo || phase !== 'done') return;
+  const generation = ++designGeneration;
+  $('design-note').textContent = t($('design-same').checked ? 'design_comparing' : 'design_aligning');
+  try {
+    if (sentRevision !== mapRevision) {
+      const points = positions.slice(0, pointCount * 3);
+      await runTool({ tool: 'map', points, revision: mapRevision }, [points.buffer]);
+      sentRevision = mapRevision;
+    }
+    const r = await runTool({ tool: 'design', revision: sentRevision, same: $('design-same').checked, placed: placedFrame(),
+      tolerance: designTolerance(), title: `lidarslam: this map against ${designName}` });
+    if (generation !== designGeneration) return;
+    if (designCloud) { world.remove(designCloud); designCloud.geometry.dispose(); designCloud = null; }
+    designResult = { key: designKey(), ...r };
+    designMesh.geometry.dispose();
+    designMesh.geometry = new THREE.BufferGeometry();
+    designMesh.geometry.setAttribute('position', new THREE.BufferAttribute(r.designXyz, 3));
+    colourDesign();
+    applyDesignView();
+    renderDesign();
+    for (const id of ['design-ply', 'design-csv']) $(id).disabled = false;
+  } catch (e) {
+    if (generation === designGeneration) $('design-note').textContent = e.message;
+    if (/map changed/.test(e.message)) sentRevision = -1;
+  }
+}
+$('design-open').onclick = () => $('design-file').click();
+$('design-file').onchange = async () => {
+  const file = $('design-file').files[0];
+  $('design-file').value = '';
+  if (!file) return;
+  $('design-note').textContent = t('design_reading');
+  try {
+    designInfo = null;
+    clearDesign();
+    designInfo = await runTool({ tool: 'designOpen', text: await file.text() });
+    designName = file.name;
+    clearDesign();
+    await runDesign();
+  } catch (e) {
+    $('design-note').textContent = e.message;
+  }
+};
+$('design-tolerance').oninput = () => {
+  if (!designResult) return;
+  clearTimeout(designTimer);
+  designTimer = setTimeout(async () => {
+    const r = await runTool({ tool: 'designSummary', tolerance: designTolerance(), title: `lidarslam: this map against ${designName}` });
+    if (!designResult) return;
+    Object.assign(designResult, r);
+    colourDesign();
+    renderDesign();
+  }, 300);
+};
+$('design-same').onchange = () => { if (designInfo) { clearDesign(); runDesign(); } };
+$('design-color').onchange = applyDesignView;
+$('design-show').onchange = applyDesignView;
+async function saveDesign(format) {
+  if (!designResult) return;
+  // Placed since, or the map changed: compared again first.
+  if (designResult.key !== designKey()) { await runDesign(); if (!designResult) return; }
+  if (format === 'csv') { downloadBlob(new Blob([designResult.csv], { type: 'text/csv' }), 'lidarslam_design.csv'); return; }
+  const { ply } = await runTool({ tool: 'designPly', tolerance: designTolerance() });
+  downloadBlob(new Blob([ply], { type: 'application/octet-stream' }), 'lidarslam_design.ply');
+}
+$('design-csv').onclick = () => saveDesign('csv');
+$('design-ply').onclick = () => saveDesign('ply');
+// For the report: the comparison of the map as it is.
+function reportDesign() {
+  if (!designResult || designResult.key !== designKey()) return null;
+  const s = designResult.summary;
+  return { name: designName, elements: designInfo.elements, points: s.points, near: s.near, within: s.within, tolerance: s.tolerance,
+    median: s.median, p90: s.p90, aligned: !$('design-same').checked,
+    worst: s.elements.slice(0, 10).map((e) => ({ kind: designKind(e.type), name: e.name || e.guid, storey: e.storey, median: e.median, p90: e.p90, points: e.points })) };
 }
 async function saveDiff(format) {
   if (!diffResult) return;

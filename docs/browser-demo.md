@@ -628,6 +628,66 @@ file to go on working on the merged map. Checked in
 `node web/map_diff_check.mjs` (the container comes in, a map merged with itself
 adds nothing).
 
+## Against the design
+
+**Compare**, under **Against the design (IFC)**, opens the building's design as
+IFC (IFC2X3 or IFC4, as most BIM tools write it) and measures the map against it:
+
+1. **Reading the design** (`docs/demo/ifc_read.js`, in the studio worker): each
+   building element's body (walls, slabs, columns, doors, windows, coverings,
+   stairs, railings, ...: anything with a body but openings, spaces and the
+   site, building and storeys) as triangles in metres, its placements followed
+   down from the site. It reads extruded profiles (rectangles, circles,
+   polylines and composite curves of line segments, with voids), faceted breps
+   (faces with holes), triangulated and polygonal face sets, face-based surface
+   models and mapped items. A difference with a half space (a wall cut under a
+   roof) cuts the element by its plane, only within the bound of a bounded one;
+   any other boolean is drawn as its first operand. Geometry it does not read is
+   counted by type and left out.
+2. **Alignment**, unless **Already in the design's frame** is on (the map in its
+   saved frame taken as the design's). Inside a building the squares occupied
+   seen from above are its whole footprint, at any heading, so the map-to-map
+   search above does not hold there; the walls do. In each cloud (the map, and
+   points every 0.1 m over the design's surfaces) the 0.1 m columns spanning at
+   least 0.8 m of height are its walls; their main direction (the turn, within
+   90°, at which their projections on two square axes are sharpest) leaves four
+   headings; for each, the walls' projections on the design's axes, and the
+   heights of all the points, give the offsets; the candidates whose walls
+   overlap the design's best are refined by ICP, and the one most points agree
+   with is refined on the full map.
+3. **Distances**: each point's distance to the nearest surface of the design
+   (unsigned), through a 0.5 m grid of the triangles. A point farther than
+   0.5 m from every surface is not part of the design (furniture, people,
+   what stands outside) and grey; the rest is green within the tolerance
+   (5 cm), yellow to red up to three times it.
+
+The note gives the share of the map near the design, the share of that within
+the tolerance, the median and 90th percentile distance, and the alignment. The
+elements farthest from the design (the median distance of the points nearest
+each) are listed; a click flies the view to one. **Show the design** draws it
+faintly over the map. A new tolerance recolours and recounts without measuring
+again. **CSV** saves the totals and a row per element (GUID, type, name,
+storey, points, median and 90th percentile in cm, share within the tolerance),
+the farthest first; **Coloured PLY** the map in its saved frame with the
+colours and each point's distance. The report gets a section with the totals
+and the ten farthest elements.
+
+Checked against the ISPRS benchmark's buildings (the data is not in the
+repository: research use only): the reader's elements match ifcopenshell's
+(every element of TUB1, TUB2, UVigo and UoM, 69 to 202 of them; bounding boxes
+to the millimetre, surface areas to 1 % but for a cut wall's open cut). Each
+benchmark point cloud thinned to about a million points, turned by 0°, 93°,
+200° and 315° and moved by 13 m, was aligned back to within 0.05° and 3 cm
+every time (TUB1, TUB2 and UoM; about 5 to 8 s in Node). Aligned so, 82 %
+(TUB1), 69 % (TUB2) and 75 % (UoM) of the points near the design are within
+5 cm of it, medians 2.2, 3.4 and 2.3 cm (78 %, 68 % and 73 % in the clouds'
+own frames, which the designs share). The page does TUB2's
+1.1 million points in 11 s. `node web/design_check.mjs` checks the STEP reading,
+this demo's own IFC and a hand-written one in millimetres (a mapped item, a
+brep with a hole, a face set, both kinds of cut) at their place and size, and,
+on a made-up L-shaped building with a wall 3 cm off and a cupboard, the
+distances, the off wall first and the alignment back from 128°.
+
 ## Opening a saved map
 
 Drop or choose a map instead of a bag to look at it and use the steps below on

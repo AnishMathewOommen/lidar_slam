@@ -72,6 +72,7 @@ jobs:
           node web/terrain_check.mjs
           node web/volume_check.mjs
           node web/map_diff_check.mjs
+          node web/design_check.mjs
           node web/classify_check.mjs
           node web/gcp_check.mjs
           node web/poles_check.mjs
