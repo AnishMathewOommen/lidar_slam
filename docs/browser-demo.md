@@ -393,7 +393,10 @@ and the SVG, DXF, IFC (each an IfcOpeningElement in its wall, filled by an IfcDo
 and report follow; **Undo** takes back the last edit. After each
 edit the storey's rooms, doors and windows are found again in the walls as
 edited (the floors and points found before are reused, so it takes about a
-second), and the SVG, DXF, IFC, rooms CSV and report follow. The edits last
+second), and the SVG, DXF, IFC, rooms CSV and report follow; a click on the
+map in that second is not taken (it would be judged on the plan before the
+edit: a quick second click on a door removed it again, taking the next one
+along). The edits last
 until the map changes (a new plan is made then); a project (and the work kept
 in the browser) keeps them, in the map's frame, and the plan made after
 opening it has them again. `node web/floors_check.mjs`

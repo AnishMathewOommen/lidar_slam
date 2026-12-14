@@ -3292,19 +3292,24 @@ function editedWalls() {
   }
   return { walls, removed, names, openings };
 }
-let replanGeneration = 0;
+// While the plan is redrawn after an edit, a click on the map is not taken: it would be judged on the
+// plan before the edit (the same door removed twice, the second time taking the next one along).
+let replanGeneration = 0, replanBusy = false;
 async function replanWalls() {
   const generation = ++replanGeneration, cache = planCache;
   const geo = georef();
   const placed = geo && geo.valid ? geo : null;
   $('plan-note').textContent = t('plan_running');
+  replanBusy = true;
   try {
     const plan = cache.edits.length ? await runTool({ tool: 'replan', ...editedWalls() }) : cache.base;
     if (generation !== replanGeneration || cache !== planCache) return;
     cache.plan = plan;
     showPlan(placed);
   } catch (e) {
-    $('plan-note').textContent = e.message;
+    if (generation === replanGeneration) $('plan-note').textContent = e.message;
+  } finally {
+    if (generation === replanGeneration) replanBusy = false;
   }
 }
 // The doors' and windows' edits: a point each (near a wall, or an opening).
@@ -3474,6 +3479,7 @@ let wallDown = null, draftFrame = 0;
 renderer.domElement.addEventListener('pointerdown', (e) => { wallDown = wallEdit ? [e.clientX, e.clientY] : null; });
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (!wallEdit || !wallDown || Math.hypot(e.clientX - wallDown[0], e.clientY - wallDown[1]) > 5) return;
+  if (replanBusy) return;
   editWallAt(e);
 });
 // The line follows the pointer (once a frame), snapped as the click would be; its length on the note.
