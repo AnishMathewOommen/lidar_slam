@@ -602,8 +602,9 @@ no diameter. On the demo map (the MID-360 clip from a car), 13 of the 114 found
 get a diameter, 5 a lean (1.8–3.2°) and 72 a crown: the sensor seldom sees a
 trunk a quarter of the way round from the road. There is no tape-measured
 truth for these trees, so these numbers are not checked against one. Trees
-whose crowns touch share them (a crown grows to the tallest tree first), and a
-crown seen from one side is cut short there. The logic is in
+whose crowns touch share them (all the crowns grow at once, so a shared crown
+is split about halfway between the stems), and a crown seen from one side is
+cut short there. The logic is in
 `docs/demo/tree_structure.js`; it takes about a second for 1.5 million points.
 
 ## Ground and contours
