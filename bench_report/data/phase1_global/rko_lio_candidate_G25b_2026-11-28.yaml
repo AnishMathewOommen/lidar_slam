@@ -1,0 +1,9 @@
+# Candidate G25b (bench_report/data/phase1_global/screen_g25/plan.txt): G22 plus the observability-gated keypoint
+# voxel (rko_lio fork, keypoint_observability_*): a scan whose 2.25-voxel keypoints, placed with the initial guess, see
+# local-map normals with lambda_min / lambda_max of sum(n n^T) >= 0.15 takes its keypoints again at the 1.5 voxel
+# (G24's); every other scan stays at G22's 2.25. Lay over G22 and the rig file as G24.
+/**:
+  ros__parameters:
+    keypoint_observability_voxel_multiplier: 1.5
+    keypoint_observability_min_ratio: 0.15
+    keypoint_observability_min_normals: 100

@@ -1,0 +1,118 @@
+[
+ {
+  "label": "Forest, summer",
+  "kind": "fomo",
+  "drive": "2025-08-20/red_2025-08-20-10-42",
+  "tum": "/home/user/fomo_work/runs/red_2025-08-20/G22/front/odometry_tum.txt",
+  "start_s": 20,
+  "seconds": 160,
+  "every": 2,
+  "camera": [
+   35,
+   30,
+   45,
+   160
+  ],
+  "colour": [
+   -2,
+   14
+  ]
+ },
+ {
+  "label": "Forest, winter",
+  "kind": "fomo",
+  "drive": "2025-01-29/red_2025-01-30-09-58",
+  "tum": "/home/user/fomo_work/runs/red_2025-01-29/G22/front/odometry_tum.txt",
+  "start_s": 40,
+  "seconds": 240,
+  "every": 3,
+  "camera": [
+   35,
+   30,
+   45,
+   160
+  ],
+  "colour": [
+   -2,
+   14
+  ]
+ },
+ {
+  "label": "City, snowfall",
+  "kind": "boreas",
+  "seq": "boreas-2021-01-26-11-22",
+  "tum": "/home/user/boreas_work/runs/boreas-2021-01-26-11-22/G22/front/odometry_tum.txt",
+  "start_s": 336.99,
+  "seconds": 60,
+  "every": 2,
+  "camera": [
+   130,
+   120,
+   48,
+   420
+  ],
+  "colour": [
+   -2.5,
+   9.5
+  ]
+ },
+ {
+  "label": "Road tunnel",
+  "kind": "boreas",
+  "seq": "boreas-2024-12-04-14-38",
+  "tum": "/home/user/boreas_work/runs/boreas-2024-12-04-14-38/G22t/front/odometry_tum.txt",
+  "start_s": 105,
+  "seconds": 60,
+  "every": 2,
+  "camera": [
+   45,
+   35,
+   40,
+   260
+  ],
+  "colour": [
+   -2.5,
+   2.5
+  ],
+  "ceiling": 2.0
+ },
+ {
+  "label": "Silver mine",
+  "kind": "mine",
+  "bag": "/home/user/mine_work/dl/03_80m_other_sensor.bag",
+  "tum": "/home/user/mine_work/runs/03_80m_other_sensor/G22t/front/odometry_tum.txt",
+  "start_s": 30,
+  "seconds": 300,
+  "every": 4,
+  "voxel": 0.08,
+  "camera": [
+   9,
+   8,
+   45,
+   50
+  ],
+  "colour": [
+   -0.9,
+   0.9
+  ],
+  "ceiling": 0.9
+ },
+ {
+  "label": "Canal at night",
+  "kind": "pohang",
+  "map": "/home/user/pohang_work/map05.npz",
+  "tum": "/home/user/pohang_work/runs/pohang05/G22_gravwin/front/odometry_tum.txt",
+  "start_s": 150,
+  "seconds": 240,
+  "camera": [
+   90,
+   80,
+   45,
+   400
+  ],
+  "colour": [
+   -3,
+   15
+  ]
+ }
+]

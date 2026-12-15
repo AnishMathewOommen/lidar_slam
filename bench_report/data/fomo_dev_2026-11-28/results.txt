@@ -1,0 +1,118 @@
+FoMo forest development data, phase A (the four red drives; plan.txt, addenda 1-2)
+
+Drives (RoboSense frames, duration, reference path length; reference sigma_h p95 from gt_covariance.csv)
+  winter  red 2025-01-10  3834 frames  383.3 s  321 m  0.0026 m   (slow: same route in twice the time)
+  winter  red 2025-03-10  2108 frames  210.7 s  315 m  0.0024 m
+  summer  red 2025-08-20  1934 frames  193.2 s  304 m  0.0028 m
+  summer  red 2025-09-24  1817 frames  181.6 s  303 m  0.0032 m
+  No reference spikes on any drive. gt.txt holds positions only (UTM, orientation identity).
+
+Methods: G22 + rig keys through the pip package (lidarslam 0.13.0 from this branch, rko_lio 74e6c27), backend
+lidarslam_mid360_rko_graph_walking.yaml (python -m lidarslam map); upstream = PyPI rko_lio 0.4.3, its defaults
+(rko_upstream_default.yaml) with the rig extrinsics. One run each (G22's frontend output is byte-identical between the
+frontend-only run and the map run: md5 98f0f5cf... on red 2025-08-20).
+
+1. Dense score (estimate at the reference stamps, 10 Hz), ATE m
+                     G22 frontend   upstream    coverage
+  red 2025-01-10     0.0747         0.0818      0.969 (the bag's first LiDAR frame is 12.2 s after the reference starts)
+  red 2025-03-10     0.0791         0.0947      1.000
+  red 2025-08-20     0.0802         0.0834      0.999
+  red 2025-09-24     0.0688         0.0705      0.999
+  geometric mean winter  0.0769 / 0.0880     summer  0.0743 / 0.0767
+
+2. Score at the backend's keyframe stamps (p10_fomo_score.py --at trajectory_raw.tum), ATE m
+                     odometry=raw   optimised   refined    upstream   loops
+  red 2025-01-10     0.0768         0.0768      0.0576     0.0879     0
+  red 2025-03-10     0.0698         0.0807      0.0688     0.0907     1 (2 -> 198)
+  red 2025-08-20     0.0786         0.0852      0.0695     0.0822     1 (2 -> 188)
+  red 2025-09-24     0.0667         0.0693      0.0529     0.0705     1 (2 -> 188)
+  geometric mean winter  raw 0.0732  optimised 0.0787  refined 0.0630  upstream 0.0893
+                 summer  raw 0.0724  optimised 0.0768  refined 0.0606  upstream 0.0761
+  The interpolated dense score of these keyframe trajectories (first version of the script) was 0.09-0.29 m: an
+  artefact of linear interpolation in time between keyframes ~1.5 m apart, worst on the slow winter drive.
+
+3. Runtime (wall s / bag s; peak RSS of the process)
+                     G22 frontend          G22 map (front+backend)   upstream
+  red 2025-01-10     440 / 383 = 1.15  988 MB   484 s                189 s = 0.49  184 MB
+  red 2025-03-10     125 / 211 = 0.59  696 MB   198 s                106 s = 0.50  171 MB
+  red 2025-08-20     197 / 193 = 1.02  797 MB   266 s  1960 MB        118 s = 0.61  171 MB
+  red 2025-09-24     158 / 182 = 0.87  736 MB   227 s                 90 s = 0.49  171 MB
+  (2025-01-10 and 2025-08-20 front runs overlapped with a bag conversion on the same 4 vCPUs.)
+
+4. The loop edges against the reference (relative position of the two keyframes, in the reference frame after a
+   rigid fit of the whole raw trajectory)
+                     odometry error   loop edge error   edge yaw vs odometry yaw
+  red 2025-03-10     0.174 m          0.036 m           -3.12 / -3.15 deg
+  red 2025-08-20     0.089 m          0.138 m           -10.96 / -11.02 deg
+  red 2025-09-24     0.076 m          0.039 m           -5.18 / -5.22 deg
+  Lever arm diagnostic (red 2025-08-20, fitted with the reference, not used in any score): a body-frame offset of
+  (-0.04, 0.04, -0.01) m between base_link and the reference point; it takes the dense ATE from 0.080 to 0.062 m.
+
+Reading
+  - In this forest, summer or winter, G22's odometry is not where it loses: it is at or below upstream on all four.
+  - The backend's map refinement helps on all four (-1 % to -25 % at keyframe stamps).
+  - The loop closure hurts on all three drives with a loop, even where the loop edge is better than the odometry.
+    Anchored at the start, the optimised trajectory changes only in its last ~30 keyframes (addendum 2).
+  - G22's frontend memory (0.7-1.0 GB) and speed on 128 beams remain the known cost of voxel 0.25 m (chapter 65).
+
+5. Backend replays from pose_graph.g2o (bench_report/scripts/p10_g2o_reopt.cpp; reproduces the backend's optimised
+   trajectory exactly), ATE at keyframe stamps, red 03-10 / 08-20 / 09-24 (no loop: 0.0698 / 0.0786 / 0.0667)
+  default (10 iterations)                      0.0807 0.0852 0.0693
+  100 iterations                               0.0807 0.0852 0.0693   (converged)
+  loop translation information x10 / x100      0.0816 0.0859 0.0698 / 0.0817 0.0860 0.0698
+  adjacent rotation information x0.1 .. x0.001 0.0813-0.0823 0.0860-0.0861 0.0697-0.0699
+  adjacent translation information x0.1 / x10  0.0804 0.0848 0.0690 / 0.0800 0.0850 0.0692
+  No weighting makes the loop help.
+
+6. Sim(3) scale of the odometry (estimate x scale = reference; UTM grid here is ~1.00023 x ground, so a correct
+   odometry shows ~1.00023)
+                     G22       upstream   G22 SE(3) -> Sim(3) ATE
+  red 2025-01-10     0.99912   0.99955    0.0747 -> 0.0621
+  red 2025-03-10     0.99907   0.99916    0.0791 -> 0.0642
+  red 2025-08-20     0.99891   0.99943    0.0802 -> 0.0617
+  red 2025-09-24     0.99896   0.99938    0.0688 -> 0.0498
+  Variants on red 2025-09-24 (G22 + one key):  ATE     scale
+    G22                                         0.0688  0.99896
+    deskew false                                0.1569  0.99867
+    voxel_size 1.0                              0.0663  0.99923
+  The per-point time of a RoboSense frame is monotonic in azimuth (-3597 deg/s, 0.1001 s a turn): the time field is
+  right. rko_lio reads it as relative float seconds (process_timestamps.cpp).
+  Leishen instead of RoboSense (same drive, G22, rig from transforms.json; 4 rings, forward field of view, per-point
+  time spans only 7.8 ms of a 0.1 s frame):  ATE 0.4796 scale 1.00019; deskew false 0.4566 scale 1.00025.
+  The Leishen's odometry has the UTM scale, but its ATE is too large for the scale to be precise.
+  Direct check, robot standing at each drive's start (p10_fomo_range_check.py, 5 frames of each LiDAR, Leishen
+  points against RoboSense planes): residuals are dominated by a 2.5-6.5 cm offset that changes with the range band
+  (the LiDAR-to-LiDAR extrinsic, most likely); the fitted range ratio is 1.0001-1.0014 and not stable. Inconclusive.
+
+Reading (after 5 and 6)
+  - G22's odometry is about 0.1 % long against this reference in both seasons; upstream about 0.06 %. Removing it
+    would take ~20 % off G22's ATE. Whether the RoboSense, the extrinsic or G22 causes it is not settled; voxel 1.0
+    takes part of it away (0.99923).
+  - The loop closure's harm is not a weighting or convergence problem of the backend.
+
+Correction to sections 6 and the reading after it (addendum 5): the reference is NAD83 / MTM zone 7, not UTM; a
+correct odometry shows a Sim(3) scale of ~0.99983 here (grid 0.999929 x height 0.999899). Against that, G22 is
+0.07-0.09 % long, upstream 0.03-0.07 % long, the Leishen run 0.04 % short. "0.12 %" and "1.00023" above are wrong.
+
+7. Scale diagnosis (addenda 4-5), ATE m / Sim(3) scale
+  Step 1, red 2025-09-24, G22 + one key:
+    G22 0.0688/0.99896 | vox05 0.0673/0.99907 | vox1 0.0663/0.99923 | kp15 0.0636/0.99912 | minr1 0.0684/0.99897
+    noinit 0.0735/0.99890 | noclose 0.0688/0.99896 | it100 0.0689/0.99896 | jerk3 0.0688/0.99896 | mcd1 0.0690/0.99896
+  Step 2, RoboSense points x 0.9988 (diagnostic): 0.0502/1.00016 (expected 1.00016).
+  Step 3 (vox1 by the rule; kp15 as the marked extra):
+                     G22              vox1             kp15             upstream
+    red 2025-01-10   0.0747/0.99912   0.0758/0.99933   0.0693/0.99929   0.0818/0.99955
+    red 2025-03-10   0.0791/0.99907   0.0967/0.99897   0.0678/0.99920   0.0947/0.99916
+    red 2025-08-20   0.0802/0.99891   0.0745/0.99924   0.0770/0.99909   0.0834/0.99943
+    red 2025-09-24   0.0688/0.99896   0.0663/0.99923   0.0636/0.99912   0.0705/0.99938
+    gmean winter     0.0769           0.0856           0.0685           0.0880
+    gmean summer     0.0743           0.0703           0.0700           0.0767
+  Reading by addendum 4's rule: vox1 does not bring G22 to upstream's scale within 0.0001 on all four (03-10: 0.99897
+  vs 0.99916), so the G22-specific part is not explained by one key; vox1 also makes winter worse (+11 %). No
+  algorithm key moves the part common to G22 and upstream (0.03-0.07 % long against 0.99983); a range scale passes
+  1:1 into the odometry, so the RoboSense's range scale is a hypothesis for it, not a finding (no reference-free check
+  was possible: the LiDAR-to-LiDAR Sim(3) ICP is not identifiable with the Leishen).
+  Not part of the rule, reported as seen: icp_keypoint_voxel_multiplier 1.5 (upstream's default; G22 has 2.25) lowers
+  G22's ATE on all four red drives (-4 % to -14 %; winter -11 %, summer -6 %) and moves the scale +0.00013 to
+  +0.00018. It is a candidate for a preregistered G screening (MapsHD 8, exp04, Odyssey 7, as G23 in chapter 65), not
+  a change: it was found on these four drives.

@@ -1,0 +1,160 @@
+Boreas: snowfall and rain, phase A (G22 as it is), preregistered 2026-11-29 before any full-sequence run
+
+Why
+  Adverse weather (falling snow, rain) is the next environment after the boreal forest (FoMo). Boreas (University of
+  Toronto; s3://boreas, CC BY 4.0 by pyboreas DATA_LICENSE.md) drives the same ~8 km Glen Shields loop in Toronto
+  through a year, with a 128-beam Velodyne Alpha Prime, a raw Applanix IMU (200 Hz) and post-processed Applanix
+  poses (RMS 2-4 cm by DATA_REFERENCE.md). Same route in different weather: the weather's effect can be read
+  against a clear drive on the same streets.
+
+Sequences (tags from the dataset's download page, read 2026-11-29; "Benchmark" sequences have no public reference
+and are not used)
+  Development (reference read after each run):
+    boreas-2021-01-26-11-22  Overcast, Snow, Snowing        (23.5 min, 7.9 km, 13624 LiDAR frames)
+    boreas-2021-04-29-15-55  Overcast, Rain
+    boreas-2021-04-08-12-44  Sun                            (clear control)
+  Holdout (no reference file is fetched until a separate preregistration names them):
+    boreas-2020-12-01-13-26  Overcast, Snow, Snowing
+    boreas-2021-07-20-17-33  Clouds, Rain
+    boreas-2021-06-17-17-52  Sun
+    Boreas-RT, for later: boreas-2025-02-15-16-58 (Snowing, Glen Shields), boreas-2024-12-23-17-01 (Night, Snowing,
+    Industrial route).
+  These are the only two Snowing and two Rain sequences with a public reference in Boreas (2021-01-26-10-59 and
+  2021-11-28-09-18, Snowing, are Benchmark): one of each goes to development, one to the holdout.
+  Already read before this plan: boreas-2021-01-26-11-22's applanix/imu_raw.csv, imu.csv and lidar_poses.csv
+  (for the IMU frame fit and a 300-frame check, below). Nothing of the holdout has been read beyond the tag list.
+
+Input (bench_report/scripts/p11_boreas_stream.py; frames streamed from S3 into the pip package's driver, no bag:
+one sequence is ~45-70 GB of LiDAR)
+  Every point kept; the scan stamp is the file time + the frame's earliest point time, per-point time from it.
+  IMU: imu_raw.csv (IMU body frame x back, y left, z down), not imu.csv (which comes out of the post-processed
+  solution). Its rotation to the Applanix frame (x_app = -y_imu, y_app = -x_imu, z_app = -z_imu) was fitted on
+  boreas-2021-01-26-11-22 from imu_raw.csv against imu.csv: angular-velocity residual 7e-5 rad/s. No lever arm is
+  documented; none is used. base_frame = the LiDAR (calib/T_applanix_lidar.txt), so the odometry is the LiDAR pose.
+  Tactical-gyro keys (rig_tactical_gyro_2026-11-09.yaml) stay off: the POS LV's IMU model and its published gyro
+  figures are not known here (decision_rule_G21's rule needs both).
+  Checks done: on a 300-frame slice of boreas-2021-01-26-11-22 (frames 2000-2299), the streaming path and a bag
+  written by the same script (--bag) run through python -m lidarslam odometry give byte-identical outputs (md5
+  aa9bc6af); that slice scores ATE 0.039 m over 137 m.
+
+Runs (p11_boreas_run.sh; G22 + the rig keys; frontend only; one run each)
+  The three development sequences, full length.
+Scores (p11_boreas_score.py; reference applanix/lidar_poses.csv interpolated in time to the estimate's stamps)
+  ATE after an SE(3) fit (m), the KITTI odometry measure (translational % and deg / 100 m over 100..800 m segments:
+  the Boreas leaderboard's), Sim(3) scale (diagnostic), coverage, wall time and peak RSS.
+
+Reading (fixed now)
+  Phase A only describes: G22's error in snowfall and in rain against the clear drive of the same loop. A weather
+  effect is named only if the snowfall or rain sequence's KITTI translational error is above 1.25 x the clear
+  drive's; otherwise "no weather effect visible on one drive each". Where an effect is seen, the scans of the
+  worst stretches are looked at (near-range point counts as a falling-snow indicator, per-scan inlier fraction) to
+  propose a candidate; a candidate is screened on the development data and then judged on the holdout, each under
+  its own preregistration. No parameter is changed in this phase.
+
+Record
+  2026-11-29, runs (G22 + rig, frontend; p11_boreas_run.sh; wall time contended with the G25 screen on the same VM):
+    boreas-2021-01-26-11-22 (Snowing): ATE 11.98 m over 7935 m, KITTI 0.268 % / 0.102 deg/100 m, Sim(3) scale 1.00042,
+      wall 62.6 min for 23.5 min of data, peak RSS 1.83 GB.
+    boreas-2021-04-29-15-55 (Rain):    ATE 11.34 m over 7945 m, KITTI 0.400 % / 0.141 deg/100 m, scale 0.99969,
+      wall 42.6 min for 17.9 min, peak RSS 1.27 GB.
+    boreas-2021-04-08-12-44 (Sun):     ATE  9.70 m over 7954 m, KITTI 0.462 % / 0.156 deg/100 m, scale 0.99963,
+      wall 33.3 min for 15.3 min, peak RSS 1.25 GB.
+  Scan clutter (p11_boreas_scan_stats.py, every 50th frame; scan_stats/*.csv): returns at 2.5..15 m alone or with one
+    other in their 0.5 m voxel, per frame, median (95th percentile), share of the 2.5..15 m returns, median intensity:
+      Snowing 4231 (6417), 6.9 %, intensity 0
+      Rain     496 (1164), 1.5 %, intensity 2
+      Sun      549 (1093), 1.3 %, intensity 5
+    Falling snow is visible as ~8x the isolated near returns at zero intensity (figures/bev_snow_rain_sun.png, frame
+    3000 of each); the rain drive shows no such clutter.
+  Reading (as fixed above): Snowing 0.268 % = 0.58 x Sun, Rain 0.400 % = 0.87 x Sun; neither is above 1.25 x.
+    "No weather effect visible on one drive each." No candidate is proposed from phase A.
+    Not a claim that weather helps: the three drives differ in speed (mean 20 / 27 / 31 km/h over the same 7.9 km;
+    the snowfall drive is the slowest) and in traffic and season (leaves); one drive each cannot separate these.
+    Figures: figures/traj_snow_rain_sun.png (reference and SE(3)-aligned odometry), figures/bev_snow_rain_sun.png.
+  2026-11-29, falling-snow removal in an accumulated map (illustration, not a phase A result; no SLAM parameter is
+    changed; p11_boreas_snow_map.py). Scans placed with each drive's own G22 odometry, deskewed per point, cropped to
+    35 m around the path. A return is taken as falling snow if it is isolated in its scan (as in the clutter count),
+    or its 0.4 m map voxel is hit by <= 2 of the accumulated scans (within 30 m), or it has zero intensity and is more
+    than 0.4 m above the road (within 30 m). The zero-intensity rule was added after looking: on the snowfall drive
+    34-56 % of the above-road returns at 2.5..15 m have zero intensity (frames 3000, 6000), 1-8 % on the clear drive;
+    many snow returns are not isolated, so the first two rules alone left a haze over the road.
+      Snowing, frames 3250-3449 (200 scans, 21 s): 32.7 % of the cropped map removed (isolated 3.5 %, transient 1.3 %,
+        zero intensity above road 32.3 %); figures/snow_map_removal.png.
+      Same place, 100 scans each: Snowing (3250-3349) 36.2 %; Sun (1570-1669) 1.8 %, mostly moving vehicles on the
+        road; Rain (2290-2389) 3.4 %.
+    Whether this filter changes the odometry is not tested; it is a candidate only if a later preregistration takes it.
+  2026-12-01, falling snow along the route (illustration, nothing scored; p11_boreas_snow_route.py, every 25th scan;
+    route from lidar_poses.csv positions; snow_route/*.csv, figures/snow_route.png). Share of above-road returns at
+    2.5..30 m with zero intensity, median (95th percentile): Snowing 29 % (59 %), Rain 10 % (29 %), Sun 4 % (20 %).
+    The Sun drive's share is the measure's floor (dark surfaces, glass, far edges), not precipitation. On the snowfall
+    drive the share is highest on the long north-south leg and the last stretch east (to ~60 %), lowest in the
+    northern loop. Not used for any decision: phase A proposed no candidate, so no snow filter is screened.
+
+Phase B (preregistered 2026-12-01, before any byte of these drives other than their key listing is read): does
+phase A's reading hold on the second drive of each weather?
+  Drives: the holdout above, boreas-2020-12-01-13-26 (Snowing), boreas-2021-07-20-17-33 (Rain), boreas-2021-06-17-17-52
+  (Sun). Same harness, configuration and scores as phase A (p11_boreas_run.sh, G22 + rig keys, frontend only, one run
+  each; reference fetched after each run).
+  Reading (fixed now, as in phase A): a weather effect is named if the Snowing or Rain drive's KITTI translational
+  error is above 1.25 x this Sun drive's; otherwise "no weather effect visible on the second drive each". With phase
+  A, "no effect on two drives each" is the strongest statement this design allows (speed, traffic and season still
+  differ between drives). Reported besides: ATE, rotational KITTI, Sim(3) scale, mean speed, the dark share above
+  the road (p11_boreas_snow_route.py) and wall time.
+  Cost to the holdout: G22's scores on these drives become known; a later weather candidate can still be judged
+  against G22 there (its own tuning never sees them), and this is stated in any such rule.
+  Result 2026-12-01 (one run each, G22 + rig keys, frontend only; runs/<seq>/G22/score.json in the work tree):
+                 drive                     ATE      KITTI t   KITTI r          Sim(3) scale  mean speed  path
+      Snowing  boreas-2020-12-01-13-26   10.28 m   0.367 %   0.125 deg/100m   0.99967       29.8 km/h   7953 m
+      Rain     boreas-2021-07-20-17-33    7.30 m   0.510 %   0.157 deg/100m   0.99979       24.5 km/h   7666 m
+      Sun      boreas-2021-06-17-17-52    7.30 m   0.507 %   0.158 deg/100m   1.00005       23.2 km/h   7959 m
+    Coverage 1.000 on all three. Wall time 35 / 41 / 46 min, peak RSS 1.30-1.36 GB; this includes streaming the scans
+    from the bucket, so it says nothing about real-time margin.
+  Reading (as fixed above): Snowing 0.367 % = 0.72 x Sun, Rain 0.510 % = 1.01 x Sun; neither is above 1.25 x.
+    "No weather effect visible on the second drive each." With phase A (0.58 x, 0.87 x): no effect on two drives each.
+    Still not a claim that weather helps: speed, traffic and season differ between drives.
+  Dark share above the road (p11_boreas_snow_route.py, every 25th scan; snow_route/*.csv, figures/snow_route_phaseB.png),
+    median (95th percentile) [share of sampled scans above 20 %]:
+      phase B  Snowing 9.1 % (25.3 %) [11 %], Rain 7.2 % (24.1 %) [11 %], Sun 5.8 % (19.2 %) [4 %]
+      phase A  Snowing 28.6 % (59.0 %) [73 %], Rain 10.1 % (29.3 %) [26 %], Sun 4.3 % (19.8 %) [5 %]
+    So the second "Snowing" drive had little falling snow in the LiDAR (close to the Sun floor), much less than the
+    phase A snowfall drive. Phase B therefore tests heavy snowfall only weakly; the heavy-snowfall evidence is still
+    the one phase A drive. Boreas's weather tag is per drive and does not say how hard it snowed.
+  2026-12-02, montage GIF (illustration, nothing scored; p11_boreas_montage_gif.py; figures/montage_snow_rain_sun.gif):
+    single scans at the same place, 100 files each at step 2 (50 frames, 10 fps, i.e. 2x real time), chase camera
+    along each drive's own G22 travel direction: Snowfall 2021-01-26 files 3250-3349, the same with the snow returns
+    left out, Rain 2021-04-29 2290-2389, Sun 2021-04-08 1570-1669. Share of returns within 30 m drawn as snow (dark
+    or isolated), median: 42.4 / 3.5 / 1.8 %. In the rain and sun panels the few white points are dark car bodies
+    and windows and spray, not precipitation: the dark rule also takes those.
+
+Phase D (preregistered 2026-12-02): does leaving the falling snow out of each scan change G22's odometry?
+  Candidates fixed now, no parameter tuned (p11_boreas_stream.py --drop; the rules of the 2026-11-29 snow map):
+    dark           zero intensity, > 0.4 m above the road, within 30 m
+    dark_isolated  dark, or isolated in its scan (2.5..15 m, <= 2 points in a 0.5 m voxel)
+  Seen before this was written (development data): a 300-file slice of boreas-2021-01-26-11-22 (files 3250-3549,
+    263 m, the heaviest snowfall stretch): 25 % of points dropped; ATE 0.037 m (none) / 0.049 (dark) / 0.049
+    (dark_isolated), KITTI t 0.114 / 0.112 / 0.114 %. No sign of a gain on a slice this short.
+  Step 1 (development): both candidates on the full snowfall drive boreas-2021-01-26-11-22. A candidate goes on only
+    if its KITTI translational error is <= 0.95 x G22's there (0.268 % -> <= 0.2546 %). If neither does, phase D
+    stops: "the snow filter does not improve G22 on the heavy-snowfall drive", and the filter stays an illustration.
+  Step 2 (only if one goes on): that candidate on the other five Boreas drives; it is kept as a Boreas snow option
+    if none is above 1.05 x G22's KITTI t (no harm in rain, sun or light snow). Phase B's drives were seen with G22
+    only; the candidate's rules were fixed without them. A single heavy-snowfall drive stays the only evidence of a
+    gain, and that drive is where the rules were drawn up: stated with any result.
+  Result 2026-12-02, step 1 (boreas-2021-01-26-11-22, full drive, one run each; the two candidates ran side by side):
+                     ATE       KITTI t            KITTI r          Sim(3) scale  points dropped
+      G22 (phase A)  11.98 m   0.268 %            0.102 deg/100m   1.00042       -
+      dark           12.18 m   0.295 % (1.10 x)   0.110            0.99935       505 M of 2968 M (17.0 %)
+      dark_isolated  12.06 m   0.294 % (1.10 x)   0.109            0.99939       513 M (17.3 %)
+    Wall 54 / 65 min (G22 alone: 63 min), peak RSS 1.53 / 1.45 GB (G22 1.88 GB).
+  Reading (as fixed above): neither is <= 0.95 x G22 (both 1.10 x, i.e. slightly worse). Phase D stops: "the snow
+    filter does not improve G22 on the heavy-snowfall drive". It stays an illustration (snow map, montage GIF).
+    G22 already keeps falling snow from hurting it (the snow returns are near, sparse and inconsistent from scan to
+    scan, so they rarely match the local map); dropping them also drops dark real surfaces within 30 m.
+  2026-12-03, SLAM montage GIF (illustration, nothing scored; p11_boreas_slam_montage_gif.py;
+    figures/slam_montage_snow_rain_sun.gif): the same three drives and start files as the montage above (Snowfall
+    2021-01-26 file 3250, Rain 2021-04-29 2290, Sun 2021-04-08 1570), 60 s each, every 2nd scan placed at the drive's
+    own G22 odometry poses (0.3-m voxels shown from the time first seen), camera 130 m behind and 120 m up (48 deg
+    down; --camera 130,120,48,420, zoomed out on 2026-12-03 from 30,22,32,150), track
+    white, car red; colour = height above the car. 80 frames (0.75 s of drive each), 10 fps, 8.1 MB. Boreas, CC BY 4.0.
+  2026-12-12, the same as MP4 (figures/slam_montage_snow_rain_sun.mp4): panels 600 x 450, a frame every 0.1 s of drive,
+    30 fps (20 s, 3x real time), H.264 (written at CRF 20, re-encoded at CRF 28: 13.3 MB), 1808 x 482.

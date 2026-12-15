@@ -1,0 +1,35 @@
+G25a: the evidence for the maintainer's adoption decision (2026-11-30). A summary; the rules and records are in
+screen_g25/plan.txt and ../fomo_holdout_2026-11-30/plan.txt. Nothing here adopts G25a.
+
+What G25a is: G22 + the observability-gated keypoint voxel (tau 0.10): a scan whose keypoints see local-map normals
+with lambda_min / lambda_max >= 0.10 takes its keypoints at the 1.5 voxel instead of 2.25. Change in the rko_lio fork
+(screen_g25/rko_lio_keypoint_observability.patch; pushed 2026-12-01, see the update below), plus rko_lio_candidate_G25a_2026-11-28.yaml.
+
+For
+  - Selected by its preregistered rule, the only tau that passes: against G22, MapsHD 0.927, exp04 0.951,
+    Odyssey 0.932 (geometric means of ATE ratios).
+  - Forest, holdout (FoMo's three reserved red drives, preregistered, read once): 0.907 / 0.974 / 0.917, geometric
+    mean 0.932; Sim(3) scale moves toward 1 on all three. Development red drives 0.917.
+  - Horizontal error at or below G22 on all seven Odyssey drives; MapsHD 7/8 below G22.
+Against
+  - Long open roads: the three Odyssey Beltways +7 to +9 % ATE, all in the vertical (horizontal -8 to -11 %). The
+    height error there is G22's own slow pitch wander (5-8 m over 1.7 km), which the finer voxel perturbs. The
+    rko_lio gravity window does not fix it on this rig (probe: ATE x2.2, the accelerometer is 1.5-2 deg off).
+  - Odyssey passes only through Tunnel2 (0.56); the other six give 1.013.
+  - In forests, MapsHD and the car parks the gate refines ~100 % of scans: there G25a is G24. The gate itself
+    matters only on Tunnel2 (77 % refined) and exp04.
+  - Frontend wall time +19 to +34 % on FoMo (finer keypoints).
+Not yet run with G25a (families earlier G adoptions were checked on, e.g. decision_rule_M1.txt): GrandTour HS and LS
+rigs, Koide outdoor_hard, Oxford Keble 05 (sealed), Boreas, real-time check. An adoption rule would name them.
+
+Options
+  A. Adopt G25a as G after a decision rule over the families above (needs the fork change pushed first).
+  B. Keep G22 as the global G and offer G25a as a forest profile (configs/sota_v7, opt-in), where the holdout supports
+     it; no change for vehicles on long roads.
+  C. Keep G22; record G25a as a screened, holdout-confirmed candidate.
+Recommendation: B now (it needs no claim beyond what was tested), A only after the GrandTour/Koide runs.
+
+Update 2026-12-01: option B taken by the maintainer. The fork change is pushed (rsasaki0109/rko_lio 917a983, branch
+claude/intelligent-meitner-6b5xje; default off, byte-identical to its parent with the keys unset as checked in
+screen_g25) and Thirdparty/rko_lio points to it; configs/sota_v7/rko_lio_forest_G25a_2026-11-30.yaml is the opt-in
+forest profile. G stays G22.

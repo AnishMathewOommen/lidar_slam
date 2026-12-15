@@ -1,0 +1,146 @@
+Underground mine: SubSurfaceGeoRobo (Freiberg silver mine "Reiche Zeche", Germany; Li, Benndorf, Koehler, Loskot 2025,
+PANGAEA https://doi.org/10.1594/PANGAEA.975532, CC BY 4.0). Written 2026-12-02 before the holdout bag is run.
+
+Data (downloaded from https://download.pangaea.de/dataset/975532/files/, no account):
+  01_20m_other_sensors.bag   narrow tunnel, 134.6 s, ~18.6 m straight at 0.15 m/s     DEVELOPMENT
+  03_80m_other_sensor.bag    the "80 m circular area"                                    HOLDOUT (not run before
+                             this file is committed; only its download size was seen)
+  3D_point_cloud_GT.las      Riegl VZ-400i, 160 M points, sd 1.3 mm (20 m area) / 1.9 mm (80 m area), local frame
+  Robot: Robotnik UGV, RoboSense RS-LiDAR-16 (organised 16 x ~1800, no per-point time), LITEF IMU 200 Hz (gyro white
+  noise 2.3e-5 rad/s/sqrt(Hz): tactical grade). Not used by the odometry or the score: wheel odometry, /tf, radars,
+  cameras, 2D scanners.
+
+Pipeline (bench_report/scripts):
+  p13_mine_stream.py  ROS 1 bag -> the pip package's RKO-LIO driver. Point time from the column (azimuth order), the
+                      header stamp taken as the scan END (rslidar_sdk default). Extrinsic from the bag's /tf_static.
+  p13_mine_run.sh     G22 + rig yaml + variants/rig_rs16_narrow.yaml (min_range 0.7 -> 0.4: in the narrow tunnel
+                      38 % of the returns are under 1 m and none is on the robot) [+ rig_tactical_gyro with TAC=1].
+  p13_mine_score.py   map (each point at the estimate interpolated at its time, 5 cm voxels) -> one rigid alignment to
+                      the reference cloud (yaw grid + FFT + point-to-plane ICP) -> cloud-to-reference distances;
+                      reference trajectory by registering every 5th scan alone to the reference cloud; ATE (SE(3) fit),
+                      RPE over 2 m.
+  md5 at this commit: p13_mine_stream.py 4172f4e1c74980c0d7372ac6971d3c44, p13_mine_score.py
+  65eae682f95385b3018cf1079d05c4c8, p13_mine_run.sh e5d1992bcf0b2d085b1cea2e2cb184c2, rig_rs16_narrow.yaml
+  ac44d11dd902e823352cbc4acf4aabdc; G22 bfc55f306ed74df36bdd0a913adf1264, rig_tactical_gyro 6f193ab670dea8d1ecf53a773761e274.
+
+Development (01, all runs; map numbers after the one rigid alignment; reference scans kept 270/270 unless noted):
+  config                        map mean  median  within5cm   ATE     ATE max  RPE 2 m
+  G22                            0.054    0.036    0.63      0.104    0.309    2.91 %
+  G22t (tactical gyro)           0.040    0.024    0.77      0.069    0.244    2.29 %
+  G22, stamp = scan start        0.059    0.039    0.59      0.133    0.357    3.32 %   (end kept)
+  G22, voxel 0.15                0.085    0.047    0.52      0.223    0.465    4.25 %
+  G22, voxel 0.10                0.099    0.054    0.47      0.313    0.574    5.87 %   (245 kept)
+  G22t + tunnel_imu_no_radar     identical to G22t (its gates do not open at 0.15 m/s)
+  G22t + degeneracy_aware_solve  identical to G22t
+  Diagnosis: the estimate jitters along the tunnel axis (per-scan step 1.33 cm mean, 1.13 cm sd, some steps backwards;
+  across 0.50 cm sd, up 0.74 cm sd), so its path is 23.0 m for 18.6 m. Not fixed here: one 18 m bag is too little to
+  tune on.
+  Reference-trajectory check: built from the G22 and the G22t estimates, the two agree to 8.4 mm RMS (27 mm max).
+
+Holdout (03), preregistered:
+  Runs: G22 and G22t (TAC=1), each scored by p13_mine_score.py as on 01.
+  Validity: the reference trajectories built from the two runs must agree to <= 2 cm RMS at their common scans, and each
+    run must keep >= 80 % of its reference scans; otherwise ATE/RPE are not reported for 03 and only the map numbers count.
+  Rule (recommendation of the existing tactical-gyro rig keys for a tactical-IMU robot underground): G22t is
+    recommended for this class of rig iff on 03 BOTH map mean(G22t) <= map mean(G22) AND (when valid) ATE(G22t) <
+    ATE(G22). Otherwise the docs say nothing beyond the numbers. Nothing changes in G22 (the global default) either way;
+    that is the maintainer's decision.
+  Reported in any case: all numbers of both runs, and a figure of the holdout map coloured by distance to the reference.
+
+== Holdout result (03_80m_other_sensor, 2026-12-02) ==
+  5613 scans each; reference path 62 m (the loop of the circular area, figure).
+  config  map mean  median   p95   within5cm  within10cm   ref scans kept   ATE (invalid)  ATE max  RPE 2 m
+  G22      0.186    0.113   0.940    0.28       0.46       843/1123 (75 %)     0.329        1.076    3.47 %
+  G22t     0.165    0.082   1.199    0.36       0.55       892/1123 (79 %)     0.279        1.026    2.53 %
+  Validity: the two reference trajectories agree to 10.5 mm RMS (<= 2 cm: passes), but neither run keeps >= 80 % of
+    its reference scans, so by the rule ATE/RPE are NOT valid for 03 and only the map numbers count (listed above for
+    the record only; they point the same way).
+  Rule: map mean(G22t) 0.165 <= map mean(G22) 0.186; the ATE part does not apply (invalid) -> G22t (the existing
+    tactical-gyro rig keys) is recommended for a tactical-IMU robot underground. G22 unchanged.
+  Note: the holdout is far worse than development (map median 8-11 cm against 2-4 cm; p95 about 1 m). The rejected
+    reference scans and the large distances sit at the junction and side drifts (figure), where the estimate has
+    drifted by tens of cm over the 62 m without loop closure (the odometry alone is scored).
+  Figure: figures/mine_holdout_plan.png (bench_report/scripts/p13_mine_fig.py): reference cloud slice 0.3..1.8 m above
+    its floor, and both maps coloured by distance to it.
+
+== Loop closure on the holdout loop (preregistered 2026-12-02, before the run) ==
+  Why: 03 is a loop (the G22t odometry ends 3.4 m from its start after ~93 m of estimated path) and its odometry
+    drifted 1.0-1.8 m in height; the scores above are odometry only.
+  Status: 03 has been scored already and there is no development bag with a loop, so this is ONE run with nothing
+    tuned: G22t (as the holdout run) + the default walking backend lidarslam/param/lidarslam_mid360_rko_graph_walking.yaml
+    unchanged (distance_loop_closure 60 m, range_of_searching_loop_closure 20 m), by `python -m lidarslam map` on the
+    converted bag (p13_mine_stream.py --bag-out; checked on 01: `lidarslam odometry` on the converted bag gives the
+    G22t odometry byte for byte).
+  Scored by p13_mine_score.py as before, on a dense trajectory: each odometry pose corrected by the backend's
+    correction T_opt * inv(T_raw) of its nodes (trajectory_optimized.tum against trajectory_raw.tum), interpolated in
+    time between nodes; the same for trajectory_refined.tum (reported, not the primary).
+  Reported: map mean / median / p95 / within 5 and 10 cm, reference scans kept, and ATE when valid by the rule above,
+    against the odometry-only G22t. No decision rides on it (no profile changes); it says whether the backend's loop
+    closure helps underground as shipped. If no loop edge is found, that is the result.
+
+== Loop closure result (2026-12-02) ==
+  `lidarslam map` (G22t + walking backend, unchanged): odometry byte-identical to the G22t holdout run; 50 nodes;
+  ONE loop edge (node 1 -> 47; nodes 48, 49 "skipped as redundant"). Its translation is (-1.82, -0.40, -0.006) m while
+  the odometry puts node 47 1.35 m below node 1, so it asks for a ~1.3 m height correction. The optimised graph moves
+  the trajectory by at most 3.3 cm (refined: 9.5 cm): the loop edge has information 200 (loop_edge_info_constant_trans)
+  against 2000..10000 on each odometry edge, and each node has odometry edges to the 4 before it.
+  config                       map mean  median   p95   within5cm  within10cm   ref scans kept    ATE (invalid)  max
+  G22t (odometry)               0.165    0.082   1.199    0.36       0.55       892/1123 (79 %)      0.279       1.026
+  G22t + backend, optimised     0.165    0.082   1.182    0.36       0.55       893/1123 (80 %)      0.276       1.016
+  G22t + backend, refined       0.163    0.076   1.225    0.38       0.57       900/1123 (80 %)      0.276       1.061
+  (ATE kept invalid for all three for comparability: the odometry rows failed the 80 % rule.)
+  Reference: its trajectory's height range is 0.19 m (a level floor) while the odometry ends 1.03 m below its start:
+  the height drift is real and the shipped backend does not remove it.
+  Result: as shipped, loop closure does not help on this loop. Recorded as a known limit (one loop edge with the
+  walking profile's fixed information cannot pull against the odometry window); no change made. A fix (loop-edge
+  information from the registration's own covariance, or a heavier constant) would need a development set with loops
+  underground, which this dataset does not have.
+
+== Attitude (tilt) drift: diagnosis and a second preregistration (2026-12-02) ==
+  Re-tuning the loop-edge weights was set aside: they were fixed over 10 sequences (loop_constant/decision.txt), and a
+  heavier loop edge (400) worsened the garage by up to 11 %.
+  Diagnosis of the 1 m height error on 03:
+    - the odometry's height error fits a constant frame tilt plus a 1 %/m drift (residual 3.8 cm RMS); the alignment
+      of the maps to the reference needs a 5.4 deg tilt (G22t on 03) against 1.3 deg on 01;
+    - not the IMU-LiDAR rotation: the software-tool calibration (003_With_software_tools.txt, 5.5 deg from the bag's
+      /tf_static) read either way makes 01 worse (frame tilt 4.2 / 3.9 deg, height error 0.32 / 0.59 m vs 0.36 m);
+    - not the initialization (initial tilt 0.65 deg on 03);
+    - the attitude drifts while driving: in 20 s windows, the angle between the accelerometer's mean gravity and the
+      estimate's world down grows to 6.8 deg on 03 (0.2 deg in the first window) and to 1.9 deg on 01
+      (p13_mine_tilt.py). This is the degeneracy guide's "slow pitch/roll drift" row; its fix is gravity_window_alignment.
+  Development (01 only):
+    config                 map mean  median  within5cm   ATE    RPE 2m  frame tilt  height err end  tilt err mean/max
+    G22                     0.054    0.036    0.63     0.104   2.91 %    1.10        0.372 m        1.23 / 2.41 deg
+    G22 + gravwin           0.052    0.035    0.64     0.105   3.04 %    0.84        0.267 m        0.98 / 1.87 deg
+    G22t                    0.040    0.024    0.77     0.069   2.29 %    1.32        0.358 m        1.05 / 1.86 deg
+    G22t + gravwin          0.037    0.021    0.80     0.069   2.23 %    0.96        0.290 m        0.41 / 0.63 deg
+    gravwin = variants/gravwin.yaml (gravity_window_alignment: true, default window 20 s and gain 0.05; md5 88ad3ce1329318fffa804c03eef5eb0b).
+    Nothing else tried.
+  Check on 03 (preregistered; NOT a blind holdout: G22t's numbers on 03 have been seen and the diagnosis was made on
+    it; only G22t + gravwin is new): run G22t + gravwin (TAC=1, variants/gravwin.yaml), score as G22t.
+    Pass iff BOTH, against G22t on 03:
+      (a) |height error at the end| (odometry height change minus the reference's, last reference scan) <= 0.5 x G22t's
+          (0.997 m), and
+      (b) map mean <= G22t's (0.165 m).
+    Reported, not deciding: the accelerometer tilt error (the signal the method itself uses), frame tilt, ATE if valid.
+    If it passes: G22t + gravwin is written up as the opt-in profile for slow ground robots with a tactical IMU
+    underground (the guide already scopes gravwin to presets: it worsened HILTI exp07 handheld). G22 unchanged.
+    If it fails: recorded as a known limit.
+
+== Check on 03: result (2026-12-02) ==
+  config          map mean  median   p95   within5/10cm  kept       ATE    frame tilt  height err end  max|height err|  tilt err mean/max
+  G22t             0.165    0.082   1.199   0.36/0.55   892/1123   0.279     5.42       -0.997 m          1.795 m        4.30 / 6.84 deg
+  G22t + gravwin   0.174    0.077   1.015   0.38/0.56   916/1123   0.316     0.95       +0.735 m          0.758 m        0.46 / 1.11 deg
+  (a) |0.735| <= 0.5 x 0.997 = 0.499: FAIL.  (b) 0.174 <= 0.165: FAIL.  -> not adopted; recorded as a known limit.
+  What it did: the attitude drift is gone (tilt error 4.3 -> 0.46 deg mean, frame tilt 5.4 -> 0.95 deg, the largest
+  height error 1.8 -> 0.76 m), but the height now creeps upward by 0.7 m over the loop with a level attitude, i.e. a
+  vertical drift of the registered position itself, which the gravity window cannot see; and the map mean is 5 %
+  worse (the median and p95 better). Underground on this robot the remaining error is in the translation, not the
+  attitude.
+
+== Fly-through GIF (2026-12-02) ==
+  figures/mine_flythrough.gif (bench_report/scripts/p13_mine_flythrough_gif.py): 103 frames, one every 0.6 m of
+  the reference trajectory of 03 (G22t), 10 fps, 13.3 MB. Left: the Riegl reference (3 cm voxel cache) lit by a lamp
+  at the camera (Lambert on its normals); right: the G22t odometry map (one rigid alignment, as scored) coloured by its
+  distance to the reference, 0..30 cm. Chase camera 1.8 m behind and 0.35 m above the path, pitch 8 deg, FOV 95 deg.
+  Illustration only; no number comes from it.

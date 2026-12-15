@@ -1,0 +1,147 @@
+diff --git a/rko_lio/core/lio.cpp b/rko_lio/core/lio.cpp
+index 059621c..651ab68 100644
+--- a/rko_lio/core/lio.cpp
++++ b/rko_lio/core/lio.cpp
+@@ -680,7 +680,7 @@ LIO::LIO(const Config& config_)
+   // Per-voxel normals are only maintained when the localizability weighting can
+   // consume them; the default path pays nothing.
+   map.set_compact_points(config.local_map_compact_points);
+-  map.set_maintain_normals(config.localizability_weighting ||
++  map.set_maintain_normals(config.localizability_weighting || config.keypoint_observability_voxel_multiplier > 0.0 ||
+                            (config.close_scene_max_median_range > 0.0 && config.close_scene_localizability_boost > 0.0));
+   if (config.gait_speed_prior) {
+     GaitSpeedEstimator::Config gait_config;
+@@ -1438,12 +1438,43 @@ Vector3dVector LIO::register_scan(const Vector3dVector& scan,
+       config.deskew ? preprocess_scan(deskew_scan(scan, timestamps, current_lidar_time, relative_pose_at_time), config)
+                     : preprocess_scan(scan, config);
+ 
++  bool shortfall_refined = false;
+   if (config.keypoint_shortfall_voxel_multiplier > 0.0 &&
+       preproc_result.keypoints.size() < std::max<size_t>(1, config.min_icp_keypoints)) {
+     Vector3dVector finer = refine_keypoints(preproc_result, config, config.keypoint_shortfall_voxel_multiplier);
+     if (finer.size() > preproc_result.keypoints.size()) {
+       preproc_result.keypoints = std::move(finer);
+       ++keypoint_shortfall_scan_count;
++      shortfall_refined = true;
++    }
++  }
++
++  if (config.keypoint_observability_voxel_multiplier > 0.0 && !shortfall_refined) {
++    Eigen::Matrix3d information = Eigen::Matrix3d::Zero();
++    std::size_t normals = 0;
++    for (const auto& keypoint : preproc_result.keypoints) {
++      if (const auto normal = map.voxel_normal(initial_guess * keypoint)) {
++        information.noalias() += *normal * normal->transpose();
++        ++normals;
++      }
++    }
++    double ratio = 0.0;
++    if (normals >= std::max<size_t>(1, config.keypoint_observability_min_normals)) {
++      const Eigen::Vector3d eigenvalues = Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d>(information).eigenvalues();
++      ratio = eigenvalues(2) > 0.0 ? std::max(0.0, eigenvalues(0)) / eigenvalues(2) : 0.0;
++    }
++    ++keypoint_observability_checked_count;
++    const bool refine = ratio >= config.keypoint_observability_min_ratio;
++    if (refine) {
++      preproc_result.keypoints = refine_keypoints(preproc_result, config, config.keypoint_observability_voxel_multiplier);
++      ++keypoint_observability_scan_count;
++    }
++    if (!config.keypoint_observability_log_path.empty()) {
++      if (!_keypoint_observability_log) {
++        _keypoint_observability_log = std::make_shared<std::ofstream>(config.keypoint_observability_log_path);
++      }
++      *_keypoint_observability_log << current_lidar_time.count() << ' ' << std::setprecision(6) << ratio << ' '
++                                   << normals << ' ' << (refine ? 1 : 0) << '\n';
+     }
+   }
+ 
+diff --git a/rko_lio/core/lio.hpp b/rko_lio/core/lio.hpp
+index 52c89d2..a7d98ff 100644
+--- a/rko_lio/core/lio.hpp
++++ b/rko_lio/core/lio.hpp
+@@ -50,6 +50,8 @@
+ #include <tuple>
+ #include <limits>
+ #include <optional>
++#include <fstream>
++#include <memory>
+ #include <string>
+ #include <utility>
+ 
+@@ -253,6 +255,21 @@ public:
+      *  leave too few keypoints at the regular keypoint voxel while the scan itself is full. */
+     double keypoint_shortfall_voxel_multiplier = 0.0;
+ 
++    /** When positive, a scan whose keypoints (at the regular keypoint voxel, placed with the
++     *  initial guess) see a well-conditioned set of local-map surface normals takes its
++     *  keypoints again at voxel_size times this multiplier (from the map-resolution downsample
++     *  in double-downsample mode). Well conditioned: at least keypoint_observability_min_normals
++     *  keypoints fall in voxels with a normal, and the smallest eigenvalue of sum(n n^T) is at
++     *  least keypoint_observability_min_ratio times the largest. A finer keypoint grid helps
++     *  where structure is dense in every direction and hurts where a few planes dominate
++     *  (bench_report/data/phase1_global/screen_g24). Needs the per-voxel normals, which this
++     *  key switches on. A scan that took the shortfall refinement is left as it is. */
++    double keypoint_observability_voxel_multiplier = 0.0;
++    double keypoint_observability_min_ratio = 0.1;
++    size_t keypoint_observability_min_normals = 100;
++    /** When non-empty, one line per scan is appended here: time_ns ratio normals refined. */
++    std::string keypoint_observability_log_path;
++
+     /** Minimum weight for orientation regularization. */
+     double min_beta = 200;
+ 
+@@ -1134,6 +1151,9 @@ public:
+   std::size_t start_standstill_count = 0;
+   /** Scans whose keypoints were taken again at the finer voxel (keypoint_shortfall_voxel_multiplier). */
+   std::size_t keypoint_shortfall_scan_count = 0;
++  /** Scans that were checked / refined by keypoint_observability_voxel_multiplier. */
++  std::size_t keypoint_observability_checked_count = 0;
++  std::size_t keypoint_observability_scan_count = 0;
+   std::size_t localizability_weighted_scan_count = 0;
+   double localizability_boosted_fraction_sum = 0.0;
+ 
+@@ -1300,6 +1320,8 @@ private:
+   std::deque<std::pair<Nsec, Eigen::Vector3d>> _gravity_alignment_window;
+   /** The configuration with the close_scene_* keys applied, built on the first close scan. */
+   std::optional<Config> _close_scene_config;
++  /** keypoint_observability_log_path's stream, opened on the first checked scan. */
++  std::shared_ptr<std::ofstream> _keypoint_observability_log;
+   /** The sensor has left the start_standstill_radius around its start. */
+   bool _left_start = false;
+   /** This scan interval stood still near the start (start_standstill_radius). */
+diff --git a/rko_lio/driver/driver_config.cpp b/rko_lio/driver/driver_config.cpp
+index 263d9b2..40513f9 100644
+--- a/rko_lio/driver/driver_config.cpp
++++ b/rko_lio/driver/driver_config.cpp
+@@ -204,6 +204,16 @@ DriverConfig declare_driver_config(Parameters& params) {
+       1, params.declare<int64_t>("min_icp_keypoints", static_cast<int64_t>(config.lio.min_icp_keypoints))));
+   config.lio.keypoint_shortfall_voxel_multiplier = params.declare<double>(
+       "keypoint_shortfall_voxel_multiplier", config.lio.keypoint_shortfall_voxel_multiplier);
++  config.lio.keypoint_observability_voxel_multiplier = params.declare<double>(
++      "keypoint_observability_voxel_multiplier", config.lio.keypoint_observability_voxel_multiplier);
++  config.lio.keypoint_observability_min_ratio =
++      params.declare<double>("keypoint_observability_min_ratio", config.lio.keypoint_observability_min_ratio);
++  const auto keypoint_observability_min_normals = params.declare<int>(
++      "keypoint_observability_min_normals", static_cast<int>(config.lio.keypoint_observability_min_normals));
++  config.lio.keypoint_observability_min_normals =
++      static_cast<size_t>(keypoint_observability_min_normals > 0 ? keypoint_observability_min_normals : 1);
++  config.lio.keypoint_observability_log_path = params.declare<std::string>(
++      "keypoint_observability_log_path", config.lio.keypoint_observability_log_path);
+ 
+   // ---- degeneracy-aware ICP solve (fork addition; default-off) ----
+   config.lio.degeneracy_aware_solve =
+diff --git a/rko_lio/ros/base_node.cpp b/rko_lio/ros/base_node.cpp
+index 53081d7..ec970bb 100644
+--- a/rko_lio/ros/base_node.cpp
++++ b/rko_lio/ros/base_node.cpp
+@@ -1347,6 +1347,10 @@ void BaseNode::dump_results_to_disk(const std::filesystem::path& results_dir, co
+     if (lio->config.keypoint_shortfall_voxel_multiplier > 0.0) {
+       std::cout << "Keypoints taken again at the finer voxel on " << lio->keypoint_shortfall_scan_count << " scans\n";
+     }
++    if (lio->config.keypoint_observability_voxel_multiplier > 0.0) {
++      std::cout << "Keypoints taken again at the observability voxel on " << lio->keypoint_observability_scan_count
++                << " of " << lio->keypoint_observability_checked_count << " scans\n";
++    }
+     // Sliding-window gravity alignment summary.
+     if (lio->config.gravity_window_alignment) {
+       const nlohmann::json gravity_summary = {
