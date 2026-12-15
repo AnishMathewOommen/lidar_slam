@@ -317,6 +317,10 @@ await step('project', async () => {
   check(await text('s-points') === points, `the same map (${await text('s-points')} points)`);
   await page.click('[data-tab="measure"]');
   check(await text('measure-note') === measured, `the measured area back: ${await text('measure-note')}`);
+  // The two objects named come back on their objects, and the rest are named again.
+  await page.waitForFunction(() => /2 個（2 種類）/.test(document.getElementById('objects-note').textContent), null, { timeout: 120000 })
+    .catch(() => {});
+  check(/2 個（2 種類）/.test(await text('objects-note')), `the objects' names back: ${await text('objects-note')}`);
   await page.click('[data-tab="compare"]');
   check(/減った物 [1-9]/.test(await text('diff-note')), `the comparison back: ${(await text('diff-note')).slice(0, 120)}`);
   await shot('project_opened');

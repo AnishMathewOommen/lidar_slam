@@ -648,7 +648,14 @@ something not found as a tree or pole (a car under a hedge, people in a
 crowd) come out as one piece, and so do large stretches of vegetation. There
 is no labelled real map here to measure this against. The logic is in
 `docs/demo/segments.js` and `docs/demo/boosting.js`, both pure JavaScript and
-BSD-2-Clause. The names and the model are not yet kept in a project file.
+BSD-2-Clause.
+
+A project file (and the work kept in the browser) holds the names, each by
+where its object stands, and a model opened. When the project is opened again,
+the objects are found again, each name goes back on the object standing within
+0.5 m of where it was, and the rest are named again by the model learnt from
+them. If the map was edited, an object may have been cut differently, so a few
+names may not come back; the note says how many did.
 
 ## Ground and contours
 

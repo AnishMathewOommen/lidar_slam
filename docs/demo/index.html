@@ -3816,6 +3816,7 @@ function projectState() {
     section: { path: sectionPath.map((m) => [...m]) },
     compare: diffSecond ? { name: diffName } : null,
     walls: projectWallEdits(),
+    objects: projectObjects(),
     inputs,
   };
 }
@@ -3960,6 +3961,8 @@ async function applyProject(project) {
     ((e.op === 'add' || e.op === 'remove') ? [e.x0, e.y0, e.x1, e.y1].every(Number.isFinite)
       : [e.x, e.y].every(Number.isFinite) && (POINT_EDITS.has(e.op) || (e.op === 'name' && typeof e.name === 'string')))) : null;
   if (restoredWallEdits && !restoredWallEdits.length) restoredWallEdits = null;
+  // The objects' names (and a model opened): the objects are found again and named as saved.
+  restoredObjects = restoreObjects(st.objects);
   if (st.section && Array.isArray(st.section.path) && st.section.path.length) {
     sectionPath.push(...st.section.path);
     drawSectionPath();
@@ -3967,6 +3970,7 @@ async function applyProject(project) {
   updateLanes();
   renderGeo();
   renderMapInfo();
+  if (restoredObjects) runObjects();
   if (project.compare && project.compare.length) {
     diffName = (st.compare && st.compare.name) || 'compare.pcd';
     diffSecond = project.compare.length / 3;
@@ -4092,6 +4096,41 @@ let objectsKinds = null;    // the last learning's [{kind, chance, named}], or n
 let objectsCsv = '', objectsModel = null, objectsOpened = null, objectsGeneration = 0;
 const objectsNames = new Map();  // piece -> kind, named by hand
 const objectsFocus = {};
+// For a project: each name by where its object stands (the middle of its points and the ground there,
+// map frame; found again by that after the map is cut into pieces again), and the model opened.
+function projectObjects() {
+  const r = objectsResult;
+  const names = r ? [...objectsNames].map(([k, kind]) => {
+    const p = r.pieces[k];
+    return { x: p.x, y: p.y, z: p.ground, points: p.points, kind };
+  }) : (restoredObjects ? restoredObjects.names : []);
+  const opened = objectsOpened || (restoredObjects && restoredObjects.opened) || null;
+  return names.length || opened ? { names, opened } : null;
+}
+let restoredObjects = null;
+function restoreObjects(saved) {
+  if (!saved || typeof saved !== 'object') return null;
+  const names = (Array.isArray(saved.names) ? saved.names : []).filter((n) => n && typeof n.kind === 'string' && n.kind
+    && [n.x, n.y, n.z].every(Number.isFinite));
+  const opened = saved.opened && Array.isArray(saved.opened.kinds) && Array.isArray(saved.opened.trees) ? saved.opened : null;
+  return names.length || opened ? { names, opened } : null;
+}
+// The saved names on the pieces found: each on the piece whose middle is nearest (within 0.5 m and
+// 0.5 m in height of its ground). Returns how many found their piece.
+function applyRestoredObjects(saved) {
+  const r = objectsResult;
+  let placed = 0;
+  for (const n of saved.names) {
+    let best = -1, bestD = 0.5;
+    r.pieces.forEach((p, k) => {
+      const d = Math.hypot(p.x - n.x, p.y - n.y);
+      if (d < bestD && Math.abs(p.ground - n.z) < 0.5) { best = k; bestD = d; }
+    });
+    if (best >= 0) { objectsNames.set(best, n.kind); placed++; }
+  }
+  if (saved.opened && !objectsOpened) objectsOpened = saved.opened;
+  return placed;
+}
 const objectKind = (kind) => (OBJECT_KINDS.includes(kind) ? t(`objects_kind_${kind}`) : kind);
 const objectColor = (kind) => {
   if (OBJECT_COLORS[kind]) return new THREE.Color(OBJECT_COLORS[kind]);
@@ -4214,6 +4253,15 @@ async function runObjects() {
     colourObjects();
     renderObjects();
     $('objects-note').textContent = t('objects_found', { n: formatCount(r.pieces.length) });
+    if (restoredObjects) {
+      const saved = restoredObjects;
+      restoredObjects = null;
+      const placed = applyRestoredObjects(saved);
+      colourObjects();
+      renderObjects();
+      $('objects-note').textContent = t('objects_restored', { placed, saved: saved.names.length });
+      if (new Set(objectsNames.values()).size >= 2) { await learnObjects(); return; }
+    }
     if (objectsOpened) await learnObjects();
   } catch (e) {
     if (generation === objectsGeneration) $('objects-note').textContent = e.message;

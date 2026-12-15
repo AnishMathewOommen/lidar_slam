@@ -635,6 +635,7 @@ const UI = {
     ja: '名前を付けた {named} 個（{kinds} 種類）から学習し、残り {guessed} 個を推定しました（色が薄いほど自信がありません）。間違いは手で名前を付け直して、もう一度学習できます。',
   },
   objects_model_used: { en: 'Named {guessed} objects with the model opened ({kinds}).', ja: '開いたモデル（{kinds}）で {guessed} 個に名前を付けました。' },
+  objects_restored: { en: 'Names from the project put back on {placed} of {saved} objects.', ja: 'プロジェクトの名前を {saved} 個中 {placed} 個の物体に戻しました。' },
   objects_model_open: { en: 'Open model', ja: 'モデルを開く' },
   objects_model_save: { en: 'Save model', ja: 'モデルを保存' },
   objects_model_opened: { en: 'Model opened ({kinds}): it names the objects once they are found.', ja: 'モデル（{kinds}）を開きました。物体を探すと名前を付けます。' },
