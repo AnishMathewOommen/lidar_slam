@@ -20,7 +20,9 @@
   0018 (sequence 05) and 0027 (07), LiDAR + IMU against OXTS, `deskew: true` with `clockwise`
   lowered the KITTI drift from 0.85 % to 0.71 % and from 0.66 % to 0.47 % (APE 2.52 → 2.36 m and
   0.48 → 0.47 m); upstream RKO-LIO 0.4.3 on the same recordings: 0.80 % and 0.62 %. The default
-  (`none`) changes nothing.
+  (`none`) changes nothing. With the per-point times, the first-point voxel sampler
+  (`centered_voxel_downsample: false`) did better: 1.80 m / 0.74 % and 0.37 m / 0.49 %, and each
+  of five runs (voxel 0.9–1.1 m) beat each of upstream's five on APE and drift.
 - pip package: `store assess` also checks where the session's structure settles on the map's
   across: per 20 m cell a translation-only ICP from where the session was placed; a cell more
   than 0.5 m off is `horizontal_off`, and a quarter of them makes the session `inspect`
