@@ -67,3 +67,30 @@ Development plan:
     (2) after the blank (from t_end + 5 s), kitti_t of B <= max(1.05 x A, 1.1 x G22t without a blank) in all 16 cases.
   Pass -> docs/degeneracy-guide.md recommends dead_reckon_dropped_scans with reset_on_registration_failure for a land
   vehicle with a good IMU (nothing default). Fail -> recorded, not recommended.
+
+== Land-only check: result (2026-12-15) ==
+  G22t without a blank was rerun on all eight drives with the current code (old runs kept as OLD_G22t).
+  ate = whole drive (m, A = reset_relevel, B = reset_relevel_dr); after = kitti_t % from t_end + 5 s.
+  case        ateA     ateB   B/A    | after kitti_t: G22t    A       B     (2)
+  14-34 L10    375.75     2.98  0.008 |   0.712  52.624   0.712  ok
+  14-34 L20    347.55     6.68  0.019 |   0.712  51.091   0.711  ok
+  14-38 L10     14.88     1.92  0.129 |   0.293   0.292   0.293  ok
+  14-38 L20      8.67     3.86  0.445 |   0.293   0.295   0.296  ok
+  14-50 L10      6.28     1.87  0.298 |   0.384   0.385   0.382  ok
+  14-50 L20      5.61     5.50  0.980 |   0.384   0.387   0.383  ok
+  14-59 L10      3.51     1.86  0.531 |   0.369   0.372   0.367  ok
+  14-59 L20     65.96     5.02  0.076 |   0.369   1.314   0.371  ok
+  15-04 L10      2.39     2.17  0.910 |   0.293   0.295   0.292  ok
+  15-04 L20      5.98     1.38  0.230 |   0.293   0.293   0.293  ok
+  15-10 L10    383.29     1.89  0.005 |   0.415  55.522   0.414  ok
+  15-10 L20    282.12     7.56  0.027 |   0.414  45.087   0.416  ok
+  15-19 L10      2.24     1.79  0.802 |   0.300   0.298   0.297  ok
+  15-19 L20     12.05     5.88  0.488 |   0.300   0.298   0.297  ok
+  15-24 L10    342.70     1.85  0.005 |   0.407  48.647   0.409  ok
+  15-24 L20    281.48     5.34  0.019 |   0.361  40.178   0.363  ok
+  (1) B<A in 16/16, geomean B/A 0.101 -> pass
+  (2) 16/16 -> pass
+  -> PASS as preregistered. A fails to restart after the blank on six of 16 (40-56 % after it: 14-34, 15-10, 15-24 at
+  both lengths); B restarts on all 16, within 0.005 percentage points of the no-blank run. docs/degeneracy-guide.md now
+  recommends dead_reckon_dropped_scans with reset_on_registration_failure + relevel_on_reset for a land vehicle with a
+  good IMU (nothing default); the boat profile stays without it.
