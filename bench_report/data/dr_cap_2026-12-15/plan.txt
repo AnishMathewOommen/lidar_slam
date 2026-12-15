@@ -1,0 +1,96 @@
+Dead reckoning through LiDAR-blind stretches, with a cap (started 2026-12-15).
+Follows bench_report/data/relevel_land_2026-12-03/plan.txt: dead_reckon_dropped_scans brought the registration back
+at once after a 60-s blank at 22 m/s (14-28), but its unseen check failed: 14-44 said nothing (the blank ended at
+5.5 m/s) and the boat (pohang01, 15 min LiDAR-blind on an AHRS) went from 13.0 % to 210 % after the sea.
+
+Change (rko_lio, default 0 = byte-identical): dead_reckon_max_sec. Counted from the last accepted scan; while a run of
+dropped scans is shorter, dead_reckon_dropped_scans works as before; past it the dropped scans hold the pose with zero
+velocity and the next reset starts from zero velocity (as with the option off).
+
+Blank placement rule (fixed before any run; from each drive's own G22t no-blank estimate, not the reference):
+  for a blank of L s (L = 10 and 20), its end t_end is the first whole second >= 30 + L at which the estimated speed
+  over [t_end - 5, t_end + 5] is >= 15 m/s and >= 300 m of path follow t_end + 5. Blank = p11_boreas_stream.py
+  --blank (t_end - L) L. Scored part: from t_end + 5 s to the end (ate, kitti_t against applanix/lidar_poses.csv).
+  Positions (start of the blank): 14-28 73 / 63; 14-44 30 / 30; 14-34 49 / 39; 14-38 109 / 99; 14-50 78 / 68;
+  14-59 66 / 56; 15-04 66 / 56; 15-10 34 / 30; 15-19 73 / 63; 15-24 30 / 30 (L10 / L20).
+
+Split:
+  Development (have been run with a blank before): Boreas-RT 14-28, 14-44; Pohang 03 (and 04, 05 if needed).
+  Holdout (never run with a blank): Boreas-RT 14-34, 14-38, 14-50, 14-59, 15-04, 15-10, 15-19, 15-24; and pohang01 is
+  the boat check (seen with dead_reckon_dropped_scans uncapped, never with a cap).
+
+Development plan:
+  14-28, 14-44 at L10 and L20: G22t + reset_relevel (A), + reset_relevel_dr (uncapped), + reset_relevel_dr_cap10,
+  + reset_relevel_dr_cap30. pohang03: G22 + gravwin_reset_relevel_dr_cap10 and _cap30 against gravwin_reset_relevel.
+  Cap choice (rule, fixed now): 30 if on pohang03 cap30 after the sea (--after-blind --settle 30) has drift2d <= 1.02 x
+  that of gravwin_reset_relevel and poses >= -0.02; else 10 if cap10 does; else stop (the cap does not protect the boat).
+  The holdout yaml is then frozen with its md5 below before any holdout run.
+
+== Development result (2026-12-15; rko_lio 8dda9a9 on master 600ce4e) ==
+  Note: master 600ce4e (merged since 2026-12-03) changes the numbers slightly by itself: 14-28 blank 40..100 s
+  reset_relevel_dr now ate 95.95 m, kitti_t 23.08 % (was 100.50 m, 23.20 %). Same options, newer code.
+  Boreas-RT (A = G22t + reset_relevel; dr = + dead_reckon_dropped_scans; cap10/cap30 = + dead_reckon_max_sec):
+    whole drive ate (m)          A        dr       cap10    cap30
+    14-28 L10 (73..83 s)         9.95     2.56     4.73     2.56
+    14-28 L20 (63..83 s)         9.79    10.29     6.33    10.29
+    14-44 L10 (30..40 s)         6.25     1.55     3.30     1.55
+    14-44 L20 (30..50 s)       319.53     5.12   314.45     5.12
+    after the blank (from t_end + 5 s), kitti_t % (G22t without a blank: 14-28 0.247, 14-44 0.384 / 0.349 (L20 part)):
+    14-28 L10                    0.249    0.247    0.248    0.247
+    14-28 L20                    0.248    0.248    0.249    0.248
+    14-44 L10                    0.379    0.384    0.385    0.384
+    14-44 L20                   46.09     0.354   45.56     0.354
+  - The cap is counted from the last accepted scan, so a 10-s blank plus the scans until the reset exceeds a 10-s cap:
+    cap10 then behaves like A (14-44 L20 fails like A). cap30 equals dr on every 10/20-s blank.
+  - With a blank of 10-20 s ending at 15 m/s, A comes back after the blank on three of four (14-44 L20: it does not,
+    46 %), dr on all four. Across the blank itself dr carries the position (whole-drive ate lower on three of four).
+  pohang03 after the sea (--after-blind --settle 30; one 126-m part):
+    gravwin_reset_relevel        drift2d 2.73 %, ate2d 0.78 m, poses 98.2 %, resets 74
+    + dr_cap10                   drift2d 7.17 %, ate2d 0.58 m, poses 98.2 %, resets 511
+    + dr_cap30                   drift2d 8.11 %, ate2d 0.58 m, poses 98.2 %, resets 868
+  Cap choice rule: cap30 8.11 > 1.02 x 2.73 and cap10 7.17 > 1.02 x 2.73 -> STOP as preregistered: the cap does not
+  protect the boat. dead_reckon_max_sec stays in rko_lio as an option (default 0, byte-identical) but is not
+  recommended. Why on the boat: at sea scans come and go (some with points), so the resets come every few seconds
+  (511-868 against 74) and each starts from an AHRS-carried velocity; a cap on the length of one blind stretch does not
+  bound that.
+
+== Land-only check of dead_reckon_dropped_scans, preregistered 2026-12-15 (a new question) ==
+  The boat stays without dead reckoning. Question: with a tactical IMU on land, does dead_reckon_dropped_scans (no cap)
+  with reset_on_registration_failure + relevel_on_reset beat the same without it, across a 10-20 s blind stretch that
+  ends at speed? Configs: A = G22t + reset_relevel.yaml (md5 0b8eb849f896f249b7fc816afffe4564),
+  B = G22t + reset_relevel_dr.yaml (md5 b0672a3df01513d6b4e3093c3d369ca5); rko_lio 8dda9a9; p11_boreas_stream.py md5
+  0e5a4688d7f377413480ba5b2a4557e6, p11_boreas_score.py md5 314d6e23d7365a06b3c45b21c1003042, p11_boreas_run.sh md5
+  9fe88b98cfd9575e5ef2335ad2fd16b9.
+  Holdout: 14-34, 14-38, 14-50, 14-59, 15-04, 15-10, 15-19, 15-24, each at L10 and L20 at the positions above (16 cases).
+  Pass iff both:
+    (1) whole-drive ate: B < A in >= 12 of 16 cases and the geometric mean of B/A <= 0.7;
+    (2) after the blank (from t_end + 5 s), kitti_t of B <= max(1.05 x A, 1.1 x G22t without a blank) in all 16 cases.
+  Pass -> docs/degeneracy-guide.md recommends dead_reckon_dropped_scans with reset_on_registration_failure for a land
+  vehicle with a good IMU (nothing default). Fail -> recorded, not recommended.
+
+== Land-only check: result (2026-12-15) ==
+  G22t without a blank was rerun on all eight drives with the current code (old runs kept as OLD_G22t).
+  ate = whole drive (m, A = reset_relevel, B = reset_relevel_dr); after = kitti_t % from t_end + 5 s.
+  case        ateA     ateB   B/A    | after kitti_t: G22t    A       B     (2)
+  14-34 L10    375.75     2.98  0.008 |   0.712  52.624   0.712  ok
+  14-34 L20    347.55     6.68  0.019 |   0.712  51.091   0.711  ok
+  14-38 L10     14.88     1.92  0.129 |   0.293   0.292   0.293  ok
+  14-38 L20      8.67     3.86  0.445 |   0.293   0.295   0.296  ok
+  14-50 L10      6.28     1.87  0.298 |   0.384   0.385   0.382  ok
+  14-50 L20      5.61     5.50  0.980 |   0.384   0.387   0.383  ok
+  14-59 L10      3.51     1.86  0.531 |   0.369   0.372   0.367  ok
+  14-59 L20     65.96     5.02  0.076 |   0.369   1.314   0.371  ok
+  15-04 L10      2.39     2.17  0.910 |   0.293   0.295   0.292  ok
+  15-04 L20      5.98     1.38  0.230 |   0.293   0.293   0.293  ok
+  15-10 L10    383.29     1.89  0.005 |   0.415  55.522   0.414  ok
+  15-10 L20    282.12     7.56  0.027 |   0.414  45.087   0.416  ok
+  15-19 L10      2.24     1.79  0.802 |   0.300   0.298   0.297  ok
+  15-19 L20     12.05     5.88  0.488 |   0.300   0.298   0.297  ok
+  15-24 L10    342.70     1.85  0.005 |   0.407  48.647   0.409  ok
+  15-24 L20    281.48     5.34  0.019 |   0.361  40.178   0.363  ok
+  (1) B<A in 16/16, geomean B/A 0.101 -> pass
+  (2) 16/16 -> pass
+  -> PASS as preregistered. A fails to restart after the blank on six of 16 (40-56 % after it: 14-34, 15-10, 15-24 at
+  both lengths); B restarts on all 16, within 0.005 percentage points of the no-blank run. docs/degeneracy-guide.md now
+  recommends dead_reckon_dropped_scans with reset_on_registration_failure + relevel_on_reset for a land vehicle with a
+  good IMU (nothing default); the boat profile stays without it.
