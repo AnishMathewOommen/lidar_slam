@@ -39,6 +39,12 @@
 //   out: {items: [{kind, x, y, z (map frame), height, width, dbh, dbhArc, lean, leanAzimuth,
 //         crownBase, crownDiameter, crownArea, crownVolume}], csv (saved frame)}
 //                                            poles and trees, and their sizes (poles.js, tree_structure.js)
+//   in:  {tool: 'objects', revision}
+//   out: {of: Int32Array (each map point's piece, or -1), pieces: [{x, y, ground, top (above it), points}]}
+//                                                                 the map's pieces (segments.js)
+//   in:  {tool: 'objectsLearn', revision, labels: [[piece, kind], ...], model | null, placed, title}
+//   out: {kinds: [{kind, chance, named}] (each piece), model, csv}   learnt from the names, or with
+//         the model given when no two kinds are named (boosting.js)
 //   in:  {tool: 'merge', points (this map as saved, map frame; transferred), transform, threshold}
 //   out: {points (merged, map frame), fromSecond}                     the two maps as one (map_diff.js)
 //   or {error} for any.
@@ -51,6 +57,8 @@ import { measureVolume, thicknessRange, volumeCsv, volumeSvg } from './volume.js
 import { classifyPoints } from './classify.js';
 import { classTrees, findPoles, growCrowns, polesCsv } from './poles.js';
 import { measureAll } from './tree_structure.js';
+import { FEATURES, piecesCsv, segmentObjects } from './segments.js';
+import { predictBoosting, trainBoosting } from './boosting.js';
 import { encodeLas } from './map_export.js';
 import { readIfc } from './ifc_read.js';
 import { compareDesign, designCsv, designPly, designSummary } from './design_diff.js';
@@ -313,6 +321,47 @@ function planResult(building, street, ox, oy, data, background) {
   };
 }
 
+// The map's pieces, the trees and poles found first as pieces of their own; kept for learning.
+let objects = null;
+function findObjects(data) {
+  const map = keptMap(data.revision);
+  const { points, ox, oy } = aboutLocalOrigin(map.points);
+  const classified = classifyPoints(points);
+  const items = findPoles(points, { classified, members: true }).items;
+  const crowns = growCrowns(points, classified, items);
+  const { of, pieces } = segmentObjects(points, classified, { owned: items.map((it) => crowns.get(it)) });
+  objects = { revision: data.revision, pieces: pieces.map((p) => ({ ...p, x: p.x + ox, y: p.y + oy })) };
+  return {
+    of,
+    pieces: objects.pieces.map((p) => ({ x: p.x, y: p.y, ground: p.ground, top: p.top, points: p.points.length })),
+  };
+}
+// Each piece's kind: named by hand, or guessed by a model learnt from the names (or the model given,
+// when fewer than two kinds are named).
+function learnObjects(data) {
+  if (!objects || objects.revision !== data.revision) throw new Error('map changed: find the objects again');
+  const { pieces } = objects;
+  const labels = (data.labels || []).filter(([k]) => k >= 0 && k < pieces.length);
+  let model = null;
+  if (new Set(labels.map(([, kind]) => kind)).size >= 2) {
+    model = trainBoosting(labels.map(([k]) => [...pieces[k].features]), labels.map(([, kind]) => kind), { features: FEATURES });
+  } else if (data.model) {
+    model = data.model;
+    if (!Array.isArray(model.features) || model.features.join() !== FEATURES.join()) throw new Error('the model was made for other features');
+  } else {
+    throw new Error('name pieces of two kinds or more first');
+  }
+  const named = new Map(labels);
+  const kinds = pieces.map((p, k) => {
+    if (named.has(k)) return { kind: named.get(k), chance: 1, named: true };
+    const { kind, chance } = predictBoosting(model, p.features);
+    return { kind, chance, named: false };
+  });
+  const csv = piecesCsv(pieces.map((p) => ({ x: p.x, y: p.y, ground: p.ground, top: p.top, points: p.points.length })), kinds,
+    { T: data.placed, frame: data.placed ? 'saved (georeferenced)' : 'map', title: data.title || '' });
+  return { kinds, model, csv };
+}
+
 self.onmessage = async ({ data }) => {
   try {
     if (data.tool === 'plan') {
@@ -364,6 +413,11 @@ self.onmessage = async ({ data }) => {
       self.postMessage({ bytes, counts, trees }, [bytes.buffer]);
     } else if (data.tool === 'poles') {
       self.postMessage(poles(data));
+    } else if (data.tool === 'objects') {
+      const r = findObjects(data);
+      self.postMessage(r, [r.of.buffer]);
+    } else if (data.tool === 'objectsLearn') {
+      self.postMessage(learnObjects(data));
     } else if (data.tool === 'merge') {
       if (!secondMap) throw new Error('open a map to compare');
       const r = mergeMaps(data.points, secondMap, data.transform, { threshold: data.threshold });

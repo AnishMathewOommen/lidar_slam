@@ -91,6 +91,30 @@ async function step(name, run) {
   }
   timings.push(`${name} ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 }
+// Spots on the map shown in a light grey (canvas pixels: the canvas fills the window) (objects not named yet), far apart, in a stable order.
+async function greySpots() {
+  const png = (await page.locator('canvas').first().screenshot()).toString('base64');
+  const box = await page.locator('canvas').first().boundingBox();
+  const spots = await page.evaluate(async (data) => {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const c = new OffscreenCanvas(img.width, img.height), g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, img.width, img.height).data;
+    const out = [];
+    for (let y = 40; y < img.height - 40; y += 7) {
+      for (let x = 40; x < img.width - 40; x += 7) {
+        const i = 4 * (y * img.width + x), r = d[i], gg = d[i + 1], b = d[i + 2];
+        const hi = Math.max(r, gg, b), lo = Math.min(r, gg, b);
+        if (hi > 110 && hi < 190 && hi - lo < 40 && !out.some(([u, v]) => Math.hypot(u - x, v - y) < 60)) out.push([x, y]);
+      }
+    }
+    return out;
+  }, png);
+  // Only where the map itself is on top (not under the panels over it).
+  const free = await page.evaluate((list) => list.map(([x, y]) => document.elementFromPoint(x, y)?.tagName === 'CANVAS'),
+    spots.map(([x, y]) => [box.x + x, box.y + y]));
+  return spots.map(([x, y]) => [box.x + x, box.y + y]).filter((_, i) => free[i]);
+}
 const clickMap = async (points) => { for (const [x, y] of points) { await page.mouse.click(x, y); await page.waitForTimeout(400); } };
 const shot = (name) => page.screenshot({ path: join(out, `${name}.png`) });
 const utf8 = (b) => new TextDecoder().decode(b);
@@ -177,6 +201,33 @@ await step('measure', async () => {
     `poles and trees, ${dbh} with a diameter: ${await text('poles-note')}`);
   await page.click('#poles-list li:first-child span');
   check((await page.$$('#poles-list li.selected')).length === 1, 'the tallest one looked at');
+  // Objects by kind: found (grey on the map), two kinds named by clicking grey objects, the rest
+  // named by the model learnt, the CSV and the model saved.
+  await page.click('#objects-run');
+  await page.waitForFunction(() => !document.getElementById('objects-name-row').hidden, null, { timeout: 120000 });
+  const spots = await greySpots();
+  await page.click('#objects-name');
+  let named = 0;
+  for (const kind of ['car', 'tree']) {
+    await page.selectOption('#objects-kind', kind);
+    for (const [x, y] of spots.splice(0, 6)) {
+      await page.mouse.click(x, y);
+      await page.waitForTimeout(300);
+      const n = Number((/[（(](\d+)/.exec(await text('objects-note')) || [])[1] || 0);
+      if (n > named) { named = n; break; }
+    }
+  }
+  check(named === 2, `two objects named by clicking: ${await text('objects-note')}`);
+  await page.click('#objects-name');
+  await page.click('#objects-learn');
+  await enabled('objects-csv');
+  const objects = utf8((await save('objects-csv', 'objects.csv')).bytes).trim().split('\n');
+  const rows = objects.slice(3).map((l) => l.split(','));
+  const byHand = rows.filter((r) => r[7] === 'yes').length, guessed = rows.filter((r) => r[7] === 'no').length;
+  check(objects[2] === 'id,x,y,ground_z,top,points,kind,named,chance' && byHand === 2 && guessed > 10
+    && rows.every((r) => ['car', 'tree'].includes(r[6])), `objects: ${byHand} named, ${guessed} guessed: ${await text('objects-note')}`);
+  const model = JSON.parse(utf8((await save('objects-model-save', 'objects_model.json')).bytes));
+  check(model.kinds.join() === 'car,tree' && model.trees.length > 0, 'the model saved');
   await page.click('#quality-run');
   await page.waitForFunction(() => document.getElementById('quality-badge').textContent.trim().length > 0, null, { timeout: 300000 });
   check(utf8((await save('quality-yaml', 'quality.yaml', 60000)).bytes).includes(':'), `the map quality check: ${await text('quality-badge')}`);
@@ -266,6 +317,10 @@ await step('project', async () => {
   check(await text('s-points') === points, `the same map (${await text('s-points')} points)`);
   await page.click('[data-tab="measure"]');
   check(await text('measure-note') === measured, `the measured area back: ${await text('measure-note')}`);
+  // The two objects named come back on their objects, and the rest are named again.
+  await page.waitForFunction(() => /2 個（2 種類）/.test(document.getElementById('objects-note').textContent), null, { timeout: 120000 })
+    .catch(() => {});
+  check(/2 個（2 種類）/.test(await text('objects-note')), `the objects' names back: ${await text('objects-note')}`);
   await page.click('[data-tab="compare"]');
   check(/減った物 [1-9]/.test(await text('diff-note')), `the comparison back: ${(await text('diff-note')).slice(0, 120)}`);
   await shot('project_opened');

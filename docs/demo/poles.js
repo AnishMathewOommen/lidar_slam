@@ -196,8 +196,9 @@ export function polesCsv(items, { T = null, frame = 'map', title = '' } = {}) {
 // points (its stem and the column above it) are grown through the unclassified points touching
 // them (on `crownCell` cubes) in its crown: higher than `crownBase` of its height (not a fence, a
 // gate or a low roof beside the trunk) and out to `crownReach` of its height from the stem (at
-// least `crownRadius`), so a wide crown is taken whole; tallest first, a pole's points left out. Poles stay unclassified: LAS 1.2 has no class for them. Returns the trees
-// found.
+// least `crownRadius`), so a wide crown is taken whole; all the trees at once, so a crown two trees
+// share is split about halfway between them; a pole's points left out. Poles stay unclassified:
+// LAS 1.2 has no class for them. Returns the trees found.
 export const TREE_CLASS_DEFAULTS = { crownCell: 0.5, crownBase: 0.4, crownReach: 0.5, maxReach: 10 };
 export function classTrees(points, classified, options = {}) {
   const { items } = findPoles(points, { ...options, classified, members: true });
@@ -242,34 +243,37 @@ export function growCrowns(points, classified, items, options = {}) {
   }
   const taken = new Set();
   for (const it of items) if (it.kind === 'pole') for (const p of it.members) taken.add(cubeOf(p));
-  const out = new Map();
-  for (const it of items) {
-    if (it.kind !== 'tree') { out.set(it, it.members.slice()); continue; }
-    const crown = new Set(it.members);
-    const reach = Math.min(o.maxReach, Math.max(o.crownRadius, o.crownReach * it.height));
-    const queue = [];
+  // All the trees grow at once, a ring of cubes at a time (a cube both reach in the same ring goes
+  // to the taller), so a crown two trees share is split about halfway between them.
+  const crowns = items.map((it) => (it.kind === 'tree' ? new Set(it.members) : null));
+  const reaches = items.map((it) => Math.min(o.maxReach, Math.max(o.crownRadius, o.crownReach * it.height)));
+  const queue = [], whose = [];
+  items.forEach((it, t) => {
+    if (!crowns[t]) return;
     for (const p of it.members) {
       const k = cubeOf(p);
-      if (!taken.has(k)) { taken.add(k); queue.push(k); }
+      if (!taken.has(k)) { taken.add(k); queue.push(k); whose.push(t); }
     }
-    for (let q = 0; q < queue.length; q++) {
-      const k = queue[q];
-      for (const p of cubes.get(k) || []) crown.add(p);
-      const ci = Math.floor(k / 16777216), cj = Math.floor(k / 4096) % 4096, ck = k % 4096;
-      for (let di = -1; di <= 1; di++) {
-        for (let dj = -1; dj <= 1; dj++) {
-          for (let dk = -1; dk <= 1; dk++) {
-            const n = key(ci + di, cj + dj, ck + dk);
-            if (taken.has(n) || !cubes.has(n) || low.get(n) < o.crownBase * it.height) continue;
-            const cx = (ci + di - 2048 + 0.5) * o.crownCell, cy = (cj + dj - 2048 + 0.5) * o.crownCell;
-            if (Math.hypot(cx - it.x, cy - it.y) > reach) continue;
-            taken.add(n);
-            queue.push(n);
-          }
+  });
+  for (let q = 0; q < queue.length; q++) {
+    const k = queue[q], t = whose[q], it = items[t];
+    for (const p of cubes.get(k) || []) crowns[t].add(p);
+    const ci = Math.floor(k / 16777216), cj = Math.floor(k / 4096) % 4096, ck = k % 4096;
+    for (let di = -1; di <= 1; di++) {
+      for (let dj = -1; dj <= 1; dj++) {
+        for (let dk = -1; dk <= 1; dk++) {
+          const n = key(ci + di, cj + dj, ck + dk);
+          if (taken.has(n) || !cubes.has(n) || low.get(n) < o.crownBase * it.height) continue;
+          const cx = (ci + di - 2048 + 0.5) * o.crownCell, cy = (cj + dj - 2048 + 0.5) * o.crownCell;
+          if (Math.hypot(cx - it.x, cy - it.y) > reaches[t]) continue;
+          taken.add(n);
+          queue.push(n);
+          whose.push(t);
         }
       }
     }
-    out.set(it, [...crown]);
   }
+  const out = new Map();
+  items.forEach((it, t) => out.set(it, crowns[t] ? [...crowns[t]] : it.members.slice()));
   return out;
 }

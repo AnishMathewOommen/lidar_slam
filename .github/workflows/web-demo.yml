@@ -78,6 +78,7 @@ jobs:
           node web/gcp_check.mjs
           node web/poles_check.mjs
           node web/tree_structure_check.mjs
+          node web/segments_check.mjs
           node web/project_check.mjs
           node web/voxel_thin_check.mjs
           node web/bag_formats_check.js "${RUNNER_TEMP}/bags"
