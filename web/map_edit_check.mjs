@@ -1,10 +1,13 @@
 // Checks the page's map editing (docs/demo/map_edit.js): the box selection picks exactly the points
 // whose projection lies in the box and never one behind the camera; deleting keeps every other
-// point, in order, in every array; undo puts the arrays back byte for byte, also after several
+// point, in order, in every array; replaying the edits on a full copy (applyEdits) leaves the same
+// points as editing it step by step; undo puts the arrays back byte for byte, also after several
 // deletions undone in reverse order; and frame offsets move past a deletion as counted by hand.
 //
 //   node web/map_edit_check.mjs
-import { remapOffsets, removeIndices, restoreIndices, selectInRect } from '../docs/demo/map_edit.js';
+import {
+  applyEdits, complementIndices, measure, pickPoint, remapOffsets, removeIndices, restoreIndices, selectInRect, selectOutsideHeight,
+} from '../docs/demo/map_edit.js';
 
 const failures = [];
 const check = (ok, what) => { if (!ok) failures.push(what); };
@@ -97,12 +100,75 @@ const want = Array.from(offsets, (o) => o - picked.filter((i) => i < o).length);
 remapOffsets(offsets, offsets.length, picked);
 check(want.every((v, k) => offsets[k] === v), `offsets ${Array.from(offsets)} expected ${want}`);
 
-// 5. Nothing selected: nothing changes.
+// 5. Keeping a box: the complement of its points, and with them every point exactly once.
+{
+  const inside = selectInRect(positions, N, I, rect);
+  const outside = complementIndices(inside, N);
+  const seen = new Uint8Array(N);
+  for (const i of inside) seen[i]++;
+  for (const i of outside) seen[i]++;
+  check(seen.every((v) => v === 1), 'box and its complement do not cover every point once');
+  check(outside.every((v, k) => k === 0 || outside[k - 1] < v), 'complement not ascending');
+  check(complementIndices(new Uint32Array(0), 5).join() === '0,1,2,3,4', 'complement of nothing');
+}
+
+// 6. Height range: exactly the points outside it, by hand.
+{
+  const out = selectOutsideHeight(positions, N, -0.5, 0.7);
+  const want = [];
+  for (let i = 0; i < N; i++) if (positions[i * 3 + 2] < -0.5 || positions[i * 3 + 2] > 0.7) want.push(i);
+  check(out.length === want.length && want.every((v, k) => out[k] === v), `height: ${out.length} outside, expected ${want.length}`);
+}
+
+// 7. Picking: with the identity matrix, among points within the radius the one with the smallest
+// w (here w = 1 for all, so the first); with the perspective-like P, the nearest to the camera.
+{
+  const pts = Float32Array.from([0, 0, -5, 0.01, 0, -2, 0.5, 0.5, -1, 0, 0, 3]);  // the last is behind the camera
+  const got = pickPoint(pts, 4, P, 0, 0, 0.02, 0.02);
+  check(got === 1, `pick nearest under the pointer: ${got}, expected 1`);
+  check(pickPoint(pts, 4, P, 0.9, 0.9, 0.02, 0.02) === -1, 'pick where there is no point');
+  // P projects (x, y, z) to (x / -z, y / -z): point 2 is at (0.5, 0.5).
+  check(pickPoint(pts, 4, P, 0.5, 0.5, 0.02, 0.02) === 2, 'pick an off-centre point');
+}
+
+// 8. Measuring: a 3-4-5 triangle in the ground plane, then a rise.
+{
+  const m = measure([[0, 0, 0], [3, 0, 0], [3, 4, 0]]);
+  check(Math.abs(m.total - 7) < 1e-12 && m.segments.length === 2, `measure total ${m.total}`);
+  check(Math.abs(m.area - 6) < 1e-12, `measure area ${m.area}`);
+  const up = measure([[0, 0, 1], [0, 3, 5]]);
+  check(Math.abs(up.total - 5) < 1e-12 && up.rise === 4 && up.area === null, 'measure a rise');
+  check(measure([[1, 2, 3]]).total === 0, 'one point measures 0');
+}
+
+// 9. Nothing selected: nothing changes.
 const none = removeIndices(arrays(), N, new Uint32Array(0));
 check(none.count === N, 'empty deletion changed the count');
+
+// 7. Edits replayed on another copy of the map: the same points, in order, as deleting step by
+// step with the page's own selections (a box, a height cut, keeping a box).
+{
+  const full = positions.slice(0, N * 3);
+  const ops = [
+    { type: 'rect', m: I, rect: { x0: -0.5, y0: -0.5, x1: 0.3, y1: 0.4 }, keep: false },
+    { type: 'height', lo: -1.5, hi: 1.2 },
+    { type: 'rect', m: I, rect: { x0: -1.2, y0: -1.0, x1: 1.1, y1: 0.9 }, keep: true },
+  ];
+  let cur = full.slice();
+  let count = N;
+  for (const op of ops) {
+    let idx = op.type === 'height' ? selectOutsideHeight(cur, count, op.lo, op.hi) : selectInRect(cur, count, op.m, op.rect);
+    if (op.keep) idx = complementIndices(idx, count);
+    count = removeIndices([{ array: cur, width: 3 }], count, idx).count;
+  }
+  const replayed = applyEdits(full, N, ops);
+  check(replayed.length === count * 3 && replayed.every((v, k) => v === cur[k]),
+    `applyEdits left ${replayed.length / 3} points, step by step ${count}`);
+  check(count > 0 && count < N, `edit replay test removed ${N - count} of ${N}`);
+}
 
 if (failures.length) {
   console.error(failures.join('\n'));
   process.exit(1);
 }
-console.log(`map editing: ${picked.length} of ${N} points selected and deleted, undo exact, offsets moved`);
+console.log(`map editing: ${picked.length} of ${N} points selected and deleted, undo exact, offsets moved; keep, height, pick, measure`);

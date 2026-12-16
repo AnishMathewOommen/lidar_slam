@@ -1,0 +1,81 @@
+relevel_on_reset on land (rko_lio 43803b7; started 2026-12-03). Result 2026-12-03 below.
+Why: on the Pohang boat, reset_on_registration_failure + relevel_on_reset let the odometry go on levelled after a
+LiDAR-blind sea (bench_report/data/pohang_2026-12-02/plan.txt). Does it do harm on land, and does it help there?
+Finding first: no land run kept here has a single dropped frame (Boreas, FoMo, SubSurfaceGeoRobo time_stream logs), so
+the reset never triggers; the land fog/tunnel bags of earlier work are no longer on this machine.
+Runs:
+  1 no harm: boreas-2024-12-04-14-28 G22t + reset_relevel.yaml against G22t; SubSurfaceGeoRobo 03 G22t + reset_relevel
+    against G22t (expected byte-identical: no failure, no reset).
+  2 an artificial blind stretch: p11_boreas_stream.py --blank 40 60 (scans 40..100 s after the first sent without
+    points) on boreas-2024-12-04-14-28 (DMU41, tactical gyro): G22t, G22t + reset.yaml, G22t + reset_relevel.yaml.
+    Caveat stated before the result: a tactical gyro barely tilts in 60 s, so this may not show the effect.
+
+Result:
+  1 no harm: G22t + reset_relevel.yaml is byte-identical to G22t on boreas-2024-12-04-14-28 and on SubSurfaceGeoRobo 03
+    (no dropped frame, so no reset).
+  2 blind 40..100 s on boreas-2024-12-04-14-28 (G22t without the blank: ate 1.473 m, kitti_t 0.297 %):
+    config                  dropped frames  resets  whole drive (ate, kitti_t, path)     after 105 s (ate, kitti_t)
+    G22t                    2359            0       0.075 m, 0.111 % over 221 m only     (no pose after 40 s)
+    G22t + reset            578             1       106.0 m, 60.45 %, 1914 m              40.18 m, 7.70 %
+    G22t + reset_relevel    578             1       106.3 m, 60.46 %, 1914 m              40.20 m, 7.70 %   (re-levelled 3.7 deg)
+    (G22t without the blank, after 105 s: 0.223 m, 0.175 %.)
+  - Without the reset the odometry never comes back on land either (the boat's failure).
+  - With it, it comes back, but the reset sets the velocity to zero: at 22 m/s the first scans register as almost
+    standing (0.5, then 4.8 m/s against 22.8, 20.6 m/s) for ~15 s, then the speeds match again (17.95 vs 18.14, 9.86 vs
+    9.79 m/s, ...). That transient, not the attitude, is what is left: with a tactical gyro the tilt after 60 s is
+    small and relevel_on_reset changes nothing here (it neither helps nor harms).
+  Next candidate fix (not done): start the new local map with the velocity of the IMU propagation, or measure it from
+  the first two scans after the reset, instead of zero.
+
+== Restart speed (development, 2026-12-03) ==
+  rko_lio a3491e4 reset_correspondence_distance (coarse with a wide correspondence distance for reset_wide_scans scans
+  after a reset): off = byte-identical (14-28 blank, G22t + reset_relevel); on at 3.0 m: no effect (ate 106.38 vs
+  106.25 m, kitti_t 60.47 vs 60.46 %; registered 0.0..0.6 m/s at 90..110 s against 21..25 m/s). Why: after the blank
+  the registration does not fail, it converges to standing still (the road constrains the travel direction weakly and
+  the prediction is standing), so no reset comes and the wide window never opens.
+  Real cause: a dropped scan restarts the IMU propagation from the last registered state, and the re-anchor after the
+  gap keeps the IMU's pose but not its velocity; a reset sets the velocity to zero.
+  rko_lio (next commit): dead_reckon_dropped_scans (default off): dropped scans keep the IMU propagation (pose and
+  velocity, the body-frame velocity rotated with the body), the gap re-anchor keeps the IMU's velocity, and a reset
+  keeps it. Being built; development on 14-28 with the 40..100 s blank.
+  Development result (14-28, blank 40..100 s; scored after 105 s of the run unless noted):
+    config                         whole drive (ate, kitti_t)   after 105 s (ate, kitti_t)   speed right after the blank
+    G22t, no blank                 1.473 m, 0.297 %             0.223 m, 0.175 %
+    G22t + reset_relevel           106.25 m, 60.46 %            40.20 m, 7.70 %             0.3..0.6 m/s for ~15 s (true 21..25)
+    G22t + reset_relevel_dr        100.50 m, 23.20 %            0.223 m, 0.176 %            25.5, 22.2, 20.8 m/s (true 23.5, 21.7, 20.8)
+    (whole-drive numbers include the 60 s carried on the IMU alone; the scale 0.849 is that stretch.)
+    No harm without a blank: G22t + reset_relevel_dr = 1.473 m, 0.297 % (G22t 1.473 m, 0.297 %).
+    With dead_reckon_dropped_scans off the trajectory is byte-identical (14-28 blank, reset_relevel).
+
+Unseen check, preregistered 2026-12-03 (reset_relevel_dr.yaml md5 b0672a3df01513d6b4e3093c3d369ca5; gravwin_reset_relevel_dr.yaml md5 ff7cf8b56c6ccca5e0beba3e727e8ae6;
+p11_boreas_stream.py md5 0e5a4688d7f377413480ba5b2a4557e6):
+  Land, boreas-2024-12-04-14-44 (DMU41; never run with a blank): blank 40..100 s, G22t + reset_relevel and
+    G22t + reset_relevel_dr; and G22t + reset_relevel_dr without a blank against the existing G22t run.
+    (a) after 105 s, kitti_t(reset_relevel_dr, blank) <= 1.5 x kitti_t(G22t without blank, same part), and
+        < kitti_t(reset_relevel, blank);
+    (b) without a blank, G22t + reset_relevel_dr within 1.02 x G22t in ate and kitti_t.
+  Boat, pohang01 (AHRS, ~15 min LiDAR-blind sea): G22 + gravwin_reset_relevel_dr against the pohang01
+    gravwin_reset_relevel run: (c) before the sea within 1.02 x (ate2d, drift2d); (d) after the sea (--after-blind
+    --settle 30) drift2d not higher and poses >= -0.02.
+  Reading: (a)+(b) pass -> dead_reckon_dropped_scans is recommended with reset_on_registration_failure for a good IMU
+    (documented; nothing default). (c)+(d) pass as well -> it joins the boat profile; if they fail, the boat profile
+    stays without it (dead reckoning through 15 min with an AHRS is expected to be the risk).
+
+== Unseen check: result (2026-12-03) ==
+  boreas-2024-12-04-14-44 (169 s, 1.85 km):
+    G22t, no blank                      ate 1.516 m, kitti_t 0.352 %;  after 105 s: 0.025 m, 0.110 % (204 m)
+    G22t + reset_relevel, blank         ate 86.71 m, 65.90 %;          after 105 s: 0.025 m, 0.109 %
+    G22t + reset_relevel_dr, blank      ate 70.22 m, 29.78 %;          after 105 s: 0.025 m, 0.110 %
+    G22t + reset_relevel_dr, no blank   ate 1.516 m, 0.352 %
+    (a) 0.110 <= 1.5 x 0.110: yes; 0.110 < 0.109: NO -> (a) fails. (b) pass.
+    Why it says nothing: the car was at 5.5 m/s when the blank ended (true 5.47, 5.58 m/s at 95..105 s) and stopped
+    at 120 s; at that speed the zero-velocity restart already registers at once (5.51 m/s), so there was nothing
+    for the dead reckoning to fix. The drive is 169 s long, so only 204 m follow the blank.
+  pohang01: (c) before the sea identical (1.397 m, 0.297 %): pass. (d) after the sea: poses 97.2 % (97.7 %), ate2d
+    110.9 m (1.01 m), drift2d 210 % (13.0 %): FAIL. Fifteen minutes on an AHRS alone carries a velocity far off;
+    the reset then starts from it.
+  -> FAIL as preregistered: dead_reckon_dropped_scans is not recommended and does not join the boat profile.
+  What stands: on 14-28 (22 m/s at the end of the blank) it brings the registration back at once (after the blank
+  0.176 % against 7.70 %), and it changes nothing without dropped scans (14-28, 14-44: equal to G22t). A fair unseen
+  check needs a blank that ends at speed, on a drive long enough after it; that is the next step if it is pursued,
+  with a cap on how long the IMU alone may carry the velocity (the boat).

@@ -61,6 +61,20 @@ def test_lidarslam_map_runs_the_product_cli() -> None:
     assert '--engine' in result.stdout
 
 
+def test_lidarslam_map_prints_its_own_name() -> None:
+    # The help and the copy-ready commands name lidarslam-map, not a source checkout's
+    # ./scripts/lidarslam, which a pip install does not have.
+    env = {key: value for key, value in os.environ.items() if key != 'LIDARSLAM_CLI_NAME'}
+    result = _lidarslam_map('--help', env=env)
+    assert result.returncode == 0, result.stderr
+    assert 'Usage: lidarslam-map <command>' in result.stdout
+    assert './scripts/lidarslam' not in result.stdout
+
+    result = _lidarslam_map('no-such-command', env=env)
+    assert result.returncode == 2
+    assert 'run "lidarslam-map --help"' in result.stderr
+
+
 def test_browser_preview_runs_from_the_package() -> None:
     # As in the ROS 2 install, the preview imports the product scripts as
     # lidarslam_benchmark_tools, and they import each other from the scripts directory.

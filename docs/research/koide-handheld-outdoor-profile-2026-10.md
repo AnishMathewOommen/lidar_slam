@@ -114,6 +114,21 @@ On 02a and 02b, most of the error is vertical. Slow pitch/roll drift integrates 
 | 02b | 0.34 m | 0.34 m |
 | 01b | 0.31 m | 0.31 m |
 
+## Attitude prediction over dropped scans (2026-12)
+
+- **Symptom:** during the fast swing of 02b (110–130 s, up to 330°/s), a live run that drops one or two scans keeps a tilt of up to 16° or a heading step of 4–8° (sometimes 13–20°) for the rest of the run. A full offline replay of the bag does not show it.
+- **Cause:** the registration's initial attitude was the interval's mean angular velocity times the interval. Over a 0.6–0.8 s interval with a turning rotation axis this misses the integrated gyro rotation by about 20°, and ICP settles near the guess.
+- **Fix** (rko_lio [#48](https://github.com/rsasaki0109/rko_lio/pull/48)): `samplewise_gyro_prediction: true` takes the attitude from the integrated gyro samples, as the deskew already does, and `max_tilt_correction_deg: 1.0` keeps one registration from moving roll and pitch more than 1° from it. Both are now set in this profile and in `rko_lio_mid360.yaml`. `max_tilt_correction_deg` alone is worse: it pins the mean-rate attitude.
+- **Check:** 26 recorded live runs of 02b, each replayed offline with only the scans that run processed (deterministic). A run breaks when the tilt changes by more than 3° or the heading by more than 2° across the swing (100 s to 140 s). APE as above.
+
+| Profile | Breaks, before → after | Replay APE mean (median, max), before → after | Full bag APE, before → after |
+| --- | --- | --- | --- |
+| this profile | 8/26 → **0/26** | 1.41 m (0.35, 6.97) → **0.35 m** (0.35, 0.37) | 0.339 → 0.334 m |
+| `rko_lio_mid360.yaml` | 5/26 → **0/26** | 1.43 m (0.66, 5.82) → **0.68 m** (0.63, 1.30) | 0.628 → 0.617 m |
+
+- On the public MID-360 drive (no ground truth), the `rko_lio_mid360.yaml` odometry moves by at most 0.64 m over 1,081 m (0.31° in attitude), and the `lidarslam-map run` real-data check still passes.
+- Not checked: 02a, 01a and 01b (not on the machine used), NTU VIRAL and the other sensors (their profiles are unchanged).
+
 ## Kidnap sequences: out of scope for this profile
 
 `outdoor_kidnap_a` (204 s) and `_b` (349 s): the operator covers the sensor and carries it elsewhere.

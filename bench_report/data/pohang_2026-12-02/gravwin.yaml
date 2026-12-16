@@ -1,0 +1,4 @@
+# Absolute tilt from the 20 s accelerometer window (rko_lio gravity_window_alignment; degeneracy-guide "parabola-in-z" row)
+/**:
+  ros__parameters:
+    gravity_window_alignment: true

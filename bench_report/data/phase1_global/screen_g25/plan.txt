@@ -1,0 +1,120 @@
+Screen of candidate G25 (observability-gated keypoint voxel), preregistered 2026-11-28 before any G25 run on the
+screen data. Written after screen_g24 and after one diagnostic on FoMo red 2025-09-24 (below).
+
+Why
+  G24 (keypoint voxel multiplier 1.5 instead of G22's 2.25) lowered the ATE where structure is dense and near (FoMo
+  4/4, MapsHD 7/8, both Odyssey car parks, Marketplace3) and raised it in feature-poor or open-road scenes (exp04
+  +7.3 %, Tunnel2 +17 %, the three Beltways +6.6 to +8.8 %); it failed the exp04 and Odyssey criteria. Hypothesis: the
+  finer keypoint grid helps when the scan constrains translation in every direction and hurts when a few planes
+  dominate. G25 applies the 1.5 voxel only on scans that look well constrained.
+
+What G25 is (rko_lio fork, new keys keypoint_observability_*; default off, G22 unchanged)
+  Per scan, after preprocessing at G22's 2.25 keypoint voxel (and after the shortfall refinement, which keeps its
+  scans as they are): place the keypoints with the initial guess, look up the local map's per-voxel surface normal
+  for each (G22 already maintains these normals for its close-scene weighting), and form I = sum(n n^T). If at least
+  100 keypoints have a normal and lambda_min(I) / lambda_max(I) >= tau, the keypoints are taken again at the 1.5
+  voxel (exactly G24's keypoints); otherwise G22's are used. Cost: one normal lookup per keypoint and a 3x3 eigen
+  decomposition per scan.
+  Implementation checks (FoMo red 2025-09-24, pip path): tau = 0 gives G24's odometry byte for byte (md5 ccf68499,
+  = G22_kp15) and tau = 2 gives G22's (7f0b6889). So G25 at any tau lies between G22 and G24 scan by scan.
+  Diagnostic seen before writing this (tau = 2, i.e. G22's output): on that forest drive the ratio's 5/25/50/75/95th
+  percentiles are 0.16/0.17/0.21/0.23/0.26 over 1816 scans (median 9754 keypoints with a normal). The ratio on the
+  other screen sequences has not been looked at.
+
+Candidates (bench_report/data/phase1_global/rko_lio_candidate_G25{a,b,c}_2026-11-28.yaml, laid over G22 and the rig)
+  G25a tau 0.10, G25b tau 0.15, G25c tau 0.20. Every run logs the per-scan ratio (obslog.txt: time_ns ratio normals
+  refined), which does not change the output.
+
+Runs (pip package lidarslam 0.13.0 of this branch + the fork change; frontend only; one run each; G22's and G24's
+scores are those of screen_g24 (same harness; G22 is byte-identical between the two builds on FoMo, checked above))
+  1. exp04 (p10_screen_exp04.sh; ape_from_tum.py --interpolate).
+  2. FoMo red 2025-01-10, 03-10, 08-20, 09-24 (p10_fomo_run.sh SKIP_BACKEND=1; p10_fomo_score.py dense ATE).
+  3. Odyssey's seven drives (p10_screen_odyssey.sh; p8_blind_score_h9 ATE).
+  4. MapsHD's eight trials (p10_screen_mapshd.sh; front_score.py APE).
+
+Selection (fixed now). A tau passes if, against G22: MapsHD geometric mean of ratios <= 1.02, exp04 <= 1.05, and
+Odyssey geometric mean over the seven drives < 1 (screen_g24's criteria). Among passing taus the one with the lowest
+FoMo red geometric mean (all four drives) is selected; a tie goes to the larger tau (closer to G22). If no tau passes,
+G25 is dropped and G22 stays. Peak RSS and wall time are reported, not judged.
+Because tau is selected on these development sequences, the selected G25 is not adopted on this screen. It goes to
+the forest holdout: FoMo's three reserved deployments (2024-11-21, 2025-01-29, 2025-06-26; red route, frontend, dense
+ATE), G22 vs the selected G25, preregistered separately before those data are read. Adoption into the global
+configuration G is the maintainer's decision under the project's decision-rule procedure.
+If a family cannot be fetched or converted on this VM, the screen is incomplete and no selection is written.
+
+Record
+  2026-11-28, run 1 (exp04; /home/user/screen25/exp04, ATE m by ape_from_tum.py --interpolate; G22 0.053487, G24
+    0.057369 from screen_g24):
+    G25a 0.050857 (0.951 x G22; md5 30c0c361), G25b 0.051147 (0.956; 306c3e4f), G25c 0.049982 (0.934; 4eb34ef1):
+    all three pass exp04.
+    Ratio log: exp04 is well conditioned by this measure (5/25/50/75/95th percentiles 0.18/0.36/0.51/0.70/0.85), so
+    G25a and G25b refine 99 % of the scans and G25c 92 %: on exp04 G25 is nearly G24, yet 5-7 % below G22 where G24
+    was 7 % above. The hypothesis (G24 lost exp04 by its weak scans) is not what happened here; exp04's ATE moves by
+    ~10 % with a change on ~1 % of the scans. Read as sensitivity of this sequence, not as a G25 gain.
+  2026-11-28..30, runs 2-4 (FoMo red, Odyssey 7, MapsHD 8; per-run rows with md5 and peak RSS in odyssey.csv and
+    mapshd.csv here; the container was reclaimed three times, finished drives were not rerun, duplicate rows removed).
+    FoMo red dense ATE m (G22 from fomo_dev_2026-11-28/results.txt section 7):
+                   G22      G25a     G25b     G25c
+      2025-01-10   0.0747   0.06934  0.06934  0.07057
+      2025-03-10   0.0791   0.06779  0.06779  0.06790
+      2025-08-20   0.0802   0.07701  0.07707  0.07889
+      2025-09-24   0.0688   0.06363  0.06365  0.06639
+    Odyssey ATE / G22 (G22 from screen_g24/odyssey.csv):
+                          G25a   G25b   G25c
+      Tunnel2             0.562  1.090  0.910
+      UndergroundCarPark1 0.944  0.947  0.982
+      UndergroundCarPark2 0.944  0.948  0.970
+      Beltway1            1.066  1.067  1.065
+      Beltway2            1.088  1.087  1.074
+      Beltway3            1.081  1.081  1.074
+      Marketplace3        0.969  0.969  0.969
+    MapsHD ATE / G22, in screen_g24/mapshd.csv order: G25a 0.825 0.971 0.844 0.991 1.017 0.895 0.957 0.932;
+      G25b 0.819 0.981 0.844 0.995 1.036 0.907 0.946 0.931; G25c 0.995 0.978 0.865 0.991 1.016 0.890 0.973 0.930.
+    Geometric means against G22:
+                 MapsHD (<=1.02)  exp04 (<=1.05)  Odyssey (<1)  FoMo red
+      G25a       0.927 pass       0.951 pass      0.932 pass    0.917
+      G25b       0.930 pass       0.956 pass      1.025 FAIL    0.917
+      G25c       0.953 pass       0.934 pass      1.004 FAIL    0.937
+    Selection by the rule: only G25a (tau 0.10) passes; G25a is selected. It goes to the FoMo reserved-deployment
+    holdout under a separate preregistration.
+    Not part of the rule, reported as seen: G25a's Odyssey pass rests on Tunnel2 (0.562; G24 was 1.17 there, G25b
+    1.09, G25c 0.91 - Tunnel2 swings by a factor of two with small tau changes). Without Tunnel2 the other six give
+    1.013. The three Beltways are 7-9 % worse for every tau, as with G24: the observability gate does not recover the
+    open-road loss. The gain is consistent on MapsHD (7/8), FoMo (4/4), the car parks and Marketplace3.
+
+Diagnostic after the selection and after the FoMo holdout (2026-11-30; not part of any rule, nothing rerun):
+where the Beltway loss comes from. p10_odyssey_drift_split.py on the screen outputs (G22, G24 from screen_g24; G25a):
+  - The gate does not separate the Beltways: G25a refines 99.7-100 % of their scans (lambda ratio median 0.31-0.38,
+    above the forest's 0.21), so there it is G24 byte for byte or nearly; only Tunnel2 is gated (77 % refined).
+  - Path length is unchanged on the Beltways (1.0009-1.0012 for all three configurations): not a scale effect.
+  - The Beltway error is vertical. After SE(3) alignment, horizontal / vertical RMS m:
+      Beltway1 G22 0.574 / 1.563, G25a 0.517 / 1.698; Beltway2 0.506 / 1.400 -> 0.449 / 1.556;
+      Beltway3 0.556 / 1.458 -> 0.509 / 1.609.
+    G25a is 8-11 % better horizontally on all three and 9-11 % worse vertically; the vertical part dominates the ATE.
+    Horizontally G25a is at or below G22 on all seven Odyssey drives.
+  - G22 itself drifts 5-8 m in height over the 1.7 km Beltways (start-anchored dz at the quarter points, e.g.
+    Beltway1 +6.0 +8.1 +8.0 +5.2 m; reference height range 27 m, ramps and overpasses), with no single grade bias or
+    climb scale explaining it (fit dz = a dz_ref + b km + c leaves 1.5-2 m RMS). The finer voxel moves this drift a
+    little, in both directions per drive.
+  Reading: the open-road loss is not the keypoint voxel's horizontal effect failing; it is G22's large vertical drift
+  on long roads with height changes, which the finer voxel perturbs. A fix belongs to the vertical channel (pitch),
+  is independent of G25, and would be worth more on these drives than any keypoint setting. The reference's own
+  vertical accuracy on these drives has not been checked.
+
+Diagnostic 2 (2026-11-30, after the above; development data, not part of any rule): is the Beltway height drift an
+attitude error, and does the existing gravity window fix it?
+  - Reference consistency: on Beltway1/2 the reference's own grade (10-m chord) minus its pitch has mean -0.03 deg
+    (std 0.3-0.4), like the odometry's; the reference is self-consistent in the vertical.
+  - Odometry pitch minus reference pitch: std 0.55 deg on the Beltways (0.26 on Marketplace3), with a slow part
+    (60-s smoothed std 0.25-0.38 deg; Marketplace3 0.10). Integrated over distance it reproduces most of the height
+    error (Beltway1 +4.3 +7.3 +6.6 +4.3 m at the quarter points against the measured +5.8 +7.8 +7.1 +3.4). Correlation
+    with longitudinal acceleration +0.3 (0.24-0.32 deg per m/s^2, about 5 % of a full gravity/acceleration mix-up).
+    So it is slow pitch wander of the LiDAR attitude on long open roads.
+  - Probe: G25a + gravity_window_alignment (no re-level; gain 0.05 = rko_lio default, and 0.2), Beltway1 (G25a rerun
+    byte-identical, md5 dd41f713): ATE 1.775 -> 3.833 (gain 0.05) and 4.983 m (0.2); vertical RMS 1.70 -> 3.69 /
+    4.75 m, grade bias b +1.7 -> +25.9 / +32.6 m/km (1.5 / 1.9 deg). The window pulls the attitude toward the
+    accelerometer's own vertical, which on this rig is 1.5-2 deg off: the failure chapter 30.9 anticipated (the window
+    cannot tell the sensor's tilt from attitude drift). Marketplace3 was not completed (stopped; decided on Beltway1).
+  Reading: the gravity window is not a candidate for this rig. A vertical fix would need either the IMU's tilt
+  calibrated (rig-specific, not a global setting) or a LiDAR-side pitch constraint (e.g. a road/ground-plane term on
+  vehicles); neither is screened here.

@@ -66,6 +66,7 @@ jobs:
         run: |
           web/install_wasm_toolchain.sh "${RUNNER_TEMP}/wasm-include"
           web/build_wasm.sh --include-dir "${RUNNER_TEMP}/wasm-include" --out-dir docs/demo
+          web/build_wasm.sh --include-dir "${RUNNER_TEMP}/wasm-include" --out-dir docs/demo --threads
           web/build_wasm_backend.sh --include-dir "${RUNNER_TEMP}/wasm-include" --out-dir docs/demo
           web/build_wasm_backend.sh --include-dir "${RUNNER_TEMP}/wasm-include" --out-dir docs/demo --threads
           web/build_wasm.sh --include-dir "${RUNNER_TEMP}/wasm-include" \
@@ -86,15 +87,19 @@ jobs:
             --backend "${RUNNER_TEMP}/wasm-node/slam_backend_node.js" \
             --backend-params docs/demo/backend_params.json \
             --backend-out "${RUNNER_TEMP}/loop_submaps.tum" --expect-loops 1 --loop-edits
-          # The multi-threaded backend closes the same loop.
+          # The multi-threaded odometry gives the same poses, byte for byte, and the multi-threaded
+          # backend the same submaps and loop.
+          web/build_wasm.sh --include-dir "${RUNNER_TEMP}/wasm-include" \
+            --out-dir "${RUNNER_TEMP}/wasm-node" --target node --threads
           web/build_wasm_backend.sh --include-dir "${RUNNER_TEMP}/wasm-include" \
             --out-dir "${RUNNER_TEMP}/wasm-node" --target node --threads
-          node web/replay_node.js "${RUNNER_TEMP}/wasm-node/slam_web_node.js" \
+          node web/replay_node.js "${RUNNER_TEMP}/wasm-node/slam_web_mt_node.js" \
             docs/demo/clip_mid360_loop.lswc2.gz docs/demo/params.json "${RUNNER_TEMP}/loop_mt.tum" \
             --backend "${RUNNER_TEMP}/wasm-node/slam_backend_mt_node.js" \
             --backend-params docs/demo/backend_params.json \
             --backend-out "${RUNNER_TEMP}/loop_mt_submaps.tum" \
             --backend-reference "${RUNNER_TEMP}/loop_submaps.tum" --expect-loops 1 --loop-edits
+          cmp "${RUNNER_TEMP}/loop.tum" "${RUNNER_TEMP}/loop_mt.tum"
           # Place recognition: with 2 degrees of heading drift per 100 m added to the odometry, the
           # revisit is 64 m from where the odometry puts it, out of the distance search's reach;
           # ScanContext still closes the loop.
@@ -103,6 +108,12 @@ jobs:
             --backend "${RUNNER_TEMP}/wasm-node/slam_backend_mt_node.js" \
             --backend-params docs/demo/backend_params.json \
             --backend-out "${RUNNER_TEMP}/loop_drift_submaps.tum" --drift-yaw 2 --expect-loops 1
+          # At 6 degrees per 100 m the correction is 214 m, 21% of the travel: within the drift gate.
+          node web/replay_node.js "${RUNNER_TEMP}/wasm-node/slam_web_node.js" \
+            docs/demo/clip_mid360_loop.lswc2.gz docs/demo/params.json "${RUNNER_TEMP}/loop_drift6.tum" \
+            --backend "${RUNNER_TEMP}/wasm-node/slam_backend_mt_node.js" \
+            --backend-params docs/demo/backend_params.json \
+            --backend-out "${RUNNER_TEMP}/loop_drift6_submaps.tum" --drift-yaw 6 --expect-loops 1
 
       - name: Build site
         shell: bash

@@ -1,0 +1,79 @@
+name: sim-variants
+
+# LiDAR scans simulated from a Gaussian splat of a real drive, on the recorded path and 1 m to either side, with an
+# exactly known ground truth (scripts/sim_variants/README.md). The variants are packed in this repository
+# (configs/sim_variants/kitti0018_e/, 25 MB); each goes through the ROS-free `python3 -m lidarslam map`, and its
+# odometry ATE against the truth must stay within the contract's tolerance.
+
+on:
+  schedule:
+    - cron: '41 18 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/sim_variants/**'
+      - 'configs/sim_variants/**'
+      - '.github/workflows/sim-variants.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sim-variants-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  kitti0018-e:
+    name: simulated variants (KITTI 0018 segment e)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      CXXFLAGS: -g1
+      CONTRACT: configs/sim_variants/kitti0018_e_v2.json
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies (Ubuntu packages only, no ROS)
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake libeigen3-dev libpcl-dev libg2o-dev libzstd-dev \
+            libtbb-dev robin-map-dev python3-venv
+
+      - name: pip install the Python package
+        shell: bash
+        run: |
+          python3 -m venv "${RUNNER_TEMP}/venv"
+          "${RUNNER_TEMP}/venv/bin/pip" install ./core scipy
+
+      - name: Map every variant and judge it against the exact truth
+        shell: bash
+        run: |
+          "${RUNNER_TEMP}/venv/bin/python" scripts/sim_variants/check_variants.py "${CONTRACT}" \
+            output/sim-variants --markdown output/sim-variants/summary.md
+
+      - name: Publish summary
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f output/sim-variants/summary.md ]]; then
+            cat output/sim-variants/summary.md >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+      - name: Upload trajectories and logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: sim-variants-kitti0018-e
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            output/sim-variants/summary.md
+            output/sim-variants/*.log
+            output/sim-variants/*/odometry_tum.txt
+            output/sim-variants/*/trajectory_optimized.tum

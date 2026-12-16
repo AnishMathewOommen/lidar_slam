@@ -144,10 +144,14 @@ private:
 #endif
 
 // Returns nullptr for an unknown method; the caller decides how to fail.
+// ndt_step_size is NDT's largest step per iteration (the More-Thuente line search's bound, m):
+// at the default 0.1, a loop correction of a few metres takes 50 iterations or more, and
+// coarse cells (ndt_resolution of several metres) often stop only at the 100-iteration cap.
 inline pcl::Registration<pcl::PointXYZI, pcl::PointXYZI>::Ptr
 makeLoopRegistration(
   const std::string & method, double ndt_resolution, int ndt_num_threads,
-  double gicp_max_correspondence_distance = 30.0, double gicp_transformation_epsilon = 1e-8)
+  double gicp_max_correspondence_distance = 30.0, double gicp_transformation_epsilon = 1e-8,
+  double ndt_step_size = 0.1)
 {
   if (method == "NDT") {
     auto ndt = pcl::make_shared<
@@ -155,6 +159,7 @@ makeLoopRegistration(
     ndt->setMaximumIterations(100);
     ndt->setResolution(ndt_resolution);
     ndt->setTransformationEpsilon(0.01);
+    ndt->setStepSize(ndt_step_size);
     ndt->setNeighborhoodSearchMethod(pclomp::DIRECT7);
     if (ndt_num_threads > 0) {ndt->setNumThreads(ndt_num_threads);}
     return ndt;

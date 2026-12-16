@@ -5,6 +5,8 @@
 // - what may have gone wrong while mapping (with a close-up of each place);
 // - the sensor and settings;
 // - the GNSS origin;
+// - the ground control points: each point's residual and the RMSE of the control and check points;
+// - the rooms with their areas, and the doors and windows (when a wall plan was made);
 // - what the Autoware export holds.
 // The page gathers the values and renders the images (index.html); this builds the text, in the
 // page's language, for the HTML page here and for the PDF (report_pdf.js).
@@ -13,7 +15,13 @@
 //     data: { title, created (ISO), source: { kind, name, topics }, sensor, settings: {key: value},
 //       stats: { scans, seconds, distance, points, submaps, loops, drift }, quality: { verdict, profile?, lines[] } | null,
 //       issues: [{ text, next, image }], overview (data URL) | null, origin: { latitude, longitude } | null,
-//       autoware: { lanes, width, speed } | null }
+//       autoware: { lanes, width, speed } | null,
+//       design: { name, elements, points, near, within, tolerance, median, p90, aligned, worst: [{ kind, name, storey, median, p90 }] } | null,
+//       plan: { storeys, rooms: [{ storey, name, area }], doors, windows, image (data URL of the plan) } | null (the wall plan's rooms
+//         (rooms.js) and doors and windows (openings.js), when a plan was made of the map as it is),
+//       gcp: { name, applied, northFirst, controls, checks, control, check, yaw, scalePpm,
+//         residuals: [{ name, check, de, dn, dz, horizontal }], unpicked: [name] } | null }
+//       (gcp: fitGcp's result in gcp.js, metres and radians)
 //     t(key, params): the page's translations (i18n.js)
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -66,6 +74,12 @@ export function reportContent(data, t, lang = 'en') {
       label: 'OpenStreetMap', href: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=18/${lat}/${lon}` }] });
   }
 
+  if (data.gcp) sections.push({ heading: t('gcp_title'), blocks: gcpBlocks(data.gcp, t) });
+
+  if (data.plan) sections.push({ heading: t('rep_rooms'), blocks: planBlocks(data.plan, t, lang) });
+
+  if (data.design) sections.push({ heading: t('rep_design'), blocks: designBlocks(data.design, t) });
+
   if (data.autoware) {
     sections.push({ heading: t('rep_autoware'), blocks: [{ kind: 'text', text: t('rep_autoware_text', {
       lanes: data.autoware.lanes, width: data.autoware.width, speed: data.autoware.speed }) }] });
@@ -82,6 +96,68 @@ export function reportContent(data, t, lang = 'en') {
     footer: `${t('rep_footer')} — https://rsasaki0109.github.io/lidar_slam/`,
     sections,
   };
+}
+
+// The rooms section: how many rooms, doors and windows, the floor area of each storey, and each
+// room's area (the largest first in each storey, as named on the plan), at most MAX_ROOMS of them.
+const MAX_ROOMS = 60;
+function planBlocks(p, t, lang) {
+  const rooms = p.rooms || [];
+  const number = (v) => Number(v).toLocaleString(lang === 'ja' ? 'ja-JP' : 'en-US', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+  const total = rooms.reduce((sum, r) => sum + Number(r.area), 0);
+  const blocks = [];
+  if (isImage(p.image)) blocks.push({ kind: 'image', src: p.image, alt: t('rep_plan'), note: t('rep_plan_note') });
+  blocks.push({ kind: 'text', text: t('rep_rooms_text', { n: rooms.length, area: number(total), doors: p.doors || 0, windows: p.windows || 0 }) });
+  const storeys = Math.max(1, p.storeys | 0);
+  if (storeys > 1) {
+    blocks.push({ kind: 'rows', rows: Array.from({ length: storeys }, (_, k) => {
+      const own = rooms.filter((r) => (r.storey | 0) === k);
+      return [t('rep_storey', { k: k + 1 }), t('rep_storey_value', { n: own.length, area: number(own.reduce((sum, r) => sum + Number(r.area), 0)) })];
+    }) });
+  }
+  if (rooms.length) {
+    blocks.push({ kind: 'rows', small: true, rows: rooms.slice(0, MAX_ROOMS).map((r) => [
+      storeys > 1 ? t('rep_room_in', { k: (r.storey | 0) + 1, name: String(r.name) }) : t('rep_room', { name: String(r.name) }),
+      `${number(r.area)} m²`]) });
+    if (rooms.length > MAX_ROOMS) blocks.push({ kind: 'note', text: t('rep_rooms_more', { n: rooms.length - MAX_ROOMS }) });
+  }
+  blocks.push({ kind: 'note', text: t('rep_rooms_note') });
+  return blocks;
+}
+
+// The design section: how much of the map is near the design and within the tolerance, the
+// distances, and the elements farthest from it.
+function designBlocks(d, t) {
+  const cm = (v) => (Number.isFinite(Number(v)) ? (100 * Number(v)).toFixed(1) : '–');
+  const pct = (a, b) => (100 * Number(a) / Math.max(1, Number(b))).toFixed(0);
+  const blocks = [{ kind: 'text', text: t('rep_design_text', { name: String(d.name), n: d.elements, near: pct(d.near, d.points),
+    within: pct(d.within, d.near), tol: cm(d.tolerance), median: cm(d.median), p90: cm(d.p90) }) }];
+  if (d.worst && d.worst.length) {
+    blocks.push({ kind: 'note', text: t('rep_design_worst') });
+    blocks.push({ kind: 'rows', small: true, rows: d.worst.map((e) => [
+      `${String(e.kind)} ${String(e.name)}${e.storey ? ` (${String(e.storey)})` : ''}`,
+      t('rep_design_value', { median: cm(e.median), p90: cm(e.p90) })]) });
+  }
+  blocks.push({ kind: 'note', text: t(d.aligned ? 'rep_design_note_aligned' : 'rep_design_note_same') });
+  return blocks;
+}
+
+// The GCP section: the fit, each point's residual (X and Y as the points were given) and whether
+// the saved files are in the points' coordinates.
+function gcpBlocks(g, t) {
+  const cm = (v) => (100 * Number(v)).toFixed(1);
+  const signed = (v) => `${Number(cm(v)) < 0 ? '−' : '+'}${cm(Math.abs(v))}`; // no "−0.0"
+  const blocks = [{ kind: 'text', text: t('gcp_fit', { n: g.controls, h: cm(g.control.horizontal), v: cm(g.control.vertical),
+    deg: ((Number(g.yaw) * 180) / Math.PI).toFixed(3), ppm: Math.round(Number(g.scalePpm)) }) }];
+  if (g.check) blocks.push({ kind: 'text', text: t('gcp_checks', { n: g.checks, h: cm(g.check.horizontal), v: cm(g.check.vertical) }) });
+  blocks.push({ kind: 'rows', rows: (g.residuals || []).map((r) => {
+    const [dx, dy] = g.northFirst ? [r.dn, r.de] : [r.de, r.dn];
+    return [`${r.name} (${t(r.check ? 'gcp_check' : 'gcp_control')})`,
+      t('rep_gcp_residual', { dx: signed(dx), dy: signed(dy), dz: signed(r.dz), h: cm(r.horizontal) })];
+  }) });
+  if (g.unpicked && g.unpicked.length) blocks.push({ kind: 'note', text: t('rep_gcp_unpicked', { names: g.unpicked.join(', ') }) });
+  blocks.push({ kind: 'note', text: t(g.applied ? 'rep_gcp_applied' : 'rep_gcp_not_applied', { name: g.name || '' }) });
+  return blocks;
 }
 
 function blockHtml(b) {

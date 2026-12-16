@@ -1,0 +1,134 @@
+Sea and canal: Pohang Canal Dataset (KAIST; registry.opendata.aws/pohang-canal-dataset, CC BY-NC 4.0: evaluation
+only, nothing redistributed). Started 2026-12-02. Holdout preregistered 2026-12-02 (below), before pohang04/05 are run.
+
+Sequences: pohang03 DEVELOPMENT (daytime, 7.37 km, RTK fixed 96 %); pohang04 (daytime) and pohang05 (night) reserved
+as the holdout, not opened beyond their file listing. pohang00/01/02 have no or unstable RTK (paper, Table 1).
+Pipeline: p14_pohang_stream.py (front Ouster 64 streamed from the S3 zip by range requests; AHRS 300 Hz as the IMU;
+extrinsic calibration/extrinsics.json, quaternion order x, y, z, w checked: AHRS gyro rotated into the LiDAR frame
+correlates positively with the Ouster's own gyro, 3 deg apart), p14_pohang_run.sh (G22 + rig + rig_pohang_keys.yaml:
+lidar_timestamps.force_relative), p14_pohang_score.py (RTK fixed fixes only, horizontal; ATE2D after a 2D rigid fit,
+drift over 100..800 m segments).
+
+Development so far (pohang03):
+  G22, no self filter: ate2d 809 m, drift2d 52.8 %. Two failures:
+    - at sea (from ~1500 s) the median range is 1.3 m: the scan is the boat itself and the odometry stalls (speed 7 %
+      of the reference). Self box: the 160 voxels of 0.2 m occupied in >= 80 % of 50 scans in the canal and at sea are
+      the same (x -3.3..0.1, y -3.7..4.1, z -0.3..1.1 m in the LiDAR frame) -> SELF_BOX +0.3 m in p14_pohang_stream.py.
+    - the attitude runs away: tilt error against the AHRS's own attitude 0.3 deg at 30 s, 7 deg at 300 s, 70 deg at
+      1200 s (height +1900 m). The AHRS gyro has a ~-0.0019 rad/s bias on x and y (60-s integral -0.11 rad while the
+      AHRS attitude changes < 0.01 rad); the registration does not hold the tilt on water.
+  AHRS clock vs LiDAR clock: the AHRS stamps lag by 0.055..0.070 s (cross-correlation with the Ouster gyro per axis);
+    --imu-offset-s -0.065 as a rig correction (being tried).
+
+Development results (pohang03, all with the self box; scored up to the LiDAR-blind time, 1490 s, 3.47 km of reference):
+  config                         ate2d     max      drift2d (100 m / 800 m)   height at the end of the scored part
+  G22                            355 m    733 m     23.0 %  (21.6 / 24.9)    +1864 m (attitude runaway)
+  G22 + gravwin                  4.27 m   9.37 m    0.40 %  (0.31 / 0.50)    -67 m
+  G22 + gravwin + imu -0.065 s   4.59 m   84.6 m    0.44 %  (0.43 / 0.52)    -103 m   (offset dropped)
+  (G22 without the self box, whole run: 809 m, 52.8 %.)
+  At sea (1490..2380 s on pohang03) the scans hold 0..400 points: LiDAR-blind. The odometry stops giving poses there and
+  does not start again when the scans are dense again back in port (2380 s on: 42 k points per scan): a robustness
+  limit of the driver, recorded, not addressed here; the score covers the part before the blind time.
+
+Holdout (pohang04 daytime, pohang05 night), preregistered:
+  Runs: G22 and G22 + gravwin (bench_report/data/pohang_2026-12-02/gravwin.yaml, gravity_window_alignment: true, md5
+    88ad3ce1329318fffa804c03eef5eb0b), both with the self box and rig_pohang_keys.yaml (md5 9e2b413308c0e2bf0bdeb4c1fef16655), no IMU offset; p14_pohang_run.sh (md5 d8d64848e7349a3d9b9e6fbe96cf6590),
+    p14_pohang_stream.py (md5 5b727a03854f7f63bccb7316283be757), p14_pohang_score.py --frames (md5 f6a8ed722203a13fa4044a070a62f023).
+  Rule: G22 + gravwin is written up as the opt-in profile for a boat (AHRS-grade IMU, no ground in view) iff on BOTH
+    sequences drift2d(G22 + gravwin) <= 0.5 x drift2d(G22) AND ate2d(G22 + gravwin) < ate2d(G22). G22 unchanged either way.
+  Reported in any case: all numbers, the blind time of each sequence, and whether the odometry restarts after the sea.
+
+== Holdout result (2026-12-02) ==
+  seq       config          blind from   ate2d (max)          drift2d (100 m / 800 m)    scored path   height range
+  pohang04  G22             1310 s      338.8 m (644.4)      24.73 % (22.19 / 26.97)    3426 m        1823 m
+  pohang04  G22 + gravwin   1310 s       17.6 m (52.5)        0.90 % (0.39 / 1.44)      3426 m          60 m
+  pohang05  G22             1060 s      271.3 m (567.4)      21.65 % (19.90 / 23.55)    3139 m        1666 m
+  pohang05  G22 + gravwin   1060 s        1.18 m (3.50)       0.39 % (0.33 / 0.42)      3139 m          37 m
+  Rule: pohang04 0.90 <= 0.5 x 24.73 and 17.6 < 338.8; pohang05 0.39 <= 0.5 x 21.65 and 1.18 < 271.3 -> PASS.
+  G22 + gravwin (gravity_window_alignment: true) is the opt-in profile for a boat with an AHRS-grade IMU (no ground in
+  view; with the boat's own returns cropped). G22 unchanged.
+  On both sequences the odometry gives no pose after the blind time (estimate span 1317/2239 s and 1085/1994 s): it
+  does not restart in port after the sea, as on pohang03. Recorded as a known limit of the driver.
+  The height still wanders by 37..60 m over the scored part: horizontal use only.
+
+== Restart after the sea (2026-12-02) ==
+  Cause (pohang03, G22 + gravwin): at sea every scan fails ("Keypoints for ICP registration = N, too little", 6744
+  frames); back in port the pose has run on with the IMU and the local map is 15 min old, so the registration finds no
+  correspondences ("Number of correspondences are 0", 1598) and every later scan is dropped (re-anchored over the scan
+  gap, 910): the driver never comes back.
+  Development: gravwin_reset.yaml = gravwin + reset_on_registration_failure: true (rko_lio: a failed registration
+    starts a new local map at the current pose), md5 f30accd5cb4794d6a73228c33d361f57.
+    before the sea: ate2d 4.27 m, drift2d 0.402 % (G22 + gravwin: 4.27 m, 0.402 %; no change)
+    after the sea (p14_pohang_score.py --after-blind --settle 30; the first 60-s window back above 1000 points, plus
+    30 s): poses for 98.1 % of the scans (G22 + gravwin: 0 %), ate2d 0.96 m, drift2d 4.73 % (100-m segments only: the
+    part is 126 m long); speeds match the reference to 0.05 m/s from 2410 s on.
+    79 local resets, all during the sea and the sparse first scans after it.
+  Holdout check (pohang04, pohang05), preregistered: run G22 + gravwin_reset (p14_pohang_score.py md5 1a933f127a4a9283c97b6dece1e86156). Pass iff on BOTH:
+    (1) before the sea, ate2d and drift2d within 1.02 x those of the G22 + gravwin holdout runs (no harm);
+    (2) after the sea (--after-blind --settle 30), poses for >= 90 % of the scans;
+    (3) after the sea, drift2d <= 5 % (a loose bound: development has one 126-m part).
+    Pass: reset_on_registration_failure joins the boat profile. Fail: the restart stays a known limit.
+
+== Restart check: result (2026-12-02) ==
+  seq       before the sea (gravwin -> gravwin_reset)        after the sea (--after-blind --settle 30)
+  pohang04  ate2d 17.570 -> 17.570, drift 0.895 -> 0.895 %   poses 100 %, ate2d 3.31 m, drift2d 10.57 % (108 m)
+  pohang05  ate2d 1.181 -> 1.181,   drift 0.392 -> 0.392 %   poses 73.8 %, ate2d 286 m, drift2d 96.0 % (1002 m)
+  (1) pass on both; (2) pohang05 fails (73.8 % < 90 %); (3) fails on both (10.6 %, 96.0 % > 5 %) -> FAIL.
+  reset_on_registration_failure does not join the boat profile; the restart after the sea stays a known limit.
+  Why (pohang05): after the sea the estimate's tilt is 75..84 deg. While the LiDAR is blind no registration succeeds,
+  so the gravity window (applied after a registration) never corrects the attitude, and the AHRS gyro bias tilts it
+  over; a local reset keeps the attitude, so the scans after the sea are registered in a frame lying on its side
+  (speeds 0.5..2 m/s against 2..4.6 m/s). On pohang03 the sea part was shorter and the boat slower after it.
+  A fix would re-level roll and pitch from the accelerometer window at a reset (a change in rko_lio). 03, 04 and 05
+  have all been seen now; pohang02 (daytime, "unstable GPS", RTK-fixed fixes only) is the one left unseen to check it.
+
+== Re-level at a reset (development, 2026-12-02) ==
+  rko_lio 43803b7 (branch claude/intelligent-meitner-6b5xje): relevel_on_reset (default off). A body-frame window of the
+  bias-corrected accelerometer (gravity_window_sec) is kept whether or not scans register; at a local reset
+  (reset_on_registration_failure) the pose the new map starts from gets the roll/pitch that window implies (yaw kept).
+  With the option off the trajectory is byte-identical (pohang03 120-s slice, G22 without the self box).
+  Development runs: gravwin_reset_relevel.yaml on pohang03, 04, 05 (all three have been seen).
+  Unseen check left: pohang01 (night; RTK fixed 10338 of 11728 fixes, 88 %). pohang02 has no RTK fix at all
+  (quality 1 only), so it cannot be scored.
+  Development results (after the sea: --after-blind --settle 30; before the sea unchanged on all three:
+  03 4.27 m / 0.402 %, 04 17.57 m / 0.895 %, 05 1.18 m / 0.392 %):
+    seq       gravwin_reset (poses, ate2d, drift2d)     gravwin_reset_relevel                    resets re-levelled (max tilt)
+    pohang03  98.1 %, 0.96 m, 4.73 % (126 m)            98.2 %, 0.78 m, 2.73 %                   74 (42.6 deg)
+    pohang04  100 %, 3.31 m, 10.57 % (108 m)            100 %, 0.09 m, 0.79 %                    82 (58.3 deg)
+    pohang05  73.8 %, 286 m, 96.0 % (1002 m)            73.6 %, 198 m, 80.3 %                    116 (25.6 deg)
+  pohang05: the tilt after the sea is now 0.4..4.5 deg (75..84 deg before); what is left is the outer port, where the
+  scans hold 150..1000 points on and off (speed 1.8..3.9 against 4.3..4.6 m/s) until 1930 s, then speeds match.
+  That part is the LiDAR's sparse view, not the attitude.
+
+Unseen check (pohang01, night), preregistered: runs G22 + gravwin, G22 + gravwin_reset, G22 + gravwin_reset_relevel
+  (md5 c608624aa11e2d57b3538737541f59c6), self box, rig keys as before; p14_pohang_score.py md5 1a933f127a4a9283c97b6dece1e86156; after the sea with --after-blind --settle 30.
+  Pass iff ALL of:
+    (1) before the sea: ate2d and drift2d of gravwin_reset_relevel within 1.02 x those of gravwin;
+    (2) after the sea: drift2d(gravwin_reset_relevel) < drift2d(gravwin_reset);
+    (3) after the sea: poses(gravwin_reset_relevel) >= poses(gravwin_reset) - 0.02.
+  (Development: (1)-(3) hold on 03, 04 and 05.) Pass: reset_on_registration_failure + relevel_on_reset join the boat
+  profile, with the absolute after-sea numbers stated (they depend on how much the LiDAR sees once back). Fail: the
+  restart after the sea stays a known limit.
+
+== Unseen check on pohang01: result (2026-12-03) ==
+  before the sea (blind from the LiDAR alone): gravwin, gravwin_reset, gravwin_reset_relevel all ate2d 1.40 m (max 2.29),
+    drift2d 0.297 % over 3221 m (identical)
+  after the sea (--after-blind --settle 30, 141 m of reference):
+    gravwin_reset          poses 97.5 %, ate2d 3.99 m (max 25.3), drift2d 42.3 %
+    gravwin_reset_relevel  poses 97.7 %, ate2d 1.01 m (max 8.6),  drift2d 13.0 %   (62 re-levelled resets)
+  (1) identical: pass; (2) 13.0 < 42.3: pass; (3) 97.7 >= 97.5 - 2: pass -> PASS.
+  The boat profile: G22 + gravity_window_alignment + reset_on_registration_failure + relevel_on_reset (rko_lio branch
+  claude/intelligent-meitner-6b5xje, 43803b7), with the boat's own returns cropped. Stated with it: before the sea
+  0.30..0.90 % horizontal drift on the four RTK-scored runs; after a LiDAR-blind sea the odometry now goes on and
+  levels itself, but its numbers depend on what the LiDAR sees on the way back: 0.79 % (04, 108 m), 2.7 % (03, 126 m),
+  13.0 % (01, 141 m), 80 % (05, an outer port with 150..1000 points per scan). G22 unchanged.
+
+== Fly-through GIF (2026-12-03) ==
+  figures/pohang_canal_flythrough.gif (bench_report/scripts/p14_pohang_flythrough_gif.py): pohang05 (night), G22 +
+  gravwin, the canal and the ports up to the LiDAR-blind time (1060 s, 3.1 km). Map: every 5th front-LiDAR scan (self
+  box) placed at the run's own poses (no GNSS), 0.3-m voxels (3.92 M), each shown from the time it was first seen;
+  coloured by height above the boat at that time (the run's height drifts 37 m, which an absolute colour would show).
+  Chase camera 40 m behind, 22 m up. 208 frames, one per 5 s of the run, 12 fps, 7.7 MB. Illustration only.
+  Licence: the GIF is made from the Pohang Canal Dataset (Chung et al., IJRR 2023; CC BY-NC 4.0), so it carries the
+  dataset's licence (CC BY-NC 4.0, non-commercial, attribution), not the repository's BSD-2 (as docs/readme-media.md
+  does for the Oxford Spires and KITTI media).

@@ -38,3 +38,7 @@ max_scan_delta_sec: 3.0
 # a scan kept only 55 of 20k points beyond 1 m, and ICP on its few dozen keypoints
 # slid ~7 m upward into the map. Such scans are skipped (IMU propagation continues).
 min_icp_keypoints: 100
+# Attitude prediction from the integrated gyro samples, and at most 1 deg of roll/pitch change per
+# registration; see rko_lio_mid360.yaml. Needs the maintained RKO-LIO fork.
+samplewise_gyro_prediction: true
+max_tilt_correction_deg: 1.0

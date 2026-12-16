@@ -1,0 +1,2 @@
+ValueError: the store contains sessions mapped in their own frames; pass stack_sessions=True to export them stacked
+export_exit 1

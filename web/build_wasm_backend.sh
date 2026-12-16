@@ -114,7 +114,7 @@ while [[ "$(jobs -rp | wc -l)" -gt 0 ]]; do wait -n; done
 EXPORTS="['_backend_create','_backend_add_frame','_backend_submap_count',\
 '_backend_submap_odometry_pose','_backend_submap_optimized_pose','_backend_correction',\
 '_backend_loop_count','_backend_loop_pair','_backend_optimization_count',\
-'_backend_loop_fitness','_backend_loop_manual','_backend_reject_loop','_backend_add_loop',\
+'_backend_loop_fitness','_backend_loop_manual','_backend_loop_source','_backend_loop_correction','_backend_reject_loop','_backend_add_loop',\
 '_backend_last_registration',\
 '_backend_trajectory_tum','_quality_compute','_quality_report_yaml','_quality_points',\
 '_quality_values','_malloc','_free']"

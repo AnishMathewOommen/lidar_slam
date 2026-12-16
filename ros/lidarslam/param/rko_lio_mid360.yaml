@@ -6,3 +6,13 @@ extrinsic_lidar2base_quat_xyzw_xyz: [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
 # roughly still at the start; Koide outdoor_hard_02b, which starts while walking,
 # still went from 3.9 to 1.4 deg.
 initialization_phase: true
+# Predict each scan's attitude for the registration from the integrated gyro samples (as the
+# deskew does) instead of the interval's mean angular velocity, and let one registration change
+# roll and pitch by at most 1 deg from that prediction (yaw stays free). A handheld MID-360 swings
+# at up to 330 deg/s; when the driver or the computer drops a scan or two, the mean rate over the
+# 0.6-0.8 s interval misses the rotation by about 20 deg, ICP settles near that guess, and the
+# odometry keeps a tilt of up to 16 deg or a heading step of 4-8 deg (Koide outdoor_hard_02b,
+# rko_lio#48). Both keys need the maintained RKO-LIO fork (Thirdparty/rko_lio); the official
+# rko_lio binary ignores them.
+samplewise_gyro_prediction: true
+max_tilt_correction_deg: 1.0

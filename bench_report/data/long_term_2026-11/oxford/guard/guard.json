@@ -1,0 +1,96 @@
+{
+ "updates": [
+  {
+   "site": "christ_church2",
+   "sequence": "2024-03-18-christ-church-03",
+   "session": "0001",
+   "scored": true,
+   "compared_at_anchor": 42,
+   "median_dz_at_anchor_m": -0.0234,
+   "guarded": true,
+   "horizontal_rmse_m": 0.0277,
+   "vertical_rmse_current_m": 0.1266,
+   "vertical_rmse_guard_m": 0.0581
+  },
+  {
+   "site": "christ_church2",
+   "sequence": "2024-03-20-christ-church-05",
+   "session": "0002",
+   "scored": true,
+   "compared_at_anchor": 90,
+   "median_dz_at_anchor_m": -0.1577,
+   "guarded": false,
+   "horizontal_rmse_m": 0.1245,
+   "vertical_rmse_current_m": 0.2415,
+   "vertical_rmse_guard_m": 0.2415
+  },
+  {
+   "site": "keble2",
+   "sequence": "2024-03-12-keble-college-02",
+   "session": "0001",
+   "scored": true,
+   "compared_at_anchor": 32,
+   "median_dz_at_anchor_m": 0.0377,
+   "guarded": true,
+   "horizontal_rmse_m": 0.1249,
+   "vertical_rmse_current_m": 0.6742,
+   "vertical_rmse_guard_m": 0.1264
+  },
+  {
+   "site": "keble2",
+   "sequence": "2024-03-12-keble-college-05",
+   "session": "0002",
+   "scored": true,
+   "compared_at_anchor": 156,
+   "median_dz_at_anchor_m": -0.3892,
+   "guarded": false,
+   "horizontal_rmse_m": 0.0854,
+   "vertical_rmse_current_m": 0.3925,
+   "vertical_rmse_guard_m": 0.3925
+  },
+  {
+   "site": "blenheim2",
+   "sequence": "2024-03-14-blenheim-palace-01",
+   "session": "0001",
+   "scored": true,
+   "compared_at_anchor": 18,
+   "median_dz_at_anchor_m": -0.0294,
+   "guarded": true,
+   "horizontal_rmse_m": 0.0491,
+   "vertical_rmse_current_m": 0.0306,
+   "vertical_rmse_guard_m": 0.0245
+  },
+  {
+   "site": "blenheim2",
+   "sequence": "2024-03-14-blenheim-palace-02",
+   "session": "0002",
+   "scored": true,
+   "compared_at_anchor": 85,
+   "median_dz_at_anchor_m": 0.2914,
+   "guarded": false,
+   "horizontal_rmse_m": 0.0316,
+   "vertical_rmse_current_m": 0.1479,
+   "vertical_rmse_guard_m": 0.1479
+  },
+  {
+   "site": "observatory2",
+   "sequence": "2024-03-13-observatory-quarter-01",
+   "session": "0001",
+   "scored": true,
+   "compared_at_anchor": 85,
+   "median_dz_at_anchor_m": -0.0331,
+   "guarded": false,
+   "horizontal_rmse_m": 0.0468,
+   "vertical_rmse_current_m": 0.211,
+   "vertical_rmse_guard_m": 0.211
+  }
+ ],
+ "rule": {
+  "in_band": 3,
+  "median_current_m": 0.1266,
+  "median_guard_m": 0.0581,
+  "change": -0.5411,
+  "max_rise_m": -0.0061,
+  "verdict": "helps"
+ }
+}

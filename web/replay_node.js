@@ -61,6 +61,9 @@ function zigzagDeltaDecode(src, n, out, stride, offset) {
   }
 }
 
+// Views of a module's memory, taken afresh each time: in a multi-threaded build another thread can
+// grow the (shared) memory, which leaves the module's own HEAP* views short.
+const heap = (mod, Type) => new Type(mod.wasmMemory ? mod.wasmMemory.buffer : mod.HEAPU8.buffer);
 const loadBackend = backendPath ? require(path.resolve(backendPath))() : Promise.resolve(null);
 Promise.all([require(path.resolve(modulePath))(), loadBackend]).then(([M, B]) => {
   let bytes = fs.readFileSync(clipPath);
@@ -121,7 +124,7 @@ Promise.all([require(path.resolve(modulePath))(), loadBackend]).then(([M, B]) =>
   const drain = () => {
     for (let i = 0; i < M._slam_output_count(); i++) {
       const p = M._slam_output_pose(i) / 8;
-      const pose = Array.from(M.HEAPF64.subarray(p, p + 8));
+      const pose = Array.from(heap(M, Float64Array).subarray(p, p + 8));
       poses.push(pose);
       if (!B) continue;
       const n = M._slam_output_point_count(i);
@@ -131,11 +134,11 @@ Promise.all([require(path.resolve(modulePath))(), loadBackend]).then(([M, B]) =>
         pointsCap = n * 3;
         pointsPtr = B._malloc(pointsCap * 4);
       }
-      const points = M.HEAPF32.slice(src, src + n * 3);
+      const points = heap(M, Float32Array).slice(src, src + n * 3);
       const backendPose = pose.slice(1);
       if (driftYaw) addDrift(backendPose, points);
-      B.HEAPF32.set(points, pointsPtr / 4);
-      B.HEAPF64.set(backendPose, posePtr / 8);
+      heap(B, Float32Array).set(points, pointsPtr / 4);
+      heap(B, Float64Array).set(backendPose, posePtr / 8);
       if (B._backend_add_frame(pose[0], posePtr, n, pointsPtr) < 0) process.exit(1);
     }
     M._slam_clear_outputs();
@@ -147,7 +150,7 @@ Promise.all([require(path.resolve(modulePath))(), loadBackend]).then(([M, B]) =>
   }
   const imuPtr = M._malloc(48);
   const feedImu = (m) => {
-    M.HEAPU8.set(new Uint8Array(buffer, m.off, 48), imuPtr);
+    heap(M, Uint8Array).set(new Uint8Array(buffer, m.off, 48), imuPtr);
     M._slam_add_imu(m.sec, m.nsec, imuPtr);
   };
   const before = (a, sec, nsec) => a.sec < sec || (a.sec === sec && a.nsec <= nsec);
@@ -173,8 +176,8 @@ Promise.all([require(path.resolve(modulePath))(), loadBackend]).then(([M, B]) =>
     for (let c = 0; c < 3; c++, off += n * 2) zigzagDeltaDecode(new Uint16Array(buffer.slice(off, off + n * 2)), n, xyz, 3, c);
     zigzagDeltaDecode(new Uint16Array(buffer.slice(off, off + n * 2)), n, dt, 1, 0);
     off += n * 2;
-    M.HEAPU8.set(new Uint8Array(xyz.buffer, 0, n * 6), xyzPtr);
-    M.HEAPU8.set(new Uint8Array(dt.buffer, 0, n * 2), dtPtr);
+    heap(M, Uint8Array).set(new Uint8Array(xyz.buffer, 0, n * 6), xyzPtr);
+    heap(M, Uint8Array).set(new Uint8Array(dt.buffer, 0, n * 2), dtPtr);
     while (next < imus.length && before(imus[next], sec, nsec)) feedImu(imus[next++]);
     M._slam_add_scan(sec, nsec, n, xyzPtr, dtPtr);
     drain();
@@ -200,10 +203,16 @@ Promise.all([require(path.resolve(modulePath))(), loadBackend]).then(([M, B]) =>
     const loops = [];
     for (let i = 0; i < B._backend_loop_count(); i++) {
       const p = B._backend_loop_pair(i) / 4;
-      loops.push(`${B.HEAP32[p]} -> ${B.HEAP32[p + 1]}`);
+      loops.push(`${heap(B, Int32Array)[p]} -> ${heap(B, Int32Array)[p + 1]}`);
     }
     console.error(`submaps ${B._backend_submap_count()}, loop edges ${loops.length}` +
       ` (${loops.join(', ')}), optimizations ${B._backend_optimization_count()}`);
+    // How the search found each loop and how far it moves its submaps (the page's loop list).
+    for (let i = 0; i < loops.length; i++) {
+      const c = B._backend_loop_correction(i) / 8;
+      const source = ['distance', 'scan_context', 'bev', 'solid', 'triangle'][B._backend_loop_source(i)] || 'manual';
+      console.error(`  loop ${loops[i]}: ${source}, correction ${heap(B, Float64Array)[c].toFixed(2)} m / ${heap(B, Float64Array)[c + 1].toFixed(2)} deg`);
+    }
     if (loops.length < expectLoops || (expectLoops > 0 && B._backend_optimization_count() === 0)) {
       console.error(`expected at least ${expectLoops} loop edges and an optimization`);
       process.exit(1);
@@ -234,12 +243,12 @@ function checkLoopEdits(B) {
     const out = [];
     for (let i = 0; i < B._backend_submap_count(); i++) {
       const p = B._backend_submap_optimized_pose(i) / 8;
-      out.push(Array.from(B.HEAPF64.subarray(p, p + 3)));
+      out.push(Array.from(heap(B, Float64Array).subarray(p, p + 3)));
     }
     return out;
   };
   const worst = (a, b) => Math.max(...a.map((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1], p[2] - b[i][2])));
-  const pair = (i) => { const p = B._backend_loop_pair(i) / 4; return [B.HEAP32[p], B.HEAP32[p + 1]]; };
+  const pair = (i) => { const p = B._backend_loop_pair(i) / 4; return [heap(B, Int32Array)[p], heap(B, Int32Array)[p + 1]]; };
   const loops = B._backend_loop_count();
   if (loops < 1) { console.error('--loop-edits needs a loop edge'); process.exit(1); }
   const closed = positions();
@@ -256,7 +265,7 @@ function checkLoopEdits(B) {
   const added = B._backend_add_loop(a, b);
   if (added !== 1) failures.push(`add ${a} -> ${b}: ${added}`);
   const r = B._backend_last_registration() / 8;
-  const [fitness, correction] = [B.HEAPF64[r], B.HEAPF64[r + 1]];
+  const [fitness, correction] = [heap(B, Float64Array)[r], heap(B, Float64Array)[r + 1]];
   if (B._backend_loop_count() !== loops || !B._backend_loop_manual(loops - 1)) failures.push('add: not listed as the user\'s');
   const back = worst(positions(), closed);
   if (!(back <= loopEditTolerance)) failures.push(`add: the graph is ${back.toFixed(3)} m from the search's`);

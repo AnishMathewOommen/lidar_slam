@@ -32,6 +32,9 @@ IMU = 'sensor_msgs/msg/Imu'
 NAVSATFIX = 'sensor_msgs/msg/NavSatFix'
 ODOMETRY = 'nav_msgs/msg/Odometry'
 VELODYNE_SCAN = 'velodyne_msgs/msg/VelodyneScan'
+# The Livox drivers' own point message (xfer_format 1). The lidarslam package reads it as a
+# PointCloud2 (lidarslam/io.py); the ROS 2 launch does not.
+LIVOX_CUSTOM_MSGS = ('livox_ros_driver2/msg/CustomMsg', 'livox_ros_driver/msg/CustomMsg')
 TFMESSAGE = 'tf2_msgs/msg/TFMessage'
 GSOF49 = 'applanix_msgs/msg/NavigationSolutionGsof49'
 GSOF50 = 'applanix_msgs/msg/NavigationPerformanceGsof50'
@@ -1594,6 +1597,11 @@ def summarize_bag(bag_path: Path) -> dict[str, Any]:
             'navsatfix': [asdict(item) for item in _topic_group(topic_records, NAVSATFIX)],
             'odometry': [asdict(item) for item in _topic_group(topic_records, ODOMETRY)],
             'velodyne_scan': [asdict(item) for item in _topic_group(topic_records, VELODYNE_SCAN)],
+            'livox_custom_msg': [
+                asdict(item)
+                for msg_type in LIVOX_CUSTOM_MSGS
+                for item in _topic_group(topic_records, msg_type)
+            ],
             'applanix_gsof49': [asdict(item) for item in _topic_group(topic_records, GSOF49)],
             'applanix_gsof50': [asdict(item) for item in _topic_group(topic_records, GSOF50)],
             'tf': [asdict(item) for item in _topic_group(topic_records, TFMESSAGE)],
@@ -1765,6 +1773,47 @@ def build_recommendations(summary: dict[str, Any]) -> list[dict[str, Any]]:
                 'Give the LiDAR and IMU extrinsics of the rig (RKO-LIO parameter file).',
             ],
             'lidar_input': {'topic': packet_topic['name'], 'msg_type': VELODYNE_SCAN},
+            'engines': ['core'],
+        })
+
+    livox_topics = summary['topics']['livox_custom_msg']
+    if (
+        not any(
+            item['id'] in ('rko_lio_graph_public_path', 'rko_lio_graph_mid360_preset')
+            for item in recommendations
+        )
+        and livox_topics
+        and capabilities['has_imu']
+        and timestamp_order_ready
+        and best_imu['name'] not in failed_timestamp_topics
+    ):
+        # A Livox driver's CustomMsg is read by the lidarslam package as a PointCloud2 carrying
+        # offset_time, so it gets the MID360/Livox preset a Livox PointCloud2 gets, on the core
+        # engine only. Below every other recommendation, as the Velodyne packets above.
+        recommendations.append({
+            'id': 'rko_lio_graph_mid360_preset',
+            'priority': 60,
+            'label': (
+                'RKO-LIO + graph_based_slam MID360/Livox preset on Livox CustomMsg '
+                '(core engine)'
+            ),
+            'why': [
+                f"Livox CustomMsg is available on {livox_topics[0]['name']}",
+                f"Imu is available on {best_imu['name']}",
+                (
+                    'The lidarslam package reads the CustomMsg points with their per-point '
+                    'offset_time, as a PointCloud2.'
+                ),
+            ],
+            'command': f'lidarslam-map run {bag_q} --engine core',
+            'notes': [
+                'Needs the core engine (pip install lidarslam); the ROS 2 launch reads '
+                'PointCloud2 only.',
+            ],
+            'lidar_input': {
+                'topic': livox_topics[0]['name'],
+                'msg_type': livox_topics[0]['msg_type'],
+            },
             'engines': ['core'],
         })
 
@@ -1961,6 +2010,7 @@ def build_preflight_payload(
     if (
         not summary['capabilities']['has_pointcloud2']
         and not summary['capabilities']['has_velodyne_scan']
+        and not summary['topics']['livox_custom_msg']
     ):
         findings.append(_finding(
             'range-input-missing',
@@ -2469,6 +2519,8 @@ def _product_input_summary(summary: dict[str, Any]) -> str:
         for key, label in labels
         if summary['capabilities'][key]
     ]
+    if summary['topics']['livox_custom_msg']:
+        detected.append('Livox CustomMsg')
     return ', '.join(detected) if detected else 'none'
 
 
@@ -2599,6 +2651,7 @@ def render_text_report(payload: dict[str, Any]) -> str:
         f"  NavSatFix: {_format_topic_list(summary['topics']['navsatfix'])}",
         f"  Odometry: {_format_topic_list(summary['topics']['odometry'])}",
         f"  VelodyneScan: {_format_topic_list(summary['topics']['velodyne_scan'])}",
+        f"  Livox CustomMsg: {_format_topic_list(summary['topics']['livox_custom_msg'])}",
         f"  Applanix GSOF49: {_format_topic_list(summary['topics']['applanix_gsof49'])}",
         f"  Applanix GSOF50: {_format_topic_list(summary['topics']['applanix_gsof50'])}",
         f"  TF/TF_STATIC: {_format_topic_list(summary['topics']['tf'])}",

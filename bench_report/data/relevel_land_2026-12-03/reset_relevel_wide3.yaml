@@ -1,0 +1,5 @@
+/**:
+  ros__parameters:
+    reset_on_registration_failure: true
+    relevel_on_reset: true
+    reset_correspondence_distance: 3.0

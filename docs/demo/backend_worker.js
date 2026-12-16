@@ -156,7 +156,8 @@ async function start(msg) {
 }
 
 // Every submap's odometry and optimized pose and the loop edges (pairs, fitness, whether the user
-// added it), after an optimization.
+// added it, how the search found it, how far it moves its two submaps from the odometry), after an
+// optimization.
 function postGraph(B, edit = false) {
   const count = B._backend_submap_count();
   const odometry = new Float64Array(count * 7);
@@ -174,11 +175,19 @@ function postGraph(B, edit = false) {
   }
   const fitness = new Float64Array(loops.length / 2);
   const manual = new Uint8Array(loops.length / 2);
+  const source = new Int8Array(loops.length / 2);  // 0 distance, 1 ScanContext, -1 the user's
+  const correction = new Float64Array(loops.length);  // per loop: metres, degrees
   for (let i = 0; i < fitness.length; i++) {
     fitness[i] = B._backend_loop_fitness(i);
     manual[i] = B._backend_loop_manual(i);
+    source[i] = B._backend_loop_source(i);
+    const c = B._backend_loop_correction(i) / 8;
+    const f64 = heap(B, Float64Array);
+    correction[i * 2] = f64[c];
+    correction[i * 2 + 1] = f64[c + 1];
   }
   self.postMessage({
-    type: 'graph', odometry, optimized, loops, fitness, manual, edit, optimizations: B._backend_optimization_count(),
-  }, [odometry.buffer, optimized.buffer, loops.buffer, fitness.buffer, manual.buffer]);
+    type: 'graph', odometry, optimized, loops, fitness, manual, source, correction, edit,
+    optimizations: B._backend_optimization_count(),
+  }, [odometry.buffer, optimized.buffer, loops.buffer, fitness.buffer, manual.buffer, source.buffer, correction.buffer]);
 }

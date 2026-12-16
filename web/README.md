@@ -7,7 +7,7 @@ holds what it is built from:
 | File | Purpose |
 | --- | --- |
 | `slam_web.cpp` | `rko_lio::driver::OfflineDriver` behind a small C API for the page; built natively, `main()` replays a clip and writes a TUM trajectory |
-| `tbb_shim/tbb/` | single-threaded stand-in for the oneTBB headers RKO-LIO uses; splitting follows oneTBB, so deterministic sums keep their order |
+| `tbb_shim/tbb/` | stand-in for the oneTBB headers RKO-LIO uses; splitting follows oneTBB, so deterministic sums keep their order. Serial, or with `build_wasm.sh --threads` the top of each split tree runs on `threads/web_parallel.h` (`tbb_shim/tbb/threads.h`) and the pieces are combined in the same order |
 | `build_wasm.sh` | builds the odometry module with Emscripten (`--target web` for the page, `--target node` for the check below) |
 | `slam_backend_web.cpp` | `graphslam::GraphSlamApplication` behind a small C API: a submap every 1.5 m of odometry, loop search per submap, pose-graph optimization when a loop edge is added; the page's loop edits (reject a loop edge, register and add one between two submaps) |
 | `omp_shim/omp.h` | serial stand-in for OpenMP (NDT-OMP, small_gicp) |
@@ -33,7 +33,16 @@ holds what it is built from:
 | `report_pdf_check.mjs` | the report as PDF (`docs/demo/report_pdf.js`): layout in both languages (word / character wrapping, no line starting with 、。）, pages numbered, inside the margins), the OpenStreetMap link annotation, a valid PDF xref |
 | `report_check.mjs` | the shareable result report (`docs/demo/report.js`): all sections in both languages, bag text escaped, data-URL images only, no scripts |
 | `sensor_presets_check.js` | the sensor presets equal their `ros/lidarslam/param/rko_lio_*.yaml` files; the sensor guess |
+| `gcp_check.mjs` | ground control points (`docs/demo/gcp.js`): CSV reading (X north or east), the fit (a turn, a move and a height shift) of a map moved hundreds of kilometres back to the millimetre, picking noise and a wrong pick in the residuals, the residual report; PCD / PLY in 64-bit floats and LAS keeping the millimetres in large coordinates |
+| `poles_check.mjs` | poles and trees (`docs/demo/poles.js`) on a made-up street: a pole, a lamp post with an arm and a tree found where they stand, as tall as they are and of the right kind; a wall, a car, a person, a hedge and a fence not; the CSV moved into the saved frame |
+| `tree_structure_check.mjs` | tree and pole sizes (`docs/demo/tree_structure.js`) on made-up trees: the diameter at breast height of a leaning trunk seen from one side only, its lean and the way it leans, a tree's height and crown (width, area, volume), a pole's diameter; no diameter for a trunk seen over too little of its round; the CSV columns |
+| `floors_check.mjs` | storeys (`docs/demo/floors.js`) of a made-up two-storey building beside a sloping street with a tree: two floors at their heights (not the street, the tree's shade, a table or a slab's underside); each storey's plan holds its own inner wall; all of them in one SVG, a DXF layer each and an IFC storey each; its rooms (`docs/demo/rooms.js`) parted by the inner wall through a door, at their areas, in the SVG, DXF, CSV and IFC (`IfcSpace`); its door and window (`docs/demo/openings.js`) on the plan and in the IFC (an `IfcOpeningElement` voiding the wall, an `IfcDoor` / `IfcWindow`); one storey gives no choice |
+| `design_check.mjs` | a design's IFC (`docs/demo/ifc_read.js`) and the map against it (`docs/demo/design_diff.js`): STEP strings and escapes; this demo's own IFC and a hand-written one in millimetres (a mapped item, a faceted brep with a hole, a triangulated face set, a wall cut by a half space and one only within a bounded half space's bound) at their place and size; on a made-up L-shaped building, a wall 3 cm off listed first, a cupboard not part of the design, the map aligned back from 128°; the CSV and coloured PLY |
+| `project_check.mjs` | the project zip (`docs/demo/project.js`): the map, a second map, the trajectory and the page's state read back exactly; other zips not taken for a project; a newer project refused |
 | `i18n_check.mjs` | every label and doctor finding of the page has English and Japanese text (`docs/demo/i18n.js`) |
+| `scan_merge_check.mjs` | fast LiDAR scans joined for the odometry (`docs/demo/scan_merge.js`): 50 Hz Livox clouds 5 at a time and 100 Hz 10 at a time, their points' times moved onto the first stamp in order with none lost; 10 and 20 Hz sweeps, float time fields and clouds after a gap pass as they are or end what is held |
+| `segments_check.mjs` | the map's pieces and the kinds learnt from named ones (`docs/demo/segments.js`, `docs/demo/boosting.js`) on a made-up street of 144 things of six kinds (cars, trees, poles, people, bushes, signs) of many sizes, turned every way, some seen from one side only: each thing one piece, two trees with touching crowns split by the trees found, a model learnt from half of them names the rest at least 90 % right, the same model every time and read back from JSON |
+| `studio_e2e.mjs` | the page end to end in Chromium (Playwright): the demo clip mapped by the multi-threaded WebAssembly build, then each tab of step 3 used (save PCD / LAS / TUM / Autoware / report; stray points found, deleted and undone; an area measured and its volume; the quality check; wall plan SVG / DXF / IFC, a slice, terrain and contours; the map compared with a turned, moved copy with a part cut away, and merged) and every file read back; no page or console error, every label in English. `node web/studio_e2e.mjs SITE_DIR [--out DIR]`, SITE_DIR holding `docs/demo` and the `--target web` modules |
 
 The page's own scripts under `docs/demo/`: `slam_worker.js` (the odometry module, feeding the
 backend), `backend_worker.js` (the backend module, in parallel), `rosbag2_reader.js`
@@ -83,6 +92,7 @@ g2o 20230806, lz4 1.9.4 and a sparse checkout of PCL 1.14.0 cloned at fixed tags
 ```bash
 web/install_wasm_toolchain.sh /tmp/wasm-include
 web/build_wasm.sh --include-dir /tmp/wasm-include --out-dir docs/demo
+web/build_wasm.sh --include-dir /tmp/wasm-include --out-dir docs/demo --threads  # optional
 web/build_wasm_backend.sh --include-dir /tmp/wasm-include --out-dir docs/demo
 web/build_wasm_backend.sh --include-dir /tmp/wasm-include --out-dir docs/demo --threads  # optional
 web/make_loop_clip.sh /tmp/demo-bag   # optional: the 4-minute loop clip (517 MB download)
@@ -117,10 +127,24 @@ The multi-threaded backend (`--threads`, Emscripten pthreads) is checked the sam
 reference on the 60 s clip and the single-threaded module's on the loop clip. NDT's per-point loop,
 most of the backend's time, runs on `threads/web_parallel.h`: 32 fixed chunks, each summed on one
 thread and the chunks added in order, so the result does not depend on the number of threads. The
-page loads it when it is cross-origin isolated: `docs/demo/coi-sw.js`, a service worker, adds the
-COOP/COEP headers a static host cannot send (one reload on the first visit). On the loop clip in
-Node.js with 4 threads, odometry and backend take 29 s instead of 49 s; in headless Chromium the
-whole run takes 33 s instead of 48 s.
+demo's `backend_params.json` lets loop NDT step up to 1 m per iteration (`ndt_step_size`; the
+native default, 0.1 m, left 24 of the loop clip's 41 loop registrations at the 100-iteration cap):
+the same loop edge and submaps (within 1 mm), and odometry plus backend on 4 threads take 18–23 s
+instead of 31 s (26 s on one thread). The page loads it when it is cross-origin isolated: `docs/demo/coi-sw.js`, a service worker, adds the
+COOP/COEP headers a static host cannot send (one reload on the first visit).
+
+The odometry has a multi-threaded build too (`build_wasm.sh --threads`, `slam_web_mt.*`, or
+`slam_web_mt_node.js` with `--target node`), loaded under the same condition. `tbb_shim` cuts the
+top of each loop's and deterministic reduction's split tree (the one the serial shim walks) into up
+to 64 pieces that run on the same pool, runs each piece as the serial shim would and combines them
+in the tree's order, so its poses and points are byte for byte the single-threaded module's (the
+web-demo workflow compares the two on the 60 s clip). The pool's threads spin for 100 µs before
+they sleep: RKO-LIO starts a loop per ICP iteration, a fraction of a millisecond apart. On the loop
+clip in Node.js with 4 threads the odometry alone takes 6.3 s instead of 10.9 s, and odometry and
+backend together 26 s instead of 49 s. In headless Chromium the odometry's own time drops from
+10.6 s to 8.0 s; the page's whole run hardly changes on the MID-360 clips, where reading the clip,
+drawing and (with loop closure) the backend take longer than the odometry, so the gain is for
+denser scans.
 
 `--drift-yaw D` adds a heading drift of D degrees per 100 m to the odometry the backend gets. On the
 loop clip at 2 the revisit is 64 m from where the drifted odometry puts it, out of the distance

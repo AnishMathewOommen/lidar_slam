@@ -32,6 +32,8 @@ const SensorPresets = (() => {
         extrinsic_imu2base_quat_xyzw_xyz: IDENTITY,
         extrinsic_lidar2base_quat_xyzw_xyz: IDENTITY,
         initialization_phase: true,
+        samplewise_gyro_prediction: true,
+        max_tilt_correction_deg: 1.0,
       },
     },
     {
@@ -53,6 +55,8 @@ const SensorPresets = (() => {
         gravity_alignment_relevel_map: true,
         max_scan_delta_sec: 3.0,
         min_icp_keypoints: 100,
+        samplewise_gyro_prediction: true,
+        max_tilt_correction_deg: 1.0,
       },
     },
     {

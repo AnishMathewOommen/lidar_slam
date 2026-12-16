@@ -11,10 +11,11 @@
        [--store STORE]                  live mapping: the log played message by message, live
                                         (causal) poses as they come (lidarslam.live); with
                                         --store the session is added to a long-term map store
-  store info|export|rollback|candidates|edit|apply-edit|rollback-edit|review-pack STORE [...]
+  store info|export|rollback|candidates|edit|apply-edit|rollback-edit|review-pack|assess STORE
                                         a long-term map store (lidarslam.store): list its
                                         sessions, export its Autoware bundle, take the latest
-                                        session off the map
+                                        session off the map; assess: should a session update
+                                        the map, and where (lidarslam.update_assessment)
   colmap <log> --run DIR --image-topic T --out OUT
                                         a COLMAP scene for 3D Gaussian Splatting: the log's
                                         camera posed by a lidar_slam run, its map as the
@@ -160,17 +161,25 @@ def main(argv: list[str] | None = None) -> int:
     live.add_argument('--refine-visibility', action='store_true',
                       help='detect changes and filter new points with complete ray evidence '
                            '(recommended change mode; experimental)')
+    live.add_argument('--assess-update', action='store_true',
+                      help='with --store: after adding the session, assess whether it should '
+                           'update the map (OUT/update_assessment/, as store assess)')
+    live.add_argument('--rollback-unless-update', action='store_true',
+                      help='with --store: assess the session and take it off the map again when '
+                           'it changes nothing (keep) or does not fit the map (inspect)')
     store = sub.add_parser(
         'store', help='a long-term map store: info, export, rollback, and reviewed edits')
     store.add_argument('action', choices=['info', 'export', 'rollback', 'candidates', 'edit',
                                           'apply-edit', 'rollback-edit', 'review-pack',
-                                          'displacement'],
+                                          'displacement', 'assess'],
                        help='candidates: what the change evidence and the latest session '
                             'changed, as clusters to review; edit: keep or remove candidates or '
                             'boxes; apply-edit: an edit file (e.g. from the map editor); '
                             'rollback-edit: take the latest edit off the map; review-pack: the '
                             'file the map editor opens (--out); displacement: how far the surfaces '
-                            'moved from one session to another (--from, --to, --out)')
+                            'moved from one session to another (--from, --to, --out); assess: '
+                            'whether a session should update the map, and where (--session, '
+                            '--out)')
     store.add_argument('store', help='map store directory')
     serve = sub.add_parser('serve', help='map server: share a long-term map store over HTTP '
                                          'with several robots (no authentication)')
@@ -186,7 +195,10 @@ def main(argv: list[str] | None = None) -> int:
                      help='write proposals for a person to apply instead of editing the store')
     mcp.add_argument('--min-voxels', type=int, default=5,
                      help='smallest candidate listed (0.15 m voxels)')
-    store.add_argument('--out', help='export: bundle directory (default: STORE/export)')
+    store.add_argument('--out', help='export: bundle directory (default: STORE/export); '
+                                     'assess: where to write report.md, summary.json, cells.csv')
+    store.add_argument('--before', metavar='ID',
+                       help='export: the map as it was before session ID (needs --out)')
     store.add_argument('--min-voxels', type=int, default=5,
                        help='candidates / edit: smallest cluster listed (0.15 m voxels)')
     store.add_argument('--author', help="edit: 'human:<name>' or 'agent:<name>'")
@@ -206,6 +218,10 @@ def main(argv: list[str] | None = None) -> int:
                        help='displacement: the earlier session')
     store.add_argument('--to', dest='to_session', metavar='ID',
                        help='displacement: the later session')
+    store.add_argument('--session', metavar='ID',
+                       help='assess: the session to assess (default: the latest)')
+    store.add_argument('--cell-m', type=float, default=20.0,
+                       help='assess: floor cell size in metres (default 20)')
     store.add_argument('--force', action='store_true',
                        help='apply-edit: apply an edit made on an older state of the store')
     share = sub.add_parser(
@@ -307,7 +323,9 @@ def main(argv: list[str] | None = None) -> int:
                 detect_changes=args.detect_changes, filter_new_points=args.filter_new_points,
                 start_near_first_submap=args.start_near_first_submap,
                 refine_visibility=args.refine_visibility, max_height_drift=args.max_height_drift,
-                correct_tilt=args.correct_tilt, height_profile=args.height_profile)
+                correct_tilt=args.correct_tilt, height_profile=args.height_profile,
+                assess_update=args.assess_update,
+                rollback_unless_update=args.rollback_unless_update)
 
         if args.map_server:
             if not args.store:
@@ -362,8 +380,17 @@ def main(argv: list[str] | None = None) -> int:
                        **displacement.summarize(result)}
             displacement.write(result, summary, args.out)
             print(json.dumps({k: v for k, v in summary.items() if k != 'cells'}, indent=2))
+        elif args.action == 'assess':
+            from lidarslam import update_assessment
+            summary = update_assessment.assess(map_store, args.session,
+                                               {'cell_m': args.cell_m})
+            if args.out:
+                update_assessment.write(summary, args.out)
+            print(json.dumps({k: v for k, v in summary.items()
+                              if k not in ('all_cells', 'changed_cells', 'params')}, indent=2))
+            print(update_assessment.NEXT_STEPS[summary['recommendation']])
         elif args.action == 'export':
-            print(map_store.export(args.out))
+            print(map_store.export(args.out, before=args.before))
         elif args.action == 'rollback':
             print(json.dumps(map_store.rollback(), indent=2))
         else:

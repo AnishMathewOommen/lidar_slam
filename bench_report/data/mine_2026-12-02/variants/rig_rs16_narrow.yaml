@@ -1,0 +1,6 @@
+# SubSurfaceGeoRobo rig: walls come within 0.5 m of the RS-16 in the narrow tunnel (38 % of the returns of
+# 01_20m_other_sensors.bag are under 1.0 m, none of them on the robot: no 0.1 m voxel is occupied in 80 % of the frames),
+# so min_range goes from G22's 0.7 m to the RS-16's 0.4 m blind zone (plan.txt).
+/**:
+  ros__parameters:
+    min_range: 0.4

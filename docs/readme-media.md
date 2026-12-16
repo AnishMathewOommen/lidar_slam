@@ -258,7 +258,65 @@ The comparison plan and its decision rule (a held-out PSNR difference within 0.5
 | path vs SLAM after the best Sim(3) fit | reference | 4.2 m RMSE, up to 16.9 m; rotation up to 36 deg |
 | time to get poses | none extra | 55 s |
 
-The image quality is the same by the plan's rule. The difference is the world frame: a simulator or a robot needs metres and gravity, and SfM gives neither.
+The image quality is the same by the plan's rule. The difference is the world frame: a simulator or a robot needs metres and gravity, and SfM gives neither. The follow-up below shows that this held-out PSNR cannot see pose errors at all, and that one IMU/GNSS scale afterwards does not fix SfM.
 
 The GIF stops at frame 316, because a delivery truck's brand logo fills the later frames. The numbers above are over the whole segment.
+
+## Pose sources vs GPS/INS (follow-up)
+
+The comparison above measured SfM against the SLAM path and scored each splat at its own poses. This follow-up adds KITTI's OXTS GPS/INS as the reference, a visual-inertial arm, and a second score for each splat: the held-out views rendered **at the GPS/INS pose**. That is what a robot localizing in the splat, or a simulator rendering where the car really is, gets.
+
+**Data:** the same segment a (199 images, 290 m, one 90° right turn).
+
+**Arms** (scripts and commands: [`tools/gaussian_splatting/pose_source_study`](https://github.com/rsasaki0109/lidar_slam/tree/develop/tools/gaussian_splatting/pose_source_study)):
+
+| Arm | Poses from | Initial points |
+| --- | --- | --- |
+| GPS/INS | OXTS, the reference itself | LiDAR scans placed with these poses |
+| LiDAR + IMU | this SLAM's odometry only (pip `lidarslam`, RKO-LIO, no loop closure) | LiDAR scans placed with these poses |
+| stereo + IMU | visloc-rs VI-SLAM (Basalt port, online mapper), grey stereo + OXTS IMU | LiDAR scans placed with these poses |
+| SfM | COLMAP 4.2.1 as above, sequential overlap 10 (as above) or 20 | SfM sparse points |
+
+- All arms are trained with visloc-rs `gsplat_train --steps 7000 --max-gaussians 600000` on the CPU (lavapipe).
+- The same 25 views are held out.
+- One Sim(3) is fitted on the 174 training camera centres. It maps the GPS/INS poses of the held-out views into each splat's frame.
+- Depth is the rendered depth times that scale, compared with the frame's own Velodyne scan, which was not used for that view.
+
+**Trajectories** (all 199 frames, after the best Sim(3) onto GPS/INS):
+
+| | LiDAR + IMU | stereo + IMU | SfM overlap 20 | SfM overlap 10 |
+| --- | ---: | ---: | ---: | ---: |
+| scale | 0.994 | 0.990 | 19.4 | 17.8 |
+| position RMSE / max | 0.23 / 0.42 m | 0.28 / 1.38 m | 1.83 / 5.75 m | 23.1 / 47.8 m |
+| rotation max | 1.1° | 1.1° | 11.3° | 18.0° |
+| time to get poses | 27 s | 39 s | 91 s | 117 s |
+
+- SfM is not stable from one setting to the next. Overlaps 5, 10 and 40 all give 23-24 m RMSE, and overlap 20 gives 1.8 m. All of them register 199/199 images.
+- Locally SfM is accurate: on 6-frame chunks its RMSE is 0.06-0.14 m. Its scale, however, jumps by ×1.8 at the 90° right turn, where the car slows to 3-4 m/s and the views have little parallax (figure, right). One global scale, as from an IMU or GNSS applied afterwards, cannot fix two scales.
+- With the IMU inside the estimator (VI-SLAM) the camera arm is as good as LiDAR + IMU.
+
+<p align="center"><img src="assets/images/pose_sources_trajectories_kitti0018.png" alt="Left: the trajectories of LiDAR + IMU, stereo + IMU and two camera-only SfM runs over GPS/INS after the best similarity; only the SfM run with overlap 10 bends away. Right: SfM's local scale over the distance driven, jumping at the 90-degree turn" width="98%"></p>
+
+**Splats** (25 held-out views):
+
+| Arm | PSNR at its own poses | PSNR at the GPS/INS poses | depth within 5% of LiDAR (own poses) |
+| --- | ---: | ---: | ---: |
+| GPS/INS | 18.87 dB | 18.87 dB | 43% |
+| LiDAR + IMU | 19.47 dB | **15.06 dB** | 48% |
+| stereo + IMU | 19.50 dB | **14.80 dB** | 49% |
+| SfM overlap 20 | 19.10 dB | **11.36 dB** | 25% |
+| SfM overlap 10 | 19.03 dB | **8.40 dB** | 7% |
+| SfM overlap 20, GPS/INS scale afterwards, LiDAR initial points | 19.73 dB | **11.38 dB** | 42% |
+| SfM overlap 10, GPS/INS scale afterwards, LiDAR initial points | 17.32 dB | **8.31 dB** | 9% |
+
+- The last two rows scale the SfM poses by the global GPS/INS scale, as an IMU or GNSS applied after SfM would. LiDAR scans placed with those poses are the initial points. This removes the initial points as an explanation: at the GPS/INS poses the scores are the same as with SfM's own points. Where the SfM scale jumps (overlap 10), the scans do not line up, and even the usual PSNR drops to 17.3 dB.
+- **The usual held-out PSNR does not measure the poses.** All arms score about 19 dB, and the reference poses score lowest. The trainer fits the scene to each arm's poses, errors and all.
+- **At the GPS/INS poses every arm loses.** A 0.23 m trajectory already costs 4.4 dB. Part of each drop is the error of OXTS itself, so it is an upper bound on what the arm's own error costs.
+- For a simulator or a robot, score a splat at independent reference poses. visloc-rs `gsplat_eval --ref-data` does this (visloc-rs `docs/splat_reference_poses.md`).
+- Caveats:
+  - This is one segment with one run per arm.
+  - No arm's poses are refined during training. A trainer with pose optimization may close part of the gap.
+  - The LiDAR arm is odometry without loop closure, and its gravity is 1.8° off.
+
+<p align="center"><img src="assets/images/pose_sources_renders_kitti0018.jpg" alt="One held-out view: the photo, the GPS/INS-trained splat, and the LiDAR + IMU and SfM splats rendered at their own pose and at the GPS/INS pose; the SfM render at the GPS/INS pose is a blur" width="98%"></p>
 

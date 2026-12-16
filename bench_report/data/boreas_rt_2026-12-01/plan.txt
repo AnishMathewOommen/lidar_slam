@@ -1,0 +1,61 @@
+Boreas-RT: heavy snowfall, more drives (phase C), preregistered 2026-12-01 before any LiDAR or reference byte of these
+drives is read
+
+Why
+  Boreas phases A and B (bench_report/data/boreas_2026-11-29/plan.txt) saw no weather effect on G22, but the second
+  "Snowing" drive had little falling snow in the LiDAR (zero-intensity share above the road, median 9 % against
+  29 % on the phase A snowfall drive). The evidence for heavy snowfall is one drive. Boreas-RT (same bucket, CC BY
+  4.0; pyboreas DATA_RT_REFERENCE.md) has the same Velodyne Alpha Prime and repeats routes through the 2024-25
+  winter, so heavy-snowfall drives can be picked by the LiDAR's own snow measure, before any odometry is run.
+
+What has been read so far (2026-12-01)
+  The bucket's sequence list, two sequences' key lists and calib/*.txt, the head of one imu/dmu_imu.csv and of one
+  applanix/lidar_poses.csv (boreas-2025-02-15-16-58: format only), one LiDAR file of boreas-2025-02-15-16-58 (format:
+  float32 x 6, as Boreas), and every sequence's route.html (the drawn route, to group drives by route; centroid and
+  length only). Weather tags of Boreas-RT were not found in a machine-readable form; they are not used.
+  Route groups (route.html): the 13.1 km route starting at Glen Shields (43.791, -79.474) has 11 drives:
+    winter  boreas-2024-12-03-10-24, -12-03-12-54, -12-05-14-25, 2025-01-08-10-59, -01-08-11-22, -01-08-12-28,
+            -02-15-16-58, -02-15-17-19, -02-21-14-51, -02-22-11-32, -02-22-12-26
+    autumn  boreas-2025-09-22-13-16 (not used: another season)
+  (That is 11 winter drives plus one autumn drive; the autumn drive is excluded.)
+
+Input (p11_boreas_stream.py --imu dmu)
+  Boreas-RT's documentation says applanix/imu.csv feeds the reference and should not be used by algorithms. The
+  standalone Silicon Sensing DMU41 (imu/dmu_imu.csv, as recorded, 200 Hz, time in ns, [wx wy wz ax ay az] in the DMU
+  frame) is used instead, with calib/T_applanix_dmu.txt (rotation and lever arm) for its extrinsic. The DMU41's
+  datasheet figures in DATA_RT_REFERENCE.md (angle random walk 0.02 deg/sqrt(h), bias instability 0.1 deg/h) meet
+  decision_rule_G21's tactical-gyro rule (<= 0.2 deg/sqrt(h), <= 1 deg/h), so the configuration is G22t: G22 + rig
+  keys + rig_tactical_gyro_2026-11-09.yaml, as on GrandTour's STIM320.
+  Adapter check before selection is used: a 300-frame slice of boreas-2025-09-22-13-16 (the excluded autumn drive),
+  scored against its reference; it must track (ATE well under a metre over the slice) or the adapter is fixed first.
+
+Step 1, selection (no odometry, no reference): for each of the 11 winter drives, the zero-intensity share of
+  above-road returns at 2.5..30 m (p11_boreas_snow_route.py's measure), every 50th LiDAR file, median over the drive.
+    Snow drives: the two drives with the highest median, each only if its median is >= 20 % (phase A's snowfall
+      drive: 29 %; its clear drive: 4 %). If none reaches 20 %, phase C stops here: Boreas-RT's Suburbs route has no
+      heavy-snowfall drive by this measure.
+    Clear control: the winter drive with the lowest median (ties: the earliest).
+Step 2, runs: G22t on the (up to) three selected drives, frontend only, one run each, reference fetched after each
+  run (p11_boreas_run.sh conventions).
+Reading (fixed now, as phases A and B): a snowfall effect is named if a snow drive's KITTI translational error is
+  above 1.25 x the clear control's; otherwise "no snowfall effect visible on heavy-snowfall drive(s)". Reported
+  besides: ATE, rotational KITTI, Sim(3) scale, mean speed, the dark share, coverage and wall time. Not a claim about
+  the cause either way (speed, traffic and the snow on the ground differ between drives).
+
+Record
+  2026-12-01, adapter check (boreas-2025-09-22-13-16, files 2000-2299, G22t): ATE 0.025 m over 76 m, Sim(3) scale
+    0.9992, coverage 1.000. Passes.
+  2026-12-01, step 1 (p11_boreas_dark_share.py, every 50th file; dark_share_selection.csv). Median (95th percentile)
+    [share of sampled scans above 20 %]:
+      boreas-2024-12-03-10-24   6.9 % (25.2 %) [13 %]      boreas-2025-02-15-16-58   8.7 % (27.1 %) [15 %]
+      boreas-2024-12-03-12-54   6.9 % (25.9 %) [13 %]      boreas-2025-02-15-17-19  11.8 % (31.2 %) [25 %]
+      boreas-2024-12-05-14-25  11.1 % (23.7 %) [15 %]      boreas-2025-02-21-14-51   6.9 % (20.5 %) [ 6 %]
+      boreas-2025-01-08-10-59   6.4 % (25.4 %) [ 9 %]      boreas-2025-02-22-11-32   5.2 % (22.5 %) [ 6 %]
+      boreas-2025-01-08-11-22   7.7 % (23.7 %) [13 %]      boreas-2025-02-22-12-26   6.7 % (19.4 %) [ 4 %]
+      boreas-2025-01-08-12-28   7.7 % (26.3 %) [ 9 %]
+    No drive reaches 20 % (highest 11.8 %; Boreas phase A's snowfall drive 28.6 %, its clear drive 4.3 %, phase B's
+    "Snowing" drive 9.1 %). By the rule fixed above, phase C stops here: Boreas-RT's Suburbs route has no
+    heavy-snowfall drive by this measure, and no odometry is run. boreas-2025-02-15-16-58, listed as Snowing on the
+    dataset's page (phase A plan), is at 8.7 %: light snowfall at most.
+  Where this leaves the snowfall question: G22 has one heavy-snowfall drive (boreas-2021-01-26-11-22, 0.58 x its
+    clear drive) and several light ones, all without an effect. More heavy snowfall needs another dataset.

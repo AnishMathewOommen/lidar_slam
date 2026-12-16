@@ -142,34 +142,51 @@ export function objects(points, start, end, flags, link, minObject) {
 // answer given for points[start .. end): which lie within `link` of a kept cluster. The page judges
 // a scan's full point cloud but stores fewer of its points, so the objects come from the full scan.
 export function objectsAround(src, srcStart, flags, points, start, end, link, minObject) {
-  const dyn = [];
-  for (let k = 0; k < flags.length; k++) if (flags[k]) dyn.push(srcStart + k);
-  if (!dyn.length) return new Uint8Array(end - start);
-  const cell = (v) => Math.floor(v / link);
-  const keyOf = (cx, cy, cz) => `${cx},${cy},${cz}`;
+  return nearObjects(objectPoints(src, srcStart, flags, link, minObject), points, start, end, link);
+}
+
+const cellKey = (link, x, y, z) => `${Math.floor(x / link)},${Math.floor(y / link)},${Math.floor(z / link)}`;
+// Calls fn(k) for every point k of pts (x y z, the k listed in the grid's cells) within `link` of
+// (x, y, z), looking in the 27 cells around it.
+function eachNear(pts, grid, link, x, y, z, fn) {
+  const cx = Math.floor(x / link), cy = Math.floor(y / link), cz = Math.floor(z / link);
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
+    const l = grid.get(`${cx + a},${cy + b},${cz + c}`);
+    if (!l) continue;
+    for (const k of l) {
+      const dx = x - pts[k * 3], dy = y - pts[k * 3 + 1], dz = z - pts[k * 3 + 2];
+      if (dx * dx + dy * dy + dz * dz <= link * link) fn(k);
+    }
+  }
+}
+function gridOf(pts, link) {
   const grid = new Map();
-  dyn.forEach((i, k) => {
-    const key = keyOf(cell(src[i * 3]), cell(src[i * 3 + 1]), cell(src[i * 3 + 2]));
+  for (let k = 0; k < pts.length / 3; k++) {
+    const key = cellKey(link, pts[k * 3], pts[k * 3 + 1], pts[k * 3 + 2]);
     let list = grid.get(key);
     if (!list) grid.set(key, (list = []));
     list.push(k);
-  });
-  // The dynamic source points within `link` of (x, y, z), among those in `list` (the 27 cells around).
-  const eachNear = (x, y, z, list, fn) => {
-    const cx = cell(x), cy = cell(y), cz = cell(z);
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
-      const l = list.get(keyOf(cx + a, cy + b, cz + c));
-      if (!l) continue;
-      for (const k of l) {
-        const j = dyn[k];
-        const dx = x - src[j * 3], dy = y - src[j * 3 + 1], dz = z - src[j * 3 + 2];
-        if (dx * dx + dy * dy + dz * dz <= link * link) fn(k);
-      }
-    }
-  };
-  const label = new Int32Array(dyn.length).fill(-1);
+  }
+  return grid;
+}
+
+// The points (x y z, in the array type of src) of the objects among src[srcStart ..]: the dynamic
+// ones (flags) in clusters (single linkage within `link`) of at least `minObject`.
+export function objectPoints(src, srcStart, flags, link, minObject) {
+  let n = 0;
+  for (let k = 0; k < flags.length; k++) n += flags[k] ? 1 : 0;
+  const dyn = new src.constructor(n * 3);
+  for (let k = 0, d = 0; k < flags.length; k++) {
+    if (!flags[k]) continue;
+    const i = srcStart + k;
+    dyn[d * 3] = src[i * 3]; dyn[d * 3 + 1] = src[i * 3 + 1]; dyn[d * 3 + 2] = src[i * 3 + 2];
+    d++;
+  }
+  if (!n) return dyn;
+  const grid = gridOf(dyn, link);
+  const label = new Int32Array(n).fill(-1);
   const sizes = [];
-  for (let s = 0; s < dyn.length; s++) {
+  for (let s = 0; s < n; s++) {
     if (label[s] >= 0) continue;
     const id = sizes.length;
     const stack = [s];
@@ -178,24 +195,29 @@ export function objectsAround(src, srcStart, flags, points, start, end, link, mi
     while (stack.length) {
       const k = stack.pop();
       size++;
-      const j = dyn[k];
-      eachNear(src[j * 3], src[j * 3 + 1], src[j * 3 + 2], grid, (m) => { if (label[m] < 0) { label[m] = id; stack.push(m); } });
+      eachNear(dyn, grid, link, dyn[k * 3], dyn[k * 3 + 1], dyn[k * 3 + 2], (m) => { if (label[m] < 0) { label[m] = id; stack.push(m); } });
     }
     sizes.push(size);
   }
-  const kept = new Map();
-  dyn.forEach((i, k) => {
-    if (sizes[label[k]] < Math.max(1, minObject)) return;
-    const key = keyOf(cell(src[i * 3]), cell(src[i * 3 + 1]), cell(src[i * 3 + 2]));
-    let list = kept.get(key);
-    if (!list) kept.set(key, (list = []));
-    list.push(k);
-  });
+  let kept = 0;
+  for (let k = 0; k < n; k++) if (sizes[label[k]] >= Math.max(1, minObject)) kept++;
+  const out = new src.constructor(kept * 3);
+  for (let k = 0, o = 0; k < n; k++) {
+    if (sizes[label[k]] < Math.max(1, minObject)) continue;
+    out.set(dyn.subarray(k * 3, k * 3 + 3), o * 3);
+    o++;
+  }
+  return out;
+}
+
+// Flags for points[start .. end): 1 where a point lies within `link` of one of `objects` (x y z).
+export function nearObjects(objects, points, start, end, link) {
   const out = new Uint8Array(end - start);
-  if (!kept.size) return out;
+  if (!objects.length) return out;
+  const grid = gridOf(objects, link);
   for (let i = start; i < end; i++) {
     let hit = false;
-    eachNear(points[i * 3], points[i * 3 + 1], points[i * 3 + 2], kept, () => { hit = true; });
+    eachNear(objects, grid, link, points[i * 3], points[i * 3 + 1], points[i * 3 + 2], () => { hit = true; });
     if (hit) out[i - start] = 1;
   }
   return out;
@@ -236,14 +258,28 @@ export class VisibilityStream {
   judge(f, points, start, end) {
     const own = this.scans.get(f);
     if (!own) return new Uint8Array(end - start);
-    const neighbours = [];
-    for (let g = f - this.params.window; g <= f + this.params.window; g++) {
-      if (g !== f && this.scans.has(g)) neighbours.push(this.scans.get(g));
-    }
     const p = this.params;
-    if (!(p.objectLink > 0)) return judgePoints(points, start, end, own.toScan, neighbours, p);
-    const n = own.world.length / 3;
-    const flags = judgePoints(own.world, 0, n, own.toScan, neighbours, { ...p, objectLink: 0 });
-    return objectsAround(own.world, 0, flags, points, start, end, p.objectLink, p.minObject);
+    if (!(p.objectLink > 0)) return judgePoints(points, start, end, own.toScan, this.neighbours(f), p);
+    return nearObjects(this.objects(f), points, start, end, p.objectLink);
+  }
+
+  // The scans within `window` of scan f, f itself left out.
+  neighbours(f) {
+    const out = [];
+    for (let g = f - this.params.window; g <= f + this.params.window; g++) {
+      if (g !== f && this.scans.has(g)) out.push(this.scans.get(g));
+    }
+    return out;
+  }
+
+  // The points (x y z in the map frame) of the moving objects in scan f's full point cloud (params
+  // with objectLink > 0): judge() marks the page's points within objectLink of them. The page's
+  // dynamic_worker.js sends these, so the page can mark its points wherever they have moved to.
+  objects(f) {
+    const own = this.scans.get(f);
+    if (!own) return new Float32Array(0);
+    const p = this.params;
+    const flags = judgePoints(own.world, 0, own.world.length / 3, own.toScan, this.neighbours(f), { ...p, objectLink: 0 });
+    return objectPoints(own.world, 0, flags, p.objectLink, p.minObject);
   }
 }

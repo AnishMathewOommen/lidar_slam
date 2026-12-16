@@ -3785,3 +3785,113 @@ percentile) where the file has finite values, and seven sessions have none. The 
 most 4), so no comparison was made. Whether the 0.4 m floor is the ground truth's or the store's
 cannot be told from NCLT's own sensors: its RTK GPS is a metre-level reference, coarser than the
 floor it would have to resolve.
+
+### A height offset for updates that overlap the store briefly (preregistered 2026-12-07, before the runs)
+
+At the second site, Bodleian 02 anchored 27 s before its end, overlapped the store at 15 submaps
+(the tilt and height-profile fits need 20) and went in 0.43 m above the store (median height
+difference). Bodleian has no ground truth for its first session, so how far off it is cannot be
+measured. Candidate: when an anchored update has 10-19 compared submaps, shift it by minus their
+median height difference (a constant offset only). It came from Bodleian, so it is checked on
+other Oxford Spires sites, with ground truth for the first session and the updates, not used by
+the live store before:
+
+- **Keble College:** 2024-03-12-keble-college-02 starts the store, then 03, 04, 05.
+- **Observatory Quarter:** 2024-03-13-observatory-quarter-01, then 02 (02 was the converter's
+  smoke run).
+- **Blenheim Palace:** 2024-03-14-blenheim-palace-01, then 02, 05.
+
+Runs: `oxford/short_overlap_chain.sh`, as `oxford_chain.sh` (every second point, `live` defaults,
+updates with `--relocalize-anywhere --detect-changes`) with the repository's modules
+(`with_module.py`). Scoring: `oxford/short_overlap_eval.py` — `spires_ape.collect`, one rigid
+transform from the store frame to the ground truth fitted on each site's first session only, and
+each update's horizontal and vertical RMSE; for an update in the band (10-19 compared submaps, no
+height fit applied), its vertical RMSE again after the shift by minus its median height
+difference (`store_height_check.median_dz_m`).
+
+- **Rule:** the offset **helps** when (a) at least 2 updates fall in the band; (b) their median
+  vertical RMSE after the shift is at least 20% below before; (c) none of them rises by more than
+  0.05 m. With fewer than 2 in the band the check does not decide. Anything else does not hold.
+  Every update's numbers are reported whatever the result.
+
+**Result (2026-12-07): does not decide — no update fell in the band.** `oxford/short_overlap/`.
+All eight updates ran; seven anchored and were committed, and the first sessions fit their ground
+truth within 0.05 m horizontally and 0.03 m vertically (the store-to-truth transform). Compared
+submaps: Keble 03 38, 05 154; Observatory 02 88; Blenheim 02 16, 05 64. Blenheim 02 is the only
+one with 10-19, but its tilt fit had already run (on exactly 20 submaps before its outlier trim),
+so it is not in the band as defined. Keble 04 never anchored; it was kept in its own frame (21.98 m
+horizontal RMSE against the site's truth), and `store export` then stops ("sessions mapped in their
+own frames; pass stack_sessions=True").
+
+| Update | compared | horizontal | vertical |
+|---|---|---|---|
+| Keble 03 | 38 | 0.051 m | 0.138 m |
+| Keble 05 | 154 | 0.037 m | 0.095 m |
+| Observatory 02 | 88 | 0.051 m | 0.250 m |
+| Blenheim 02 | 16 (20 for the tilt) | 0.305 m | 1.572 m |
+| Blenheim 05 | 64 | 0.231 m | 0.946 m |
+
+**Diagnostic (after the result, not preregistered): the height corrections themselves.**
+`oxford/short_overlap_uncorrected.py` scores each update at its anchor transform before the tilt
+and the height profile (`store_from_session_uncorrected`, without `store_submap_poses.npy`).
+Vertical RMSE without -> with the corrections: Keble 03 0.065 -> 0.138 m, Keble 05 0.205 ->
+0.095 m, Observatory 02 0.302 -> 0.250 m, Blenheim 02 **0.158 -> 1.572 m**, Blenheim 05 1.536 ->
+0.946 m. Blenheim 02's tilt was fitted on 20 submaps and turned the session by 3.25° in roll; over
+the rest of the session, away from the overlap, that put it a metre and a half off. With a short
+overlap the tilt fit can do much more harm than the offset it removes; the 20-submap minimum does
+not prevent it. This was found on these data, so any guard (a larger minimum, a bound on the
+angle, or an offset only for short overlaps) needs a check on data not used here.
+
+### Only a height offset when the overlap is short (preregistered 2026-12-07, before the runs)
+
+From the diagnostic above: a tilt fitted on a short overlap can put a session far off (Blenheim
+02, 20 submaps, 3.25° roll, 0.16 -> 1.57 m vertical), while on long overlaps the corrections helped
+(64-154 submaps). Candidate guard: with fewer than **50** compared submaps (at the anchor transform,
+before any correction), fit no tilt and no height profile; shift the session by minus the median
+height difference only (from 10 compared submaps; fewer: nothing). With 50 or more, the current
+corrections stay. The 50 and the guard came from the five updates above, so it is checked on site
+chains not run before: **Christ Church** 02 -> 03 -> 05 (2024-03-18-christ-church-02, 03,
+2024-03-20-christ-church-05), **Keble** 03 -> 02 -> 05, **Blenheim** 05 -> 01 -> 02,
+**Observatory** 02 -> 01 — every session with ground truth, the first of each chain as the
+reference. The Keble, Blenheim and Observatory sequences were seen in the diagnostic in other
+orders; Christ Church's heights were not.
+
+- **Runs:** `short_overlap_chain.sh` with the sites `christ_church2`, `keble2`, `blenheim2`,
+  `observatory2` (as before; the current corrections run, unchanged).
+- **Scoring** (`oxford/guard_eval.py`): the store-to-truth transform fitted on each chain's first
+  session; for each update, its positions at the anchor transform (`store_from_session_uncorrected`,
+  without `store_submap_poses.npy`) compared with the stored sessions as committed before it
+  (`height_check.height_differences`): the number compared and their median. The guard's variant
+  is computed offline from these; the current variant is the session as committed.
+- **Rule:** the guard **helps** when, over the updates with 10-49 compared submaps, (a) there are
+  at least 2; (b) their median vertical RMSE with the guard is at least 20% below the current one;
+  (c) none rises by more than 0.05 m. Fewer than 2: the check does not decide. Anything else does
+  not hold. Every update is reported.
+
+**Result (2026-12-07): holds.** `oxford/guard/guard.json`. All seven updates anchored and were
+committed. (A first scoring skipped Blenheim 01: with 18 compared submaps no correction had run,
+so the store has no `store_from_session_uncorrected`; the anchor transform is then the committed
+one, and the scorer was fixed to use it. Nothing else changed.) Three updates have 10-49 compared
+submaps at the anchor transform:
+
+| Update | compared | vertical, current | vertical, guard |
+|---|---|---|---|
+| Christ Church 03 | 42 | 0.127 m | 0.058 m |
+| Keble 02 | 32 | 0.674 m | 0.126 m |
+| Blenheim 01 | 18 | 0.031 m | 0.025 m |
+
+(a) 3 in the band; (b) median 0.127 -> 0.058 m (−54%); (c) none rises (largest change −0.006 m).
+The other four (85-156 compared) keep the current corrections: Christ Church 05 0.242 m, Keble 05
+0.393 m, Blenheim 02 0.148 m, Observatory 01 0.211 m vertical. Horizontal RMSE of all seven:
+0.03-0.12 m. So on chains not run before, replacing the tilt and profile by a constant offset
+below 50 compared submaps lowered the vertical error where it applied and raised it nowhere. The
+guard is not in `live` yet; the threshold of 50 came from the earlier diagnostic and was not
+varied.
+
+**In `live` (2026-12-10).** `height_check.correct` now fits through `fit_correction`: at least
+SHORT_OVERLAP (50) compared submaps, the tilt as before; MIN_OFFSET (10) to 49, a height offset
+only (minus their median height difference; `store_tilt_correction.offset_only`); fewer, nothing.
+`height_check.profile` fits no profile below 50 (`store_height_profile.short_overlap`). Updates
+with 50 or more compared submaps are corrected as before; in NCLT store E every update with a
+recorded tilt fit compared 177-393 submaps (0001 has no record), so it would not change there; it
+was not re-run.

@@ -3,8 +3,31 @@
 // checked by the browser doctor (bag_doctor.js). Streams poses and map points to the page, and,
 // with loop closure on, every output frame to the graph_based_slam backend, which runs in parallel
 // in backend_worker.js (over the MessagePort the page passes in). Nothing leaves the device.
-/* global importScripts, createSlamModule, Rosbag2, BagDoctor, fzstd */
-importScripts('slam_web.js', 'ros1_bag.js', 'rosbag2_reader.js', 'sensor_presets.js', 'bag_doctor.js');
+//
+// When the page is cross-origin isolated (coi-sw.js), the worker loads the multi-threaded build
+// (slam_web_mt.js, build_wasm.sh --threads: RKO-LIO's loops on a thread pool, with the same poses
+// and points as the single-threaded one) if the site has it; the page learns which from
+// { type: 'odometry-info', threads } on start.
+/* global importScripts, createSlamModule, Rosbag2, BagDoctor, ScanMerge, fzstd */
+let threads = 1;
+if (self.crossOriginIsolated === true && typeof SharedArrayBuffer === 'function') {
+  try {
+    importScripts('slam_web_mt.js');
+    threads = Math.max(1, Math.min(8, navigator.hardwareConcurrency || 1));
+  } catch (err) {
+    threads = 1;
+  }
+}
+if (threads === 1) importScripts('slam_web.js');
+importScripts('ros1_bag.js', 'rosbag2_reader.js', 'sensor_presets.js', 'bag_doctor.js', 'scan_merge.js');
+
+// Views of the module's memory. Taken afresh each time: in the multi-threaded build another thread
+// can grow the (shared) memory, which leaves the module's own HEAP* views short.
+const heap = (M, Type) => new Type(M.wasmMemory ? M.wasmMemory.buffer : M.HEAPU8.buffer);
+// The threaded build's own workers load the module script again; in a worker the module cannot
+// tell its URL itself.
+const slamModule = () => createSlamModule(threads > 1
+  ? { mainScriptUrlOrBlob: new URL('slam_web_mt.js', self.location.href).href } : {});
 
 // How many frames the odometry may run ahead of the backend (bounds the frames queued in memory),
 // and how they travel: in batches, since every message costs the receiving worker a few ms.
@@ -175,6 +198,8 @@ function* bagEvents(lidarId, imuId, keepEvery, gnssId) {
   const lidar = bag.reader.topics.find((t) => t.id === lidarId);
   yield { kind: 'header', nScans: lidar && lidar.count ? lidar.count : 0 };
   const ids = gnssId !== undefined && gnssId !== null ? [lidarId, imuId, gnssId] : [lidarId, imuId];
+  // Fast scans (50, 100 Hz) joined into 0.1 s ones (scan_merge.js); 10 Hz sweeps pass as they are.
+  const merger = ScanMerge.merger(0.1);
   for (const m of bag.reader.messages(ids)) {
     if (m.topicId === gnssId) {
       const f = Rosbag2.decodeNavSatFix(m.data, m.encoding);
@@ -208,11 +233,12 @@ function* bagEvents(lidarId, imuId, keepEvery, gnssId) {
       }
       data = data.subarray(0, width * step);
     }
-    yield {
+    yield* merger.push({
       kind: 'cloud', sec: c.sec, nsec: c.nsec, n: width, width, height: 1, pointStep: step, data,
       fieldsJson: JSON.stringify(c.fields),
-    };
+    });
   }
+  yield* merger.flush();
 }
 
 async function fetchClip(url) {
@@ -284,7 +310,7 @@ async function run(msg) {
   const fromBag = msg.source === 'bag';
   if (fromBag && !bag) throw new Error('no rosbag2 is open');
   const [M, buffer, paramsText] = await Promise.all([
-    createSlamModule(), fromBag ? null : fetchClip(msg.clipUrl),
+    slamModule(), fromBag ? null : fetchClip(msg.clipUrl),
     msg.params || fetch(msg.paramsUrl).then((r) => r.text())]);
   // Velodyne packets: as lidarslam's odometry does, per-point times count from the scan stamp
   // (lidar_timestamps.force_relative) unless the parameters say otherwise, and the velodyne.*
@@ -295,6 +321,7 @@ async function run(msg) {
   if (velodyneInput && !('lidar_timestamps.force_relative' in values) && !('lidar_timestamps.force_absolute' in values)) {
     values['lidar_timestamps.force_relative'] = true;
   }
+  self.postMessage({ type: 'odometry-info', threads });
   if (!M.ccall('slam_create', 'number', ['string'], [JSON.stringify(values)])) throw new Error('slam_create failed');
   let velodyneReady = false;
   let packetsCap = 0;
@@ -371,8 +398,12 @@ async function run(msg) {
       continue;
     }
     if (ev.kind === 'imu') {
-      M.HEAPF64.set(ev.values, imuPtr / 8);
+      // Timed too: the driver registers a scan once the IMU samples after it are in, so most of
+      // the odometry's work runs in this call.
+      const t0 = performance.now();
+      heap(M, Float64Array).set(ev.values, imuPtr / 8);
       M._slam_add_imu(ev.sec, ev.nsec, imuPtr);
+      computeMs += performance.now() - t0;
       // A scan's output can come with the IMU samples after it (the driver waits for them).
       if (M._slam_output_count() > 0) takeOutputs(0, lastStamp);
       continue;
@@ -394,7 +425,7 @@ async function run(msg) {
         packetsPtr = M._malloc(packetsCap);
       }
       const t0 = performance.now();
-      M.HEAPU8.set(ev.packets, packetsPtr);
+      heap(M, Uint8Array).set(ev.packets, packetsPtr);
       const points = M._velodyne_decode(ev.sec, ev.nsec, ev.count, packetsPtr);
       const ok = points >= 0 && M.ccall('slam_add_cloud', 'number',
         ['number', 'number', 'number', 'number', 'number', 'number', 'number', 'string'],
@@ -415,7 +446,7 @@ async function run(msg) {
         dataPtr = M._malloc(dataCap);
       }
       const t0 = performance.now();
-      M.HEAPU8.set(ev.data, dataPtr);
+      heap(M, Uint8Array).set(ev.data, dataPtr);
       const ok = M.ccall('slam_add_cloud', 'number',
         ['number', 'number', 'number', 'number', 'number', 'number', 'number', 'string'],
         [ev.sec, ev.nsec, ev.width, ev.height, ev.pointStep, dataPtr, ev.data.length, ev.fieldsJson]);
@@ -423,7 +454,7 @@ async function run(msg) {
         throw Object.assign(new Error('the odometry could not use a point cloud (see the browser console)'), { code: 'bad_cloud' });
       }
       computeMs += performance.now() - t0;
-      scan += 1;
+      scan += ev.parts || 1;
       lastStamp = stamp;
       takeOutputs(n, stamp);
       continue;
@@ -435,8 +466,8 @@ async function run(msg) {
       dtPtr = M._malloc(n * 2);
     }
     const t0 = performance.now();
-    M.HEAPU8.set(new Uint8Array(ev.xyz.buffer, 0, n * 6), xyzPtr);
-    M.HEAPU8.set(new Uint8Array(ev.dt.buffer, 0, n * 2), dtPtr);
+    heap(M, Uint8Array).set(new Uint8Array(ev.xyz.buffer, 0, n * 6), xyzPtr);
+    heap(M, Uint8Array).set(new Uint8Array(ev.dt.buffer, 0, n * 2), dtPtr);
     M._slam_add_scan(ev.sec, ev.nsec, n, xyzPtr, dtPtr);
     computeMs += performance.now() - t0;
     scan += 1;
@@ -463,16 +494,16 @@ async function run(msg) {
     let p = 0;
     for (let i = 0; i < count; i++) {
       const outPose = M._slam_output_pose(i) / 8;
-      poses.set(M.HEAPF64.subarray(outPose, outPose + 8), i * 8);
+      poses.set(heap(M, Float64Array).subarray(outPose, outPose + 8), i * 8);
       const d = M._slam_output_diagnostics(i) / 8;
-      diagnostics.set(M.HEAPF64.subarray(d, d + 2), i * 2);
+      diagnostics.set(heap(M, Float64Array).subarray(d, d + 2), i * 2);
       const m = M._slam_output_point_count(i);
       const src = M._slam_output_points(i) / 4;
-      points.set(M.HEAPF32.subarray(src, src + m * 3), p);
+      points.set(heap(M, Float32Array).subarray(src, src + m * 3), p);
       p += m * 3;
       pointCounts[i] = m;
       if (backend) {
-        const frame = M.HEAPF32.slice(src, src + m * 3);
+        const frame = heap(M, Float32Array).slice(src, src + m * 3);
         const pose = poses.slice(i * 8 + 1, i * 8 + 8);
         if (!batch.length) batchStart = performance.now();
         batch.push({ time: poses[i * 8], pose, points: frame });

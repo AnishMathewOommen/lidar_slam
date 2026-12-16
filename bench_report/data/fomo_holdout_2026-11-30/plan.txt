@@ -1,0 +1,50 @@
+FoMo reserved-deployment holdout: G22 vs G25a, preregistered 2026-11-30 before any byte of these drives is read
+(the bucket's folder names under data/2024-11-21/, data/2025-01-29/ and data/2025-06-26/ were listed with
+delimiter=/ to find the red drives; no file in them, gt.txt included, has been fetched).
+
+Why
+  screen_g25 (bench_report/data/phase1_global/screen_g25/plan.txt) selected G25a (tau 0.10) by its preregistered rule:
+  against G22, MapsHD 0.927, exp04 0.951, Odyssey 0.932, FoMo red development 0.917 (geometric means of ATE ratios).
+  tau was selected on those sequences, so its forest gain needs data it was not selected on. FoMo's authors keep
+  2024-11-21, 2025-01-29 and 2025-06-26 for evaluation (fomo_dev_2026-11-28/plan.txt addendum 1); they span early
+  winter, deep winter and early summer.
+
+Drives (red route, the route developed on; one per reserved deployment)
+  red_2024-11-21   2024-11-21/red_2024-11-21-10-34
+  red_2025-01-29   2025-01-29/red_2025-01-30-09-58
+  red_2025-06-26   2025-06-26/red_2025-06-26-10-31
+  The other routes of these deployments stay unread.
+
+Runs (fixed now; same harness as screen_g25, no change to code or parameters after this file is pushed)
+  Conversion: p10_fomo_stream_to_ros2.py DRIVE bag --rig-yaml rig_NAME.yaml (robosense, vectornav; defaults), as
+    for the development drives.
+  G22:  SKIP_BACKEND=1 p10_fomo_run.sh NAME DRIVE
+  G25a: SKIP_BACKEND=1 p10_fomo_run.sh NAME DRIVE bench_report/data/phase1_global/rko_lio_candidate_G25a_2026-11-28.yaml
+  pip package lidarslam 0.13.0 of this branch + screen_g25/rko_lio_keypoint_observability.patch. One run each
+  (the pip path is byte-deterministic: equal md5 across reruns in screen_g24/g25). gt.txt is fetched by the run
+  script after the odometry is written.
+  Score: p10_fomo_score.py front/odometry_tum.txt gt.txt --cov gt_covariance.csv (dense ATE, SE(3); Sim(3) scale
+  reported for information), as in fomo_dev results section 7.
+
+Decision (fixed now)
+  G25a holds on the holdout if the geometric mean of G25a/G22 ATE over the three drives is < 1 and no drive is above
+  1.05. Otherwise the forest gain seen in development is not confirmed and G22 stays. Either outcome is reported;
+  adoption into G remains the maintainer's decision. If a drive cannot be fetched, converted or scored, the holdout
+  is incomplete and no verdict is written (no substitute drive).
+  Reported, not part of the rule: per-drive ratio, Sim(3) scale, fraction of scans refined (obslog.txt), wall time,
+  peak RSS.
+
+Record
+  Each step is appended here before it is run; results after it.
+  2026-11-30, run as fixed above (/home/user/fomo_holdout.sh; runs.csv: drive, run, odometry md5, peak RSS kB, wall s).
+    Dense ATE m (SE(3)) / Sim(3) scale:
+                     G22              G25a             G25a/G22
+      red_2024-11-21 0.06040/0.99904  0.05477/0.99917  0.907
+      red_2025-01-29 0.12536/0.99903  0.12205/0.99913  0.974
+      red_2025-06-26 0.06339/0.99908  0.05811/0.99924  0.917
+    Geometric mean 0.932 (< 1), largest ratio 0.974 (<= 1.05): G25a holds on the holdout by the rule above.
+    Reported, not part of the rule: G25a refined 100.0 / 100.0 / 99.9 % of the scans, so in this forest it behaves
+    as G24 (the 1.5 keypoint voxel everywhere); the gate matters only on the open-road and tunnel scenes of the
+    screen. Sim(3) scale moves toward 1 on all three (+0.0001 to +0.00016), as G24 did in development. Wall time
+    +19 to +34 % (frontend only, this VM). Adoption into G is the maintainer's decision; the open-road loss seen on
+    the Odyssey Beltways (7-9 %) is unchanged and is the trade-off to weigh.

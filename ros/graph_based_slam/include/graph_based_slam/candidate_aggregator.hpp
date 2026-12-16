@@ -272,8 +272,10 @@ inline void collectScanContextCandidate(
         }
         continue;
       }
+      // The latest submap's heading relative to the candidate's: the latest's azimuth theta is
+      // the candidate's theta + yaw_shift sectors (ScanContext::distanceWithAlignment).
       double sc_yaw_rad =
-        -static_cast<double>(sc_match.yaw_shift) * 2.0 * M_PI / ScanContext::NUM_SECTORS;
+        static_cast<double>(sc_match.yaw_shift) * 2.0 * M_PI / ScanContext::NUM_SECTORS;
       while (sc_yaw_rad > M_PI) {
         sc_yaw_rad -= 2.0 * M_PI;
       }

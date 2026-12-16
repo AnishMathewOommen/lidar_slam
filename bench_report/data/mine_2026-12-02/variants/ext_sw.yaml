@@ -1,0 +1,4 @@
+# IMU-LiDAR extrinsic from 003_With_software_tools.txt (6. 3d_lidar-imu, q [w x y z], t), read as T_lidar_imu
+/**:
+  ros__parameters:
+    extrinsic_imu2base_quat_xyzw_xyz: [-0.032330, 0.006145, 0.035420, 0.998831, -0.268100, -0.379700, 0.031000]

@@ -1,0 +1,6 @@
+# Pohang front Ouster: point time t counts from the file's stamp (0..0.1 s); a scan whose first column has no return
+# starts later than 1 ms after the stamp, which the driver's automatic check refuses, so the case is forced (plan.txt).
+/**:
+  ros__parameters:
+    lidar_timestamps.force_relative: true
+    lidar_timestamps.force_absolute: false

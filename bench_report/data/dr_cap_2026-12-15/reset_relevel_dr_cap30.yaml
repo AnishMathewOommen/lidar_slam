@@ -1,0 +1,7 @@
+# reset_relevel_dr.yaml plus dead_reckon_max_sec 30 (rko_lio, dead_reckon_max_sec)
+/**:
+  ros__parameters:
+    reset_on_registration_failure: true
+    relevel_on_reset: true
+    dead_reckon_dropped_scans: true
+    dead_reckon_max_sec: 30.0

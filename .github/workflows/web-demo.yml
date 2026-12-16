@@ -23,7 +23,7 @@ jobs:
   wasm:
     name: WebAssembly builds match the native trajectories
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -56,6 +56,7 @@ jobs:
           node web/georef_check.mjs "${RUNNER_TEMP}/bags/test_gnss" web/demo_reference.tum "${RUNNER_TEMP}/georef"
           python3 web/georef_verify.py "${RUNNER_TEMP}/georef" --tiles "${RUNNER_TEMP}/tiles"
           node web/i18n_check.mjs
+          node web/scan_merge_check.mjs
           python3 web/guide_check.py
           node web/report_check.mjs
           node web/report_pdf_check.mjs
@@ -64,6 +65,21 @@ jobs:
           node web/lod_check.mjs
           node web/map_edit_check.mjs
           node web/dynamic_points_check.mjs
+          node web/site_plan_check.mjs
+          node web/ifc_check.mjs
+          node web/floors_check.mjs
+          node web/noise_filter_check.mjs
+          node web/sections_check.mjs
+          node web/terrain_check.mjs
+          node web/volume_check.mjs
+          node web/map_diff_check.mjs
+          node web/design_check.mjs
+          node web/classify_check.mjs
+          node web/gcp_check.mjs
+          node web/poles_check.mjs
+          node web/tree_structure_check.mjs
+          node web/segments_check.mjs
+          node web/project_check.mjs
           node web/voxel_thin_check.mjs
           node web/bag_formats_check.js "${RUNNER_TEMP}/bags"
           node web/rosbag2_reader_check.js "${RUNNER_TEMP}/bags/test_velodyne" --iterate \
@@ -80,6 +96,7 @@ jobs:
         shell: bash
         run: |
           web/build_wasm.sh --include-dir "${RUNNER_TEMP}/wasm-include" --out-dir "${RUNNER_TEMP}/wasm-web"
+          web/build_wasm.sh --include-dir "${RUNNER_TEMP}/wasm-include" --out-dir "${RUNNER_TEMP}/wasm-web" --threads
           web/build_wasm_backend.sh --include-dir "${RUNNER_TEMP}/wasm-include" --out-dir "${RUNNER_TEMP}/wasm-web"
           web/build_wasm_backend.sh --include-dir "${RUNNER_TEMP}/wasm-include" --out-dir "${RUNNER_TEMP}/wasm-web" --threads
 
@@ -97,16 +114,20 @@ jobs:
             --backend-params docs/demo/backend_params.json \
             --backend-out "${RUNNER_TEMP}/wasm_submaps.tum" \
             --backend-reference web/demo_backend_reference.tum
-          # The multi-threaded backend (cross-origin isolated pages) gives the same submaps.
+          # The multi-threaded odometry and backend (cross-origin isolated pages) give the same
+          # poses, byte for byte, and the same submaps.
+          web/build_wasm.sh --include-dir "${RUNNER_TEMP}/wasm-include" \
+            --out-dir "${RUNNER_TEMP}/wasm-node" --target node --threads
           web/build_wasm_backend.sh --include-dir "${RUNNER_TEMP}/wasm-include" \
             --out-dir "${RUNNER_TEMP}/wasm-node" --target node --threads
-          node web/replay_node.js "${RUNNER_TEMP}/wasm-node/slam_web_node.js" \
+          node web/replay_node.js "${RUNNER_TEMP}/wasm-node/slam_web_mt_node.js" \
             docs/demo/clip_mid360_60s.lswc2.gz docs/demo/params.json \
             "${RUNNER_TEMP}/wasm_mt.tum" --reference web/demo_reference.tum \
             --backend "${RUNNER_TEMP}/wasm-node/slam_backend_mt_node.js" \
             --backend-params docs/demo/backend_params.json \
             --backend-out "${RUNNER_TEMP}/wasm_mt_submaps.tum" \
             --backend-reference web/demo_backend_reference.tum
+          cmp "${RUNNER_TEMP}/wasm.tum" "${RUNNER_TEMP}/wasm_mt.tum"
           node web/run_diagnostics_check.js "${RUNNER_TEMP}/wasm-node/slam_web_node.js" docs/demo/params.json \
             "${RUNNER_TEMP}/bags" --clip docs/demo/clip_mid360_60s.lswc2.gz
 
@@ -144,3 +165,22 @@ jobs:
             -I"${RUNNER_TEMP}/wasm-include" web/map_quality_web.cpp -o "${RUNNER_TEMP}/quality_native"
           "${RUNNER_TEMP}/quality_native" "${RUNNER_TEMP}/quality/points.f32" 0.1 > "${RUNNER_TEMP}/quality/native.yaml"
           diff "${RUNNER_TEMP}/quality/report.yaml" "${RUNNER_TEMP}/quality/native.yaml"
+
+      - name: The page end to end in Chromium (each tab used, its files read back)
+        shell: bash
+        run: |
+          SITE="${RUNNER_TEMP}/site"
+          mkdir -p "${SITE}"
+          cp docs/demo/* "${SITE}/"
+          cp "${RUNNER_TEMP}/wasm-web"/*.js "${RUNNER_TEMP}/wasm-web"/*.wasm "${SITE}/"
+          npm install --prefix "${RUNNER_TEMP}/pw" --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
+          "${RUNNER_TEMP}/pw/node_modules/.bin/playwright" install --with-deps chromium
+          PLAYWRIGHT_DIR="${RUNNER_TEMP}/pw" node web/studio_e2e.mjs "${SITE}" --out "${RUNNER_TEMP}/studio_e2e"
+
+      - name: Keep the end-to-end files and screenshots when it fails
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: studio-e2e
+          path: ${{ runner.temp }}/studio_e2e
+          if-no-files-found: ignore

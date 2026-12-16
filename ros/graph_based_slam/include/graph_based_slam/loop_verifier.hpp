@@ -71,6 +71,11 @@ struct LoopCandidate
   // initial guess instead of the pose-derived guess when source matches.
   Eigen::Matrix4f relative_transform {Eigen::Matrix4f::Identity()};
   bool has_relative_transform {false};
+  // A DISTANCE candidate that registers from its ScanContext yaw in the
+  // submap-local frames (LoopSearchConfig::scan_context_yaw_for_distance_candidates)
+  // and is gated like a descriptor candidate; its clouds stay the distance
+  // search's.
+  bool descriptor_guess {false};
 };
 
 struct LoopCandidateResult

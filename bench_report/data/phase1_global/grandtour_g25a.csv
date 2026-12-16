@@ -1,0 +1,16 @@
+ls,G22t,arc-3,0b6b3a17,187420,45.820296246,reference points 3654 of 3654, path 196.9 m, ATE rmse 0.2687 m, median 0.0241, max 16.1499, without 1 reference spikes 0.0275
+ls,G22t,arc-4,815d26f3,126816,23.773595410,reference points 1514 of 1514, path 43.8 m, ATE rmse 0.0208 m, median 0.0165, max 0.0628, without 0 reference spikes 0.0208
+ls,G22t,arc-6,efc0aa35,97676,15.899450275,reference points 3171 of 3173, path 97.0 m, ATE rmse 0.0174 m, median 0.0155, max 0.0466, without 0 reference spikes 0.0174
+ls,G22t,con-1,0015a067,171544,32.779018474,reference points 5898 of 5898, path 242.8 m, ATE rmse 0.0817 m, median 0.0547, max 0.2571, without 1 reference spikes 0.0817
+ls,G22t,eig-2,5489fd8e,172136,25.337864998,reference points 3903 of 3903, path 166.9 m, ATE rmse 0.0386 m, median 0.0339, max 0.1056, without 0 reference spikes 0.0386
+ls,G22t,heap-1,32b716af,168032,35.479643979,reference points 4597 of 4598, path 154.0 m, ATE rmse 0.0458 m, median 0.0370, max 0.1207, without 0 reference spikes 0.0458
+ls,G22t,snow-3,b7e68a9a,112696,23.124559766,reference points 4612 of 4694, path 141.2 m, ATE rmse 0.0259 m, median 0.0222, max 0.0842, without 0 reference spikes 0.0259
+ls,G22t,spx-1,a1aac93e,109436,16.266484474,reference points 4197 of 4197, path 139.4 m, ATE rmse 0.0438 m, median 0.0343, max 0.1414, without 0 reference spikes 0.0438
+ls,G25at,arc-3,bf7b9511,188336,58.138270091,reference points 3654 of 3654, path 196.9 m, ATE rmse 0.2688 m, median 0.0273, max 16.1382, without 1 reference spikes 0.0309
+ls,G25at,arc-4,3ac56df9,128968,28.880989361,reference points 1514 of 1514, path 43.8 m, ATE rmse 0.0167 m, median 0.0139, max 0.0462, without 0 reference spikes 0.0167
+ls,G25at,arc-6,51a801f5,102156,18.793613362,reference points 3171 of 3173, path 97.0 m, ATE rmse 0.0155 m, median 0.0139, max 0.0375, without 0 reference spikes 0.0155
+ls,G25at,con-1,35d152c3,174592,45.627973329,reference points 5898 of 5898, path 242.8 m, ATE rmse 0.0853 m, median 0.0575, max 0.2641, without 1 reference spikes 0.0853
+ls,G25at,eig-2,085e3dd8,169516,31.392198627,reference points 3903 of 3903, path 166.9 m, ATE rmse 0.0353 m, median 0.0312, max 0.1081, without 0 reference spikes 0.0353
+ls,G25at,heap-1,ef112c31,165588,35.428738572,reference points 4597 of 4598, path 154.0 m, ATE rmse 0.0459 m, median 0.0370, max 0.1232, without 0 reference spikes 0.0459
+ls,G25at,snow-3,7d0d9ff4,110268,30.361785401,reference points 4612 of 4694, path 141.2 m, ATE rmse 0.0255 m, median 0.0214, max 0.0781, without 0 reference spikes 0.0255
+ls,G25at,spx-1,b1c907b6,111196,18.377053111,reference points 4197 of 4197, path 139.4 m, ATE rmse 0.0379 m, median 0.0311, max 0.1338, without 0 reference spikes 0.0379
