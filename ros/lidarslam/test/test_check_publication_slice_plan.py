@@ -34,8 +34,8 @@ import copy
 import importlib.util
 import json
 import os
-import re
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -384,7 +384,8 @@ def test_source_quickstart_verification_is_self_contained_and_read_only():
 
 
 def _in_current_layout(command):
-    """Point a recorded verification command at the ROS 2 packages under ros/.
+    """
+    Point a recorded verification command at the ROS 2 packages under ros/.
 
     The plan records the commands as they ran before the core-first layout moved the
     packages; running one against the current tree needs the current paths.
