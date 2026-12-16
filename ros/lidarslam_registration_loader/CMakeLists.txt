@@ -60,7 +60,7 @@ if(LIDARSLAM_BUILD_REGISTRATION_STRESS)
   file(SHA256 "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/registration_plugin_session_stress.cpp"
     LIDARSLAM_REGISTRATION_STRESS_SOURCE_SHA256)
   add_executable(registration_plugin_session_stress
-    ../tools/registration_plugin_session_stress.cpp)
+    ../../tools/registration_plugin_session_stress.cpp)
   # The installed public interface remains C++14.  This executable links the
   # C++17 ROS/pluginlib shell only as an implementation library.
   target_compile_features(registration_plugin_session_stress PRIVATE cxx_std_14)

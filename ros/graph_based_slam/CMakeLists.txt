@@ -607,7 +607,7 @@ if(BUILD_TESTING)
   )
   if(TARGET test_degeneracy_aware_solve)
     target_include_directories(
-      test_degeneracy_aware_solve PRIVATE include ../Thirdparty/rko_lio ${EIGEN3_INCLUDE_DIR}
+      test_degeneracy_aware_solve PRIVATE include ../../Thirdparty/rko_lio ${EIGEN3_INCLUDE_DIR}
     )
   endif()
   ament_add_gtest(
@@ -625,7 +625,7 @@ if(BUILD_TESTING)
   )
   if(TARGET test_rko_multiscan_observability)
     target_include_directories(
-      test_rko_multiscan_observability PRIVATE ../Thirdparty/rko_lio ${EIGEN3_INCLUDE_DIR}
+      test_rko_multiscan_observability PRIVATE ../../Thirdparty/rko_lio ${EIGEN3_INCLUDE_DIR}
     )
   endif()
   ament_add_gtest(
@@ -634,7 +634,7 @@ if(BUILD_TESTING)
   )
   if(TARGET test_selective_visual_fusion)
     target_include_directories(
-      test_selective_visual_fusion PRIVATE ../Thirdparty/rko_lio ${EIGEN3_INCLUDE_DIR}
+      test_selective_visual_fusion PRIVATE ../../Thirdparty/rko_lio ${EIGEN3_INCLUDE_DIR}
     )
   endif()
   ament_add_gtest(
@@ -643,7 +643,7 @@ if(BUILD_TESTING)
   )
   if(TARGET test_radar_ego_velocity)
     target_include_directories(
-      test_radar_ego_velocity PRIVATE ../Thirdparty/rko_lio ${EIGEN3_INCLUDE_DIR}
+      test_radar_ego_velocity PRIVATE ../../Thirdparty/rko_lio ${EIGEN3_INCLUDE_DIR}
     )
     # radar_ego_velocity.hpp uses std::optional; this package otherwise defaults to C++14.
     target_compile_features(test_radar_ego_velocity PRIVATE cxx_std_17)
@@ -654,7 +654,7 @@ if(BUILD_TESTING)
   )
   if(TARGET test_radar_continuous_fusion)
     target_include_directories(
-      test_radar_continuous_fusion PRIVATE ../Thirdparty/rko_lio ${EIGEN3_INCLUDE_DIR}
+      test_radar_continuous_fusion PRIVATE ../../Thirdparty/rko_lio ${EIGEN3_INCLUDE_DIR}
     )
     # radar_ego_velocity.hpp uses std::optional; this package otherwise defaults to C++14
     # (see test_radar_ego_velocity above).
@@ -666,7 +666,7 @@ if(BUILD_TESTING)
   )
   if(TARGET test_intensity_profile)
     target_include_directories(
-      test_intensity_profile PRIVATE ../Thirdparty/rko_lio ${EIGEN3_INCLUDE_DIR}
+      test_intensity_profile PRIVATE ../../Thirdparty/rko_lio ${EIGEN3_INCLUDE_DIR}
     )
     # intensity_profile.hpp uses std::clamp/structured bindings; this package otherwise
     # defaults to C++14 (see test_radar_ego_velocity above).
