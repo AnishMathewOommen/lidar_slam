@@ -50,10 +50,10 @@ RUN apt-get update \
   && . "/opt/ros/${ROS_DISTRO}/setup.sh" \
   && rosdep install -r -y \
     --from-paths \
-      lidarslam \
-      lidarslam_msgs \
-      scanmatcher \
-      graph_based_slam \
+      ros/lidarslam \
+      ros/lidarslam_msgs \
+      ros/scanmatcher \
+      ros/graph_based_slam \
       Thirdparty/ndt_omp_ros2 \
       Thirdparty/rko_lio \
     --ignore-src \
