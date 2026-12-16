@@ -26,6 +26,17 @@
                                         report.html and report.pdf of a map run to share, as the
                                         browser app's (lidarslam.share_report; the images and the
                                         PDF need Pillow: pip install "lidarslam[gsplat]")
+  check-mesh MESH [--points CLOUD] [--reference REF] [--out JSON] [--markdown MD] [--profile P]
+                                        a surface mesh checked: on its own (holes, non-manifold
+                                        edges, pieces...), against the map's points (accuracy,
+                                        completeness, F-score, surface no point supports) and
+                                        against a reference (lidarslam.mesh_check)
+  check-bim IFC [--points CLOUD] [--reference IFC] [--out JSON] [--markdown MD] [--profile P]
+                                        a building model checked: on its own (GlobalIds, storeys,
+                                        openings, clashes, spaces), against the map's points
+                                        (distances, each element's coverage) and against a
+                                        reference model (the ISPRS benchmark's wall measures;
+                                        lidarslam.bim_check)
   mcp STORE [--propose-only] [--author agent:NAME]
                                         an MCP server (stdio) for an agent to review the
                                         store's changes (lidarslam.mcp_server; needs
@@ -264,6 +275,8 @@ def main(argv: list[str] | None = None) -> int:
                         help='LiDAR frame in the base frame, instead of /tf_static')
     colmap.add_argument('--depth-max', type=float, default=80.0,
                         help='LiDAR depths beyond this are dropped (m)')
+    from lidarslam.quality_cli import add_parsers as add_check_parsers
+    add_check_parsers(sub)
     join = sub.add_parser(
         'join', help='multi-session join of backend inputs and their offline runs (no ROS 2)')
     join.add_argument('--params', action='append', default=[],
@@ -397,6 +410,9 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({'store': str(map_store.path), 'frame': map_store.frame,
                               'sessions': map_store.sessions, 'edits': map_store.edits},
                              indent=2))
+    elif args.command in ('check-mesh', 'check-bim'):
+        from lidarslam.quality_cli import main_args as check_main
+        return check_main(args)
     elif args.command == 'join':
         from lidarslam import multisession
         from lidarslam.params import apply_overrides

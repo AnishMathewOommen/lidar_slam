@@ -13,6 +13,18 @@
 
 ### Added
 
+- pip package: `python -m lidarslam check-mesh` and `check-bim` check what a map was made into. A
+  mesh: on its own (holes, non-manifold and inconsistently oriented edges, pieces, degenerate and
+  sliver triangles, watertight, volume), against the map's points (accuracy, completeness,
+  precision, recall and F-score at 2, 5 and 10 cm, the surface no point supports) and against a
+  reference mesh or cloud (Tanks and Temples). An IFC: on its own (GlobalIds, storeys, openings
+  and their doors and windows, clashes, closed bodies, spaces and their areas), against the map's
+  points (distances per element, each element's coverage, elements no point supports) and against
+  a reference model (the ISPRS indoor benchmark's wall measures, walls found and missed, storey
+  elevations, surface F-score). Reports as JSON and Markdown; `--profile` gates them (exit 1) in
+  the format of `scripts/evaluate_bim_regression_gate.py`. The IFC is read without IfcOpenShell by
+  `lidarslam.ifc_read`, a port of the browser app's reader that the tests compare with it. See
+  docs/model-quality-checks.md.
 - Odometry (RKO-LIO fork): `lidar_timestamps.azimuth_spin` (`none` | `clockwise` |
   `counterclockwise`, with `lidar_timestamps.scan_period_seconds` and
   `lidar_timestamps.azimuth_at_header_deg`) gives each point of a spinning LiDAR's cloud a time
