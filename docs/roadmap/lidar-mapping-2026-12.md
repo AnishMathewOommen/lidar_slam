@@ -21,13 +21,15 @@ Decisions (maintainer):
   So stage 1 renames only the display name and the repository; the PyPI distribution, the Python
   import and the product command keep their `lidarslam` names until stage 2 renames them, once,
   to the final name. Users migrate their installs and scripts at most once.
+- **Repository names use underscores** (2026-12-16): `lidar_mapping`, as `lidar_slam` and the
+  ROS 2 package names do. The PyPI distribution names stay hyphenated, as PyPI normalizes them.
 
 ## Names
 
 | Surface | Today | Stage 1: LiDAR Mapping | Stage 2: Studio |
 | --- | --- | --- | --- |
 | Display name (README, docs, CITATION) | lidar_slam | **LiDAR Mapping** | **LiDAR Mapping Studio** or **Mapping Studio** |
-| GitHub repository | `rsasaki0109/lidar_slam` | `rsasaki0109/lidar_mapping` | `lidar_mapping_studio` or `mapping-studio` |
+| GitHub repository | `rsasaki0109/lidar_slam` | `rsasaki0109/lidar_mapping` | `lidar_mapping_studio` or `mapping_studio` |
 | Docs site | `rsasaki0109.github.io/lidar_slam/` | `rsasaki0109.github.io/lidar_mapping/` | follows the repository |
 | Release images | `ghcr.io/rsasaki0109/lidar_slam` | `ghcr.io/rsasaki0109/lidar_mapping` (follows `github.repository`) | follows the repository |
 | PyPI distribution | `lidarslam` | unchanged | `lidar-mapping-studio` or `mapping-studio` |
@@ -187,7 +189,6 @@ references are the runs recorded in `docs/roadmap/ros-free-core-2026-11.md`:
 
 ## Open questions
 
-- Repository name style: `lidar_mapping` (as `lidar_slam`) or `lidar-mapping`?
 - Stage 2 name: LiDAR Mapping Studio or Mapping Studio (decided at S0).
 - Shim lifetime: drop `import lidarslam`, `lidarslam-map` and the `lidarslam` PyPI shim at v1,
   or keep them through v1.x?
