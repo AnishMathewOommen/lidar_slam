@@ -39,9 +39,9 @@ off so it can be picked up cold.
 ## Files
 
 - `tools/colored_map/bim_export.py` — extraction, topology, QA and IFC writer.
-- `graph_based_slam/test/test_bim_export.py` — **72 tests**, all pure-numpy except
+- `ros/graph_based_slam/test/test_bim_export.py` — **72 tests**, all pure-numpy except
   4 IFC-writer tests (`pytest.importorskip('ifcopenshell')`).
-- Run: `python3 -m pytest graph_based_slam/test/test_bim_export.py -q`
+- Run: `python3 -m pytest ros/graph_based_slam/test/test_bim_export.py -q`
 - Export suite plus the regression-gate tests currently **102 passed**.
 
 ## Pipeline / public API

@@ -82,7 +82,7 @@
       "response_summary": "Link the current odometry-prior and GNSS workflow, then ask for a new supported-version report only if that documented path fails.",
       "evidence": [
         "docs/workflows.md",
-        "scanmatcher/src/scanmatcher_component.cpp"
+        "ros/scanmatcher/src/scanmatcher_component.cpp"
       ]
     },
     {
@@ -137,7 +137,7 @@
       "rationale": "The original report used a Galactic port, but current scanmatcher still performs a timestamp-exact odom TF lookup without a configurable wait. A supported Humble or Jazzy reproduction is needed before choosing timeout, fallback, or rate-limited logging behavior.",
       "response_summary": "Request an exact current revision, PointCloud2 and odom TF timestamps, tf2_echo output, rates, and the smallest reproducible bag metadata; recheck after 30 days.",
       "evidence": [
-        "scanmatcher/src/scanmatcher_component.cpp",
+        "ros/scanmatcher/src/scanmatcher_component.cpp",
         "docs/workflows.md"
       ]
     },
@@ -196,10 +196,10 @@
       "rationale": "We traced this failure class to PCL's VoxelGrid overflow behavior: when coordinate extent and leaf size require more than signed-32-bit voxel indices, PCL returns the unfiltered cloud; issue #69 recorded a subsequent SIGFPE. We reproduced the warning class with privacy-safe synthetic points, not the unavailable historical bag. As of 2026-08-17, public Draft PR #427 checks all five classic scanmatcher VoxelGrid stages before PCL, rejects only the affected scan or map update, and passes Humble and Jazzy CI. No named stable release contains this reviewed fix commit yet.",
       "response_summary": "We will keep this open until the fix is merged and a release containing it is named. On current releases, first check that coordinates are metres and remove extreme outliers. Increasing `vg_size_for_map` (initial map/map updates) or `vg_size_for_input` (input scans/non-NDT targets) can avoid the overflow when acceptable, but reduces map/detail resolution and is only a workaround. If testing Draft PR #427, report the ROS distribution, sensor, stage/reason code, and whether the same process accepts the next safe scan; the original 2 GB bag is not required.",
       "evidence": [
-        "scanmatcher/src/scanmatcher_component.cpp",
-        "scanmatcher/include/scanmatcher/voxel_grid_safety.hpp",
-        "scanmatcher/test/test_voxel_grid_safety.cpp",
-        "scanmatcher/test/test_scanmatcher_voxel_grid_recovery.cpp",
+        "ros/scanmatcher/src/scanmatcher_component.cpp",
+        "ros/scanmatcher/include/scanmatcher/voxel_grid_safety.hpp",
+        "ros/scanmatcher/test/test_voxel_grid_safety.cpp",
+        "ros/scanmatcher/test/test_scanmatcher_voxel_grid_recovery.cpp",
         "docs/operational-reliability.md",
         "docs/evidence/voxel-grid-overflow-safety-2026-08-11.md"
       ]
@@ -665,7 +665,7 @@
       "response_summary": "Correct the package name, link the official Docker route, distinguish build warnings from failures, and close as resolved.",
       "evidence": [
         "docs/getting-started.md",
-        "lidarslam/package.xml"
+        "ros/lidarslam/package.xml"
       ]
     },
     {
@@ -721,7 +721,7 @@
       "response_summary": "Publish the Odometry-versus-TF card, avoid copying an unvalidated third-party broadcaster, summarize the distinction, and close.",
       "evidence": [
         "docs/evidence/growth/community-contributor-backlog-2026-08-11.md",
-        "scanmatcher/src/scanmatcher_component.cpp"
+        "ros/scanmatcher/src/scanmatcher_component.cpp"
       ]
     },
     {

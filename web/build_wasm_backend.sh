@@ -41,7 +41,7 @@ mkdir -p "${OUT_DIR}"
 G2O="${INCLUDE_DIR}/.g2o-20230806"
 PCL="${INCLUDE_DIR}/.pcl-1.14.0"
 LZ4="${INCLUDE_DIR}/.lz4-1.9.4"
-GBS="${REPO_ROOT}/graph_based_slam"
+GBS="${REPO_ROOT}/ros/graph_based_slam"
 NDT="${REPO_ROOT}/Thirdparty/ndt_omp_ros2"
 OBJ_DIR="$(mktemp -d)"
 trap 'rm -rf "${OBJ_DIR}"' EXIT
@@ -71,7 +71,7 @@ COMMON=(-O3 -fexceptions "${THREAD_FLAGS[@]}" -DNDEBUG -I"${REPO_ROOT}/web/wasm_
 BACKEND_FLAGS=(-std=c++17 "${COMMON[@]}" -include "${REPO_ROOT}/web/omp_shim/omp.h"
                -I"${REPO_ROOT}/web/omp_shim" -DG2O_USE_VENDORED_CERES
                -I"${GBS}/include" -I"${GBS}/third_party/small_gicp/include"
-               -I"${REPO_ROOT}/lidarslam_plugin_interfaces/include" -I"${NDT}/include")
+               -I"${REPO_ROOT}/ros/lidarslam_plugin_interfaces/include" -I"${NDT}/include")
 
 BACKEND_SOURCES=(
   "${GBS}/src/graph_slam_application.cpp"

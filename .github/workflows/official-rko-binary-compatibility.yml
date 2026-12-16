@@ -7,9 +7,9 @@ on:
     paths:
       - .github/workflows/official-rko-binary-compatibility.yml
       - configs/real_data_e2e/driving_slam_mid360_v1.json
-      - lidarslam/launch/rko_lio_slam.launch.py
-      - lidarslam/param/rko_lio_mid360.yaml
-      - lidarslam/package.xml
+      - ros/lidarslam/launch/rko_lio_slam.launch.py
+      - ros/lidarslam/param/rko_lio_mid360.yaml
+      - ros/lidarslam/package.xml
       - scripts/lidarslam_map.py
       - scripts/run_autoware_map_from_bag.py
       - scripts/validate_real_data_e2e.py
@@ -100,10 +100,10 @@ jobs:
           source "/opt/ros/${{ matrix.ros_distro }}/setup.bash"
           rosdep install -r -y \
             --from-paths \
-              lidarslam \
-              lidarslam_msgs \
-              scanmatcher \
-              graph_based_slam \
+              ros/lidarslam \
+              ros/lidarslam_msgs \
+              ros/scanmatcher \
+              ros/graph_based_slam \
               Thirdparty/ndt_omp_ros2 \
             --ignore-src \
             --rosdistro "${{ matrix.ros_distro }}"

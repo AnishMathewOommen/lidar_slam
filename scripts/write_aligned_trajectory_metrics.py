@@ -285,7 +285,7 @@ def main() -> int:
     parser.add_argument('--graph-log', default='', help='Optional graph_slam.log path')
     parser.add_argument(
         '--lidarslam-param',
-        default='lidarslam/param/lidarslam.yaml',
+        default='ros/lidarslam/param/lidarslam.yaml',
         help='Parameter file label stored in metrics.json',
     )
     parser.add_argument(

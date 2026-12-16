@@ -7,12 +7,12 @@ on:
       - 'docs/demo/**'
       - 'Thirdparty/rko_lio'
       - 'Thirdparty/ndt_omp_ros2'
-      - 'graph_based_slam/src/graph_slam_application.cpp'
-      - 'graph_based_slam/src/three_d_bbs_loop_verifier.cpp'
-      - 'graph_based_slam/include/**'
-      - 'graph_based_slam/third_party/small_gicp/**'
-      - 'lidarslam_plugin_interfaces/include/**'
-      - 'lidarslam_core/third_party/velodyne_pointcloud/**'
+      - 'ros/graph_based_slam/src/graph_slam_application.cpp'
+      - 'ros/graph_based_slam/src/three_d_bbs_loop_verifier.cpp'
+      - 'ros/graph_based_slam/include/**'
+      - 'ros/graph_based_slam/third_party/small_gicp/**'
+      - 'ros/lidarslam_plugin_interfaces/include/**'
+      - 'core/third_party/velodyne_pointcloud/**'
       - '.github/workflows/web-demo.yml'
   workflow_dispatch:
 
@@ -49,7 +49,7 @@ jobs:
             --expect-status action_required >/dev/null
           mkdir -p "${RUNNER_TEMP}/export"
           node web/map_export_check.mjs "${RUNNER_TEMP}/export"
-          g++ -std=c++17 -Igraph_based_slam/include web/autoware_tiles_check.cpp -o "${RUNNER_TEMP}/tiles"
+          g++ -std=c++17 -Iros/graph_based_slam/include web/autoware_tiles_check.cpp -o "${RUNNER_TEMP}/tiles"
           python3 web/map_export_verify.py "${RUNNER_TEMP}/export" --tiles "${RUNNER_TEMP}/tiles"
           node web/rosbag2_reader_check.js "${RUNNER_TEMP}/bags/test_gnss" --iterate --expect-status ready >/dev/null
           mkdir -p "${RUNNER_TEMP}/georef"
@@ -138,10 +138,10 @@ jobs:
           mkdir -p "${V}"
           node web/velodyne_check.js "${RUNNER_TEMP}/wasm-node/slam_web_node.js" docs/demo/params.json \
             "${RUNNER_TEMP}/bags" web/demo_reference.tum --native-out "${V}"
-          g++ -std=c++17 -O2 -DVELODYNE_WEB_MAIN -Ilidarslam_core/third_party/velodyne_pointcloud/include \
+          g++ -std=c++17 -O2 -DVELODYNE_WEB_MAIN -Icore/third_party/velodyne_pointcloud/include \
             -I"${RUNNER_TEMP}/wasm-include" web/velodyne_web.cpp \
-            lidarslam_core/third_party/velodyne_pointcloud/src/rawdata.cpp \
-            lidarslam_core/third_party/velodyne_pointcloud/src/calibration.cpp -o "${V}/native"
+            core/third_party/velodyne_pointcloud/src/rawdata.cpp \
+            core/third_party/velodyne_pointcloud/src/calibration.cpp -o "${V}/native"
           python3 -c "import json, sys; print(json.dumps(json.load(open('docs/demo/velodyne_calibrations.json'))['VLP16']))" \
             > "${V}/VLP16.json"
           "${V}/native" "${V}/VLP16.json" VLP16 "${V}/scans.bin" > "${V}/native.txt"
@@ -161,7 +161,7 @@ jobs:
         run: |
           mkdir -p "${RUNNER_TEMP}/quality"
           node web/map_quality_check.js "${RUNNER_TEMP}/wasm-node/slam_backend_node.js" "${RUNNER_TEMP}/quality"
-          g++ -std=c++17 -O2 -DMAP_QUALITY_WEB_MAIN -Igraph_based_slam/include \
+          g++ -std=c++17 -O2 -DMAP_QUALITY_WEB_MAIN -Iros/graph_based_slam/include \
             -I"${RUNNER_TEMP}/wasm-include" web/map_quality_web.cpp -o "${RUNNER_TEMP}/quality_native"
           "${RUNNER_TEMP}/quality_native" "${RUNNER_TEMP}/quality/points.f32" 0.1 > "${RUNNER_TEMP}/quality/native.yaml"
           diff "${RUNNER_TEMP}/quality/report.yaml" "${RUNNER_TEMP}/quality/native.yaml"

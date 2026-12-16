@@ -28,7 +28,7 @@ python3 tools/rne_active_slam_env/run_closed_loop.py --world ring --policy activ
   --revisit-trigger-sigma 1.5 --revisit-release-sigma 0.5 --out /tmp/ring_active
 ```
 
-Needs the `lidarslam` package built from this tree (`pip install ./lidarslam_core`).
+Needs the `lidarslam` package built from this tree (`pip install ./core`).
 
 Checks of the simulated data (see the roadmap): a frame's points, moved to the world with the
 true pose at each point's own time, all land on the world's surfaces; with one pose for the

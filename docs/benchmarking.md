@@ -151,7 +151,7 @@ bash scripts/run_rko_lio_graph_benchmark.sh \
   --imu-topic /os_cloud_node/imu \
   --base-frame base \
   --rko-param /path/to/rko_lio_math_hard.yaml \
-  --lidarslam-param graph_based_slam/param/graphbasedslam_indoor.yaml \
+  --lidarslam-param ros/graph_based_slam/param/graphbasedslam_indoor.yaml \
   --output-dir /path/to/benchmarks/newer_college_math_hard_<commit> \
   --run-name newer_college_math_hard_<commit> \
   --skip-reference-gen \
@@ -317,7 +317,7 @@ bash scripts/record_backend_input.sh --output-dir <work>/backend_input -- \
     --reference-tum <construction_seq2_gt.tum> \
     --reference-meta <construction_seq2_reference.json> \
     --rko-param configs/mid360_robot/rko_lio_mid360_low_voxel_no_deskew.yaml \
-    --lidarslam-param lidarslam/param/lidarslam.yaml \
+    --lidarslam-param ros/lidarslam/param/lidarslam.yaml \
     --output-dir <work>/source_run --offline-timeout-secs 5400
 ```
 
@@ -359,7 +359,7 @@ errors are compared, matching the position-only public-suite ATE semantics.
 That wrapper:
 
 - uses the bundled NTU VIRAL `rosbag2`
-- selects the validated `lidarslam/param/lidarslam_ntu_viral.yaml` graph profile
+- selects the validated `ros/lidarslam/param/lidarslam_ntu_viral.yaml` graph profile
 - uses the official-calibration `rko_lio_ntu_viral.yaml` frontend profile with
   the bounded tnp_01 voxel/gravity tuning and offline output backpressure
 - runs `RKO-LIO + graph_based_slam`

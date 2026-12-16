@@ -1,6 +1,6 @@
-diff --git a/graph_based_slam/CMakeLists.txt b/graph_based_slam/CMakeLists.txt
---- a/graph_based_slam/CMakeLists.txt
-+++ b/graph_based_slam/CMakeLists.txt
+diff --git a/ros/graph_based_slam/CMakeLists.txt b/ros/graph_based_slam/CMakeLists.txt
+--- a/ros/graph_based_slam/CMakeLists.txt
++++ b/ros/graph_based_slam/CMakeLists.txt
 @@ -39,7 +39,7 @@ find_package(pcl_conversions REQUIRED)
  find_package(lidarslam_msgs REQUIRED)
  find_package(message_filters REQUIRED)
@@ -64,9 +64,9 @@ diff --git a/graph_based_slam/CMakeLists.txt b/graph_based_slam/CMakeLists.txt
    lidarslam_plugin_interfaces
    lidarslam_default_plugins
    lidarslam_registration_loader
-diff --git a/graph_based_slam/package.xml b/graph_based_slam/package.xml
---- a/graph_based_slam/package.xml
-+++ b/graph_based_slam/package.xml
+diff --git a/ros/graph_based_slam/package.xml b/ros/graph_based_slam/package.xml
+--- a/ros/graph_based_slam/package.xml
++++ b/ros/graph_based_slam/package.xml
 @@ -24,7 +24,7 @@
    <depend>lidarslam_registration_loader</depend>
    <depend>message_filters</depend>
@@ -76,9 +76,9 @@ diff --git a/graph_based_slam/package.xml b/graph_based_slam/package.xml
    <depend>libg2o</depend>
    <depend>libpcl-all-dev</depend>
  
-diff --git a/graph_based_slam/test/test_backend_core.cpp b/graph_based_slam/test/test_backend_core.cpp
---- a/graph_based_slam/test/test_backend_core.cpp
-+++ b/graph_based_slam/test/test_backend_core.cpp
+diff --git a/ros/graph_based_slam/test/test_backend_core.cpp b/ros/graph_based_slam/test/test_backend_core.cpp
+--- a/ros/graph_based_slam/test/test_backend_core.cpp
++++ b/ros/graph_based_slam/test/test_backend_core.cpp
 @@ -401,7 +401,7 @@ struct SearchHarness
      ndt.setResolution(2.0F);
      ndt.setMaximumIterations(35);
@@ -88,9 +88,9 @@ diff --git a/graph_based_slam/test/test_backend_core.cpp b/graph_based_slam/test
      ndt.setTransformationEpsilon(0.01);
      voxelgrid.setLeafSize(0.2f, 0.2f, 0.2f);
    }
-diff --git a/graph_based_slam/test/test_backend_registration_preflight.cpp b/graph_based_slam/test/test_backend_registration_preflight.cpp
---- a/graph_based_slam/test/test_backend_registration_preflight.cpp
-+++ b/graph_based_slam/test/test_backend_registration_preflight.cpp
+diff --git a/ros/graph_based_slam/test/test_backend_registration_preflight.cpp b/ros/graph_based_slam/test/test_backend_registration_preflight.cpp
+--- a/ros/graph_based_slam/test/test_backend_registration_preflight.cpp
++++ b/ros/graph_based_slam/test/test_backend_registration_preflight.cpp
 @@ -248,7 +248,7 @@ TEST(BackendRegistrationAdapter, NdtHostAdapterMatchesDirectPclFixture)
    direct.setTransformationEpsilon(0.01);
    direct.setMaximumIterations(35);
@@ -100,9 +100,9 @@ diff --git a/graph_based_slam/test/test_backend_registration_preflight.cpp b/gra
    direct.setNeighborhoodSearchMethod(pclomp::DIRECT7);
    direct.setNumThreads(1);
    direct.setInputSource(source);
-diff --git a/lidarslam_default_plugins/CMakeLists.txt b/lidarslam_default_plugins/CMakeLists.txt
---- a/lidarslam_default_plugins/CMakeLists.txt
-+++ b/lidarslam_default_plugins/CMakeLists.txt
+diff --git a/ros/lidarslam_default_plugins/CMakeLists.txt b/ros/lidarslam_default_plugins/CMakeLists.txt
+--- a/ros/lidarslam_default_plugins/CMakeLists.txt
++++ b/ros/lidarslam_default_plugins/CMakeLists.txt
 @@ -24,7 +24,7 @@ find_package(PCL REQUIRED)
  find_package(OpenMP)
  find_package(pluginlib REQUIRED)
@@ -148,9 +148,9 @@ diff --git a/lidarslam_default_plugins/CMakeLists.txt b/lidarslam_default_plugin
  if(fast_gicp_FOUND)
    ament_export_dependencies(fast_gicp)
    pluginlib_export_plugin_description_file(
-diff --git a/lidarslam_default_plugins/include/lidarslam_default_plugins/ndt_omp_registration_impl.ipp b/lidarslam_default_plugins/include/lidarslam_default_plugins/ndt_omp_registration_impl.ipp
---- a/lidarslam_default_plugins/include/lidarslam_default_plugins/ndt_omp_registration_impl.ipp
-+++ b/lidarslam_default_plugins/include/lidarslam_default_plugins/ndt_omp_registration_impl.ipp
+diff --git a/ros/lidarslam_default_plugins/include/lidarslam_default_plugins/ndt_omp_registration_impl.ipp b/ros/lidarslam_default_plugins/include/lidarslam_default_plugins/ndt_omp_registration_impl.ipp
+--- a/ros/lidarslam_default_plugins/include/lidarslam_default_plugins/ndt_omp_registration_impl.ipp
++++ b/ros/lidarslam_default_plugins/include/lidarslam_default_plugins/ndt_omp_registration_impl.ipp
 @@ -47,7 +47,7 @@
  #include <vector>
  
@@ -169,9 +169,9 @@ diff --git a/lidarslam_default_plugins/include/lidarslam_default_plugins/ndt_omp
    ndt->setNeighborhoodSearchMethod(pclomp::DIRECT7);
    if (configuration.num_threads > 0) {
      ndt->setNumThreads(configuration.num_threads);
-diff --git a/lidarslam_default_plugins/package.xml b/lidarslam_default_plugins/package.xml
---- a/lidarslam_default_plugins/package.xml
-+++ b/lidarslam_default_plugins/package.xml
+diff --git a/ros/lidarslam_default_plugins/package.xml b/ros/lidarslam_default_plugins/package.xml
+--- a/ros/lidarslam_default_plugins/package.xml
++++ b/ros/lidarslam_default_plugins/package.xml
 @@ -13,7 +13,7 @@
    <depend>libpcl-all-dev</depend>
    <depend>pluginlib</depend>
@@ -181,9 +181,9 @@ diff --git a/lidarslam_default_plugins/package.xml b/lidarslam_default_plugins/p
  
    <!-- Optional build-time dependency.  FAST adapters and their plugin
         manifest are exported only when fast_gicp is found; this package must
-diff --git a/lidarslam_default_plugins/test/test_ndt_omp_registration.cpp b/lidarslam_default_plugins/test/test_ndt_omp_registration.cpp
---- a/lidarslam_default_plugins/test/test_ndt_omp_registration.cpp
-+++ b/lidarslam_default_plugins/test/test_ndt_omp_registration.cpp
+diff --git a/ros/lidarslam_default_plugins/test/test_ndt_omp_registration.cpp b/ros/lidarslam_default_plugins/test/test_ndt_omp_registration.cpp
+--- a/ros/lidarslam_default_plugins/test/test_ndt_omp_registration.cpp
++++ b/ros/lidarslam_default_plugins/test/test_ndt_omp_registration.cpp
 @@ -44,7 +44,7 @@
  #include <pcl/point_cloud.h>  // NOLINT(build/include_order)
  #include <pcl/point_types.h>  // NOLINT(build/include_order)
@@ -202,9 +202,9 @@ diff --git a/lidarslam_default_plugins/test/test_ndt_omp_registration.cpp b/lida
    ndt.setNeighborhoodSearchMethod(pclomp::DIRECT7);
    ndt.setInputSource(source);
    ndt.setInputTarget(target);
-diff --git a/scanmatcher/CMakeLists.txt b/scanmatcher/CMakeLists.txt
---- a/scanmatcher/CMakeLists.txt
-+++ b/scanmatcher/CMakeLists.txt
+diff --git a/ros/scanmatcher/CMakeLists.txt b/ros/scanmatcher/CMakeLists.txt
+--- a/ros/scanmatcher/CMakeLists.txt
++++ b/ros/scanmatcher/CMakeLists.txt
 @@ -35,7 +35,7 @@ find_package(tf2_geometry_msgs REQUIRED)
  find_package(tf2_eigen REQUIRED)
  find_package(pcl_conversions REQUIRED)
@@ -223,9 +223,9 @@ diff --git a/scanmatcher/CMakeLists.txt b/scanmatcher/CMakeLists.txt
    lidarslam_plugin_interfaces
    lidarslam_registration_loader
  )
-diff --git a/scanmatcher/package.xml b/scanmatcher/package.xml
---- a/scanmatcher/package.xml
-+++ b/scanmatcher/package.xml
+diff --git a/ros/scanmatcher/package.xml b/ros/scanmatcher/package.xml
+--- a/ros/scanmatcher/package.xml
++++ b/ros/scanmatcher/package.xml
 @@ -27,7 +27,7 @@
    <depend>message_filters</depend>
    <depend>lidarslam_msgs</depend>

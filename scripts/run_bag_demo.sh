@@ -320,20 +320,20 @@ fi
 
 if [[ -z "${PARAM_FILE}" ]]; then
   if is_ntu_viral_tnp01_bag "${BAG_PATH}"; then
-    PARAM_FILE="${REPO_ROOT}/lidarslam/param/lidarslam_ouster_aggressive_noimu.yaml"
+    PARAM_FILE="${REPO_ROOT}/ros/lidarslam/param/lidarslam_ouster_aggressive_noimu.yaml"
     USE_GRAPH_BASED_SLAM="false"
     if [[ "${IMU_TOPIC_USER_SPECIFIED}" != "true" ]]; then
       NO_IMU="true"
     fi
   elif [[ "${HAS_IMU}" == "true" ]]; then
     if [[ "${BAG_PATH}" == *"/glim_mid360/"* || "${BAG_PATH}" == *"rosbag2_2024_04_16-14_17_01"* ]]; then
-      PARAM_FILE="${REPO_ROOT}/lidarslam/param/lidarslam_mid360_noimu.yaml"
+      PARAM_FILE="${REPO_ROOT}/ros/lidarslam/param/lidarslam_mid360_noimu.yaml"
       USE_GRAPH_BASED_SLAM="false"
     else
-      PARAM_FILE="${REPO_ROOT}/lidarslam/param/lidarslam_solid_state_imu.yaml"
+      PARAM_FILE="${REPO_ROOT}/ros/lidarslam/param/lidarslam_solid_state_imu.yaml"
     fi
   else
-    PARAM_FILE="${REPO_ROOT}/lidarslam/param/lidarslam.yaml"
+    PARAM_FILE="${REPO_ROOT}/ros/lidarslam/param/lidarslam.yaml"
   fi
 fi
 [[ -f "${PARAM_FILE}" ]] || die "param file not found: ${PARAM_FILE}"

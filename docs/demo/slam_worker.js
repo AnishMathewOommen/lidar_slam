@@ -314,7 +314,7 @@ async function run(msg) {
     msg.params || fetch(msg.paramsUrl).then((r) => r.text())]);
   // Velodyne packets: as lidarslam's odometry does, per-point times count from the scan stamp
   // (lidar_timestamps.force_relative) unless the parameters say otherwise, and the velodyne.*
-  // parameters set the decoder (lidarslam_core/python/lidarslam/velodyne.py).
+  // parameters set the decoder (core/python/lidarslam/velodyne.py).
   const lidarTopic = fromBag && bag.reader.topics.find((t) => t.id === msg.lidarId);
   const velodyneInput = !!lidarTopic && lidarTopic.type === Rosbag2.VELODYNE_TYPE;
   const values = JSON.parse(paramsText);

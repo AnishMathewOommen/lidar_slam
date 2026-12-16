@@ -379,7 +379,7 @@ def main() -> int:
         imu_frame_id = 'velodyne'
 
     repo_root = Path(__file__).resolve().parents[1]
-    tmpl = args.rko_template or (repo_root / 'lidarslam/param/rko_lio_kitti_odometry.yaml')
+    tmpl = args.rko_template or (repo_root / 'ros/lidarslam/param/rko_lio_kitti_odometry.yaml')
 
     out_dir = args.output_dir.expanduser().resolve()
     out_dir.mkdir(parents=True, exist_ok=True)

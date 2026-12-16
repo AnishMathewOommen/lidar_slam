@@ -1,6 +1,6 @@
 // Velodyne packets (velodyne_msgs/msg/VelodyneScan) for the browser, decoded as lidarslam_core's
 // python_velodyne.cpp and velodyne_transform_node do (organize_cloud false, no fixed frame): the
-// vendored velodyne_pointcloud decoder (lidarslam_core/third_party/velodyne_pointcloud, BSD-3)
+// vendored velodyne_pointcloud decoder (core/third_party/velodyne_pointcloud, BSD-3)
 // compiled into the odometry module (web/build_wasm.sh). One unorganized cloud per scan with
 // x, y, z, intensity (float32), ring (uint16) and time (float32 seconds from the scan stamp), which
 // the page hands to slam_add_cloud like any PointCloud2.

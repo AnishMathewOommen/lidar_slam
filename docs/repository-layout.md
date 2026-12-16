@@ -6,11 +6,15 @@ not belong at the root.
 
 | Path | Contents |
 | --- | --- |
-| `lidarslam/` | Integrated ROS 2 launch package |
-| `scanmatcher/` | LiDAR odometry frontend |
-| `graph_based_slam/` | Loop closure and pose-graph backend |
-| `lidarslam_msgs/` | ROS 2 interfaces |
-| `lidarslam_*_plugins/` | Registration plugin interfaces and implementations |
+| `core/` | ROS-free core: plain-CMake build of the backend and the RKO-LIO frontend, and the `lidarslam` Python package (`pip install ./core`) |
+| `ros/` | ROS 2 packages (colcon discovers them from the repository root) |
+| `ros/lidarslam/` | Integrated ROS 2 launch package |
+| `ros/scanmatcher/` | LiDAR odometry frontend |
+| `ros/graph_based_slam/` | Loop closure and pose-graph backend |
+| `ros/lidarslam_msgs/` | ROS 2 interfaces |
+| `ros/lidarslam_*/` | Registration plugin interfaces and implementations, active SLAM |
+| `lidarslam_benchmark_tools/` | Python package that exposes `scripts/` benchmark and report tools (installed by the ROS 2 packages) |
+| `Thirdparty/` | Submodules and vendored third-party packages (rko_lio, ndt_omp_ros2, 3d_bbs) |
 | `web/` | WebAssembly build of the odometry for the browser demo (`docs/demo/`) |
 | `scripts/` | Maintained command-line workflows and automation |
 | `tools/` | Offline processing libraries and specialized tooling |

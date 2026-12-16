@@ -99,10 +99,10 @@ FAMILY_PROFILES = {
     'geode_beta_ugv_v19': 'configs/geode/rko_lio_beta_ugv_v19.yaml',
     'geode_gamma_ugv_v19': 'configs/geode/rko_lio_gamma_ugv_v19.yaml',
     'rtk_slam_mid360': 'configs/mid360_robot/rko_lio_rtk_slam_mid360.yaml',
-    'koide_mid360_handheld_outdoor': 'lidarslam/param/rko_lio_mid360_handheld_outdoor.yaml',
-    'mid360_product_default': 'lidarslam/param/rko_lio_mid360.yaml',
-    'mid360_walking': 'lidarslam/param/rko_lio_mid360_walking.yaml',
-    'kitti_odometry': 'lidarslam/param/rko_lio_kitti_odometry.yaml',
+    'koide_mid360_handheld_outdoor': 'ros/lidarslam/param/rko_lio_mid360_handheld_outdoor.yaml',
+    'mid360_product_default': 'ros/lidarslam/param/rko_lio_mid360.yaml',
+    'mid360_walking': 'ros/lidarslam/param/rko_lio_mid360_walking.yaml',
+    'kitti_odometry': 'ros/lidarslam/param/rko_lio_kitti_odometry.yaml',
 }
 
 _CPP_LITERAL = re.compile(

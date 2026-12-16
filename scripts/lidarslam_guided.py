@@ -23,7 +23,7 @@ from typing import Any, Sequence
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
-SOURCE_LAYOUT = (REPO_ROOT / 'lidarslam' / 'package.xml').is_file()
+SOURCE_LAYOUT = (REPO_ROOT / 'ros' / 'lidarslam' / 'package.xml').is_file()
 WORK_ROOT = REPO_ROOT if SOURCE_LAYOUT else Path.cwd()
 RUNNER = SCRIPT_DIR / 'run_autoware_map_from_bag.py'
 VIEWER = SCRIPT_DIR / 'view_autoware_map.py'

@@ -338,12 +338,12 @@ def main(argv: list[str] | None = None) -> int:
                         help="calibration: drive the world's fixed route on the true pose "
                         '(no exploration decisions; --policy is ignored)')
     parser.add_argument('--rko-param', type=Path,
-                        default=ROOT / 'lidarslam' / 'param' / 'rko_lio_mid360_walking.yaml',
+                        default=ROOT / 'ros' / 'lidarslam' / 'param' / 'rko_lio_mid360_walking.yaml',
                         help='RKO-LIO parameters (the indoor preset; on the simulated scans the '
                         'car and handheld-outdoor presets slide 1-2 m along a corridor when '
                         'the robot stops and turns in place)')
     parser.add_argument('--lidarslam-param', type=Path,
-                        default=ROOT / 'lidarslam' / 'param' /
+                        default=ROOT / 'ros' / 'lidarslam' / 'param' /
                         'lidarslam_mid360_rko_graph_walking.yaml',
                         help='graph_based_slam parameters (the indoor preset, as the odometry; '
                         'the car preset only searches loops 100 m of travel apart)')

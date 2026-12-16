@@ -35,7 +35,7 @@ independent external-DSO/ODR promotion gate.
 | bag duration | 277.166836670 s |
 | LiDAR / IMU messages | 2,772 / 55,435 |
 | bag metadata SHA-256 | `65d66875f49248e38ff14d80e6e749fb50606f6f80bd4be337160e3752691e9a` |
-| parameters | `lidarslam/param/lidarslam.yaml` |
+| parameters | `ros/lidarslam/param/lidarslam.yaml` |
 | parameter SHA-256 | `50a30f4442d450d2597e9c90a720ed249ee9f89b6f76b8b4f02aa9cea672d061` |
 | paired GT | none in the pinned dataset |
 | source HEAD | `0c08b58f8524ea8ee5288982ca4a1b86450161b2` (working tree changes retained) |
@@ -59,7 +59,7 @@ source /tmp/small-gicp-build.2auPmA/install/setup.bash
 /usr/bin/time -v env ROS_DOMAIN_ID=<private-domain> ROS_LOCALHOST_ONLY=1 \
   ros2 run scanmatcher scan_matcher_offline_runner --ros-args \
   --disable-rosout-logs \
-  --params-file lidarslam/param/lidarslam.yaml \
+  --params-file ros/lidarslam/param/lidarslam.yaml \
   -p async_map_update:=false \
   -p bag_path:=<pinned-bag> \
   -p cloud_topic:=/livox/lidar -p imu_topic:=/livox/imu \

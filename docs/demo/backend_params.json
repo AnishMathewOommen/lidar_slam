@@ -1,5 +1,5 @@
 {
-  "_comment": "graph_based_slam parameters of lidarslam/param/lidarslam_mid360_rko_graph.yaml (the MID-360 RKO-LIO + graph profile); web/slam_backend_web.cpp reads them. The page adds place recognition (ScanContext, with a drift gate and the descriptor correction caps) and runs the pose graph to 100 iterations, so a revisit the odometry has drifted away from still closes. Loop NDT steps up to 1 m per iteration (ndt_step_size; the native default 0.1 m leaves most loop registrations at the 100-iteration cap), which halves the backend's time on the loop clip.",
+  "_comment": "graph_based_slam parameters of ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml (the MID-360 RKO-LIO + graph profile); web/slam_backend_web.cpp reads them. The page adds place recognition (ScanContext, with a drift gate and the descriptor correction caps) and runs the pose graph to 100 iterations, so a revisit the odometry has drifted away from still closes. Loop NDT steps up to 1 m per iteration (ndt_step_size; the native default 0.1 m leaves most loop registrations at the 100-iteration cap), which halves the backend's time on the loop clip.",
   "submap_distance_threshold": 1.5,
   "submap_voxel_leaf_size": 0.2,
   "registration_method": "NDT",

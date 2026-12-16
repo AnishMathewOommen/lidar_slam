@@ -105,7 +105,7 @@ HILTI used `/media/user/aiueo1/datasets/hilti2022/exp04_ros2`,
 `/hesai/pandar`, `/alphasense/imu`, and
 `configs/hilti2022/lidarslam_competitive_v2.yaml`.  MID-360 used
 `/media/user/aiueo1/datasets/mid360_public/driving_slam_mid360/extracted/rosbag2_2024_04_16-14_17_01/rosbag2_2024_04_16-14_17_01`,
-`/livox/lidar`, `/livox/imu`, and `lidarslam/param/lidarslam.yaml`.
+`/livox/lidar`, `/livox/imu`, and `ros/lidarslam/param/lidarslam.yaml`.
 
 ### Full replay, one external run
 

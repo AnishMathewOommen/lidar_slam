@@ -45,8 +45,8 @@ except ModuleNotFoundError as exc:
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
-SOURCE_LAYOUT = (REPO_ROOT / 'lidarslam' / 'package.xml').is_file()
-PACKAGE_SHARE = REPO_ROOT / 'lidarslam' if SOURCE_LAYOUT else REPO_ROOT.parent
+SOURCE_LAYOUT = (REPO_ROOT / 'ros' / 'lidarslam' / 'package.xml').is_file()
+PACKAGE_SHARE = REPO_ROOT / 'ros' / 'lidarslam' if SOURCE_LAYOUT else REPO_ROOT.parent
 SHARE_ROOT = PACKAGE_SHARE.parent
 WORK_ROOT = REPO_ROOT if SOURCE_LAYOUT else Path.cwd()
 # How the map is computed: ros2 (the ROS 2 launch), core (the lidarslam Python package, no ROS 2),

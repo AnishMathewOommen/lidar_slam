@@ -40,7 +40,7 @@ VLS-128, told apart by the packets, decoded as `velodyne_pointcloud` does).
 2. **SLAM.** The same odometry and backend as the demo, on the chosen topics.
    Pick the **LiDAR model** (Livox MID-360, Ouster, Velodyne, Hesai, the NTU
    VIRAL rig, or *Other*) instead of writing parameters: each preset is the
-   RKO-LIO settings of a `lidarslam/param/rko_lio_*.yaml` file, and the page
+   RKO-LIO settings of a `ros/lidarslam/param/rko_lio_*.yaml` file, and the page
    preselects it from the bag's frame ids and point fields. For an Ouster bag
    recorded with ouster-ros, the sensor's own calibration (`/ouster/metadata`)
    fills in where the LiDAR and the IMU sit, so nothing needs to be typed. Use fewer points
@@ -874,7 +874,7 @@ the technical text (topic, field and type names) is under *Technical details*.
   made every 1.5 m of travel, each new submap runs the loop search, and the
   graph is optimized when a loop edge is added. The parameters
   (`backend_params.json`) are those of the MID-360 profile
-  `lidarslam/param/lidarslam_mid360_rko_graph.yaml`, plus place recognition.
+  `ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml`, plus place recognition.
 - Place recognition (on by default, a switch in the loop search settings):
   besides the submaps within the search radius of where the odometry puts the
   new one, ScanContext looks up every earlier submap by its descriptor and

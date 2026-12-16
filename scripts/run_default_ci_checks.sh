@@ -165,7 +165,7 @@ fi
 echo "==> Validating clean-prefix product CLI install"
 CLI_INSTALL_TEST_ROOT=$(mktemp -d)
 if ! colcon build \
-  --base-paths "${REPO_ROOT}/lidarslam" \
+  --base-paths "${REPO_ROOT}/ros/lidarslam" \
   --build-base "${CLI_INSTALL_TEST_ROOT}/build" \
   --install-base "${CLI_INSTALL_TEST_ROOT}/prefix" \
   --merge-install \

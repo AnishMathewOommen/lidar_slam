@@ -36,7 +36,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 PRODUCT_ROOT = SCRIPT_DIR.parent
 SOURCE_LAYOUT = (
     (PRODUCT_ROOT / 'Dockerfile').is_file()
-    and (PRODUCT_ROOT / 'lidarslam' / 'package.xml').is_file()
+    and (PRODUCT_ROOT / 'ros' / 'lidarslam' / 'package.xml').is_file()
 )
 DEFAULT_WORK_ROOT = PRODUCT_ROOT if SOURCE_LAYOUT else Path.cwd()
 DEFAULT_DATASET_ROOT = DEFAULT_WORK_ROOT / 'datasets' / 'mid360_public'

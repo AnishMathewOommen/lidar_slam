@@ -13,14 +13,14 @@
 [Documentation](https://rsasaki0109.github.io/lidar_slam/home.html) · [Supported inputs and outputs](docs/product-contract.md) · [Workflow and benchmark comparison](docs/comparison.md)
 
 <p align="center">
-  <img src="lidarslam/images/slam_koide_outdoor_hard_02a.gif" alt="Live map building on a handheld outdoor walk, coloured by when each part was mapped" width="56%">
-  <img src="lidarslam/images/map_flythrough_stadtgarten.webp" alt="Camera-coloured SLAM point-cloud map of a park" width="42%">
-  <img src="lidarslam/images/slam_geode_stairs_beta.gif" alt="Handheld Ouster OS1-64 going down one stairwell and up another" width="49%">
-  <img src="lidarslam/images/slam_geode_tunnel4_beta.gif" alt="UGV with an Ouster OS1-64 mapping a metro tunnel" width="49%">
+  <img src="ros/lidarslam/images/slam_koide_outdoor_hard_02a.gif" alt="Live map building on a handheld outdoor walk, coloured by when each part was mapped" width="56%">
+  <img src="ros/lidarslam/images/map_flythrough_stadtgarten.webp" alt="Camera-coloured SLAM point-cloud map of a park" width="42%">
+  <img src="ros/lidarslam/images/slam_geode_stairs_beta.gif" alt="Handheld Ouster OS1-64 going down one stairwell and up another" width="49%">
+  <img src="ros/lidarslam/images/slam_geode_tunnel4_beta.gif" alt="UGV with an Ouster OS1-64 mapping a metro tunnel" width="49%">
   <img src="docs/assets/images/multisession_oxford_new_college.gif" alt="Three separate walks through New College, Oxford, each first drawn where it was recorded, then joined into one map" width="98%">
   <img src="docs/assets/images/lifelong_nclt.gif" alt="One map of a university campus revisited 19 times through 2012: each session finds itself in the map without an initial pose, then adds what is new and removes what has gone" width="98%">
-  <img src="lidarslam/images/kitti_3dgs_drive_sim.gif" alt="KITTI drive 0018 rebuilt as 3D Gaussian Splatting from this SLAM's camera poses and used as a driving simulator: added cars next to the real photo, a look-around, a car cutting in, and a 2.2 km fast-forward with a LiDAR map minimap" width="98%">
-  <img src="lidarslam/images/slam_vs_sfm_3dgs.gif" alt="Same KITTI photos and the same 3DGS trainer with camera poses from this LiDAR SLAM and from SfM (COLMAP): the renders look alike, but only the SLAM poses are in metres with gravity down, while the SfM path has no scale and bends up to 17 m" width="98%">
+  <img src="ros/lidarslam/images/kitti_3dgs_drive_sim.gif" alt="KITTI drive 0018 rebuilt as 3D Gaussian Splatting from this SLAM's camera poses and used as a driving simulator: added cars next to the real photo, a look-around, a car cutting in, and a 2.2 km fast-forward with a LiDAR map minimap" width="98%">
+  <img src="ros/lidarslam/images/slam_vs_sfm_3dgs.gif" alt="Same KITTI photos and the same 3DGS trainer with camera poses from this LiDAR SLAM and from SfM (COLMAP): the renders look alike, but only the SLAM poses are in metres with gravity down, while the SfM path has no scale and bends up to 17 m" width="98%">
 </p>
 
 *Outdoor walk, APE 0.55 m ([Koide](https://zenodo.org/records/10122133), CC BY 4.0) · camera-coloured park ([RTK-SLAM](https://rtk-slam-dataset.github.io/), CC BY 4.0) · stairs, ATE 0.24 m on development data · held-out metro tunnel, 0.38 m like BIEVR-LIO and FAST-LIO2 ([GEODE](https://github.com/PengYu-Team/GEODE_dataset)) · three separate walks joined into one map with no position hint ([Oxford Spires](https://huggingface.co/datasets/ori-drs/oxford_spires_dataset), CC BY-NC-SA 4.0) · one map kept for a year: 19 visits, each relocalized from scratch, fitted to the stored heights and updated with change detection ([NCLT](https://robots.engin.umich.edu/nclt/), ODbL 1.0; [guide](docs/long-term-maps.md)) · a 2.2 km [KITTI](https://www.cvlibs.net/datasets/kitti/raw_data.php) street rebuilt as 3D Gaussian Splatting from this SLAM's poses and driven in [RobotNativeEngine](https://github.com/rsasaki0109/RobotNativeEngine) (CC BY-NC-SA 3.0) · the same photos posed by this SLAM or by SfM: the usual held-out PSNR is equal, but only SLAM is metric and gravity-aligned, and rendered at the GPS/INS poses the SLAM splat keeps 15 dB where SfM's falls to 8-11 dB. [How these were made](docs/readme-media.md).*
@@ -34,7 +34,7 @@
 | See a verified map, no build | **Default if unsure:** [Docker demo](#try-it-with-docker-one-command-no-build) | Stable `v0.12.0-humble`; needs Docker; host writes stay in `./lidarslam_output`. |
 | Map my own rosbag | [Own-bag route](#map-your-own-bag-one-command-after-install): `lidarslam-map doctor /path/to/rosbag2` | Read-only diagnosis first; then `lidarslam-map start /path/to/rosbag2` writes a new output. |
 | Build from source or contribute | [Source quickstart](#build--verified-demo-from-source-one-helper): `bash scripts/source_quickstart.sh --dry-run` | Release `v0.12.0`; needs ROS 2, 8 GiB, and roughly 30 minutes. |
-| Map a bag without ROS 2 (preview) | [pip install](#without-ros-2-pip-preview): `pip install lidarslam-*.whl` (prebuilt) or `pip install ./lidarslam_core`, then `lidarslam-map start /path/to/rosbag2` | No ROS 2; the prebuilt wheel needs no apt packages (Linux x86_64/aarch64, Python 3.10-3.13). RKO-LIO profiles; with `--lidarslam-param lidarslam_rtk_gnss.yaml` the map is anchored to the bag's RTK GNSS (`/gnss/fix`); Velodyne packet bags (VelodyneScan + Imu) with `--engine core`. The classic GNSS and packet profiles need ROS 2. |
+| Map a bag without ROS 2 (preview) | [pip install](#without-ros-2-pip-preview): `pip install lidarslam-*.whl` (prebuilt) or `pip install ./core`, then `lidarslam-map start /path/to/rosbag2` | No ROS 2; the prebuilt wheel needs no apt packages (Linux x86_64/aarch64, Python 3.10-3.13). RKO-LIO profiles; with `--lidarslam-param lidarslam_rtk_gnss.yaml` the map is anchored to the bag's RTK GNSS (`/gnss/fix`); Velodyne packet bags (VelodyneScan + Imu) with `--engine core`. The classic GNSS and packet profiles need ROS 2. |
 
 ### Try it with Docker (one command, no build)
 
@@ -91,15 +91,15 @@ sudo apt install build-essential cmake libeigen3-dev libtbb-dev robin-map-dev \
 git clone --recursive https://github.com/rsasaki0109/lidar_slam.git
 cd lidar_slam
 python3 -m venv .venv && . .venv/bin/activate
-pip install ./lidarslam_core                     # Python >= 3.10; downloads Sophus while building
+pip install ./core                     # Python >= 3.10; downloads Sophus while building
 lidarslam-map doctor                             # ready: map engine core, no ROS 2 needed
 lidarslam-map start /path/to/rosbag2             # verified Autoware map bundle, lanelet2, 3D preview
 python -m lidarslam inspect /path/to/rosbag2     # topics and message types
 python -m lidarslam odometry /path/to/rosbag2 --params my_rko_lio.yaml --out odom/
 python -m lidarslam map /path/to/rosbag2 --odometry-params my_rko_lio.yaml \
-  --backend-params lidarslam/param/lidarslam.yaml --out map/      # both, in one pass
+  --backend-params ros/lidarslam/param/lidarslam.yaml --out map/      # both, in one pass
 python -m lidarslam backend /path/to/backend_input \
-  --params lidarslam/param/lidarslam_mid360_rko_graph_walking.yaml --out map/ \
+  --params ros/lidarslam/param/lidarslam_mid360_rko_graph_walking.yaml --out map/ \
   -p "extrinsic_lidar2base_quat_xyzw_xyz:=[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]"
 ```
 
@@ -150,7 +150,7 @@ flowchart LR
 
 ## Camera-coloured point-cloud maps
 
-The pipeline refines each camera pose against the LiDAR map, then projects the pixels onto it. On the park walk at the top (RTK-SLAM Stadtgarten 2, the RTK-GNSS-anchored trajectory at 0.100 m absolute error; [MP4](lidarslam/images/map_flythrough_stadtgarten.mp4)) the refinement takes the held-out epipolar error from 1.09 to 0.34 px ([tool](tools/colored_map/README.md), [GNSS anchoring](docs/research/gnss-rtk-slam-absolute-accuracy.md), [release reference](docs/research/colored-map-release-readiness-2026-07.md)).
+The pipeline refines each camera pose against the LiDAR map, then projects the pixels onto it. On the park walk at the top (RTK-SLAM Stadtgarten 2, the RTK-GNSS-anchored trajectory at 0.100 m absolute error; [MP4](ros/lidarslam/images/map_flythrough_stadtgarten.mp4)) the refinement takes the held-out epipolar error from 1.09 to 0.34 px ([tool](tools/colored_map/README.md), [GNSS anchoring](docs/research/gnss-rtk-slam-absolute-accuracy.md), [release reference](docs/research/colored-map-release-readiness-2026-07.md)).
 
 ```bash
 python3 tools/colored_map/colored_map_pipeline.py \

@@ -17,7 +17,7 @@ PR #363/#364/#365/#366、全て develop に merge 済み)の現状・API・ハ�
 
 ## 1. 何が問題で、何を入れたか
 
-README の RTK-SLAM flythrough (`lidarslam/images/map_flythrough_rtkslam.webp`)
+README の RTK-SLAM flythrough (`ros/lidarslam/images/map_flythrough_rtkslam.webp`)
 の着色が「白カブリ + 色滲み + 胡椒ノイズ」だった。原因は3つ:
 
 1. **アセットが着色改善前のコードで生成されていた** — 2026-07-12 20:33 生成の
@@ -37,7 +37,7 @@ README の RTK-SLAM flythrough (`lidarslam/images/map_flythrough_rtkslam.webp`)
 | `min_samples`(低観測数の色を unseen に降格) | `build_lidar_init._colorize` + `--color-min-samples` | #363 |
 | `offset_time` (整数 ns) デスキュー | `build_lidar_init._read_pointcloud_xyz_time` | #363 |
 | CPU レンダラ(CUDA/torch 不要) | `render_path.render_frames_cpu` + `--device cpu` | #363 |
-| 上記2オプションの realtime 移植 | `scanmatcher/include/scanmatcher/point_colorizer.hpp`(`insideImageMargin` / `PointColor::confirmed`)+ node param `image_margin` / `min_color_samples` | #364 |
+| 上記2オプションの realtime 移植 | `ros/scanmatcher/include/scanmatcher/point_colorizer.hpp`(`insideImageMargin` / `PointColor::confirmed`)+ node param `image_margin` / `min_color_samples` | #364 |
 | 見た目指標(appearance) | `scripts/evaluate_colored_map_appearance.py` | #365 |
 | held-out のビネット除外 truth | `evaluate_heldout_point_colors.py --image-margin` | #365 |
 | appearance のゲート組込み | `check_colored_map_quality.py` `appearance_*` 閾値 + pipeline `appearance` ステージ + exp04 プロファイル | #366 |
@@ -129,7 +129,7 @@ ffmpeg -i master.mp4 -vf "fps=15,scale=600:-2:flags=lanczos" -loop 0 \
 - **exp04 検証一式**:
   `/media/user/aiueo/datasets/public_validation/hilti_exp04_colored_map_recolor_20260718/`
   (README.md に A/B 表、旧着色との比較 ply、heldout/app json)。
-- README アセット: `lidarslam/images/map_flythrough_rtkslam.{webp,mp4}`。
+- README アセット: `ros/lidarslam/images/map_flythrough_rtkslam.{webp,mp4}`。
 - 経緯の一次資料: `docs/research/3dgs-trajectory-flythrough-notes.md` 追補3、
   `docs/3dgs-map-tutorial.md` の成果物例(再現コマンド)。
 
@@ -145,7 +145,7 @@ ffmpeg -i master.mp4 -vf "fps=15,scale=600:-2:flags=lanczos" -loop 0 \
   "does not match the source ... used to generate cache" で落ちる → 消して再生成。
 - **offline_node は bag 終端でハング**(仕様)→ `timeout -s INT`。
 - **`point_colorizer.hpp` は純ヘッダ** — g++ 単体
-  (`g++ -std=c++17 -I scanmatcher/include -I /usr/include/eigen3 ... -lgtest`)
+  (`g++ -std=c++17 -I ros/scanmatcher/include -I /usr/include/eigen3 ... -lgtest`)
   で colcon なしに即テストできる。
 - **posed images のファイル名は `00000.png` 形式**(`frame_XXXXX.png` ではない)。
 - **appearance の chroma_retention はモノクロ画像で null** — プロファイルに

@@ -4,7 +4,7 @@
 The counterpart of run_rko_lio_graph_autoware_dogfood.sh for an installation without ROS 2: the
 same inputs (bag, topics, the two parameter files, frames) and the same map outputs
 (pointcloud_map/, map_projector_info.yaml, map.pcd, traj_raw.tum, traj_corrected.tum,
-lanelet2_map.osm), computed by the lidarslam Python package (pip install ./lidarslam_core):
+lanelet2_map.osm), computed by the lidarslam Python package (pip install ./core):
 RKO-LIO and the offline graph_based_slam backend in one pass (lidarslam.mapping).
 
 The odometry parameters are assembled as rko_lio_slam.launch.py assembles the offline node's: the

@@ -17,7 +17,7 @@ RUNS=3
 PLAY_RATE="1.0"
 DRAIN_SECS="10"
 ADJACENT_WINDOW=5
-LIDARSLAM_PARAM="lidarslam/param/lidarslam_mid360_rko_graph.yaml"
+LIDARSLAM_PARAM="ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml"
 LIDARSLAM_PARAM_GIVEN=false
 PLANAR_MAP_FILTER_OVERRIDE=""
 REFERENCE_TUM="output/glim_mid360_reference.tum"
@@ -63,7 +63,7 @@ Options:
 
   --lidarslam-param FILE
       graph_based_slam parameter file.
-      Default: lidarslam/param/lidarslam_mid360_rko_graph.yaml
+      Default: ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml
       In record mode this is forwarded to the source benchmark only when given.
 
   --planar-map-filter BOOL

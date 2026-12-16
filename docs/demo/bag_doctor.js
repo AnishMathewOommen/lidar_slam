@@ -211,7 +211,7 @@ const BagDoctor = (() => {
     if (firstCloud.frameId !== firstImu.frameId && !extrinsics) {
       findings.push(finding('warn', 'lidar_imu_frames',
         `The LiDAR ("${firstCloud.frameId}") and IMU ("${firstImu.frameId}") frames differ; the odometry assumes they coincide unless you give their extrinsics.`,
-        'Set extrinsic_lidar2base_quat_xyzw_xyz and extrinsic_imu2base_quat_xyzw_xyz under Advanced (as in lidarslam/param/rko_lio_*.yaml).',
+        'Set extrinsic_lidar2base_quat_xyzw_xyz and extrinsic_imu2base_quat_xyzw_xyz under Advanced (as in ros/lidarslam/param/rko_lio_*.yaml).',
         { lidar: firstCloud.frameId, imu: firstImu.frameId }));
     }
     Object.assign(summary, {

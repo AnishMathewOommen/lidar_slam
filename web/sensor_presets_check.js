@@ -1,5 +1,5 @@
 // Checks the browser's sensor presets (docs/demo/sensor_presets.js) against the RKO-LIO parameter
-// files they come from (lidarslam/param/*.yaml): every value a preset sets must equal the file's,
+// files they come from (ros/lidarslam/param/*.yaml): every value a preset sets must equal the file's,
 // and the sensor guess must pick the expected preset for typical driver frames and fields.
 //
 //   node web/sensor_presets_check.js
@@ -9,7 +9,7 @@ const path = require('path');
 const SensorPresets = require('../docs/demo/sensor_presets.js');
 
 const root = path.join(__dirname, '..');
-// The flat `key: value` YAML of lidarslam/param/rko_lio_*.yaml (values are JSON scalars or lists).
+// The flat `key: value` YAML of ros/lidarslam/param/rko_lio_*.yaml (values are JSON scalars or lists).
 function readYaml(file) {
   const out = {};
   for (const line of fs.readFileSync(path.join(root, file), 'utf8').split('\n')) {

@@ -36,10 +36,10 @@ WORKDIR /lidarslam_ws
 # Key the expensive dependency layer only on the maintained package manifests.
 # Source edits invalidate the later compile layer without downloading the full
 # ROS/PCL build dependency closure again.
-COPY lidarslam/package.xml lidarslam/package.xml
-COPY lidarslam_msgs/package.xml lidarslam_msgs/package.xml
-COPY scanmatcher/package.xml scanmatcher/package.xml
-COPY graph_based_slam/package.xml graph_based_slam/package.xml
+COPY ros/lidarslam/package.xml ros/lidarslam/package.xml
+COPY ros/lidarslam_msgs/package.xml ros/lidarslam_msgs/package.xml
+COPY ros/scanmatcher/package.xml ros/scanmatcher/package.xml
+COPY ros/graph_based_slam/package.xml ros/graph_based_slam/package.xml
 COPY Thirdparty/ndt_omp_ros2/package.xml Thirdparty/ndt_omp_ros2/package.xml
 COPY Thirdparty/rko_lio/package.xml Thirdparty/rko_lio/package.xml
 
@@ -50,10 +50,10 @@ RUN apt-get update \
   && . "/opt/ros/${ROS_DISTRO}/setup.sh" \
   && rosdep install -r -y \
     --from-paths \
-      lidarslam \
-      lidarslam_msgs \
-      scanmatcher \
-      graph_based_slam \
+      ros/lidarslam \
+      ros/lidarslam_msgs \
+      ros/scanmatcher \
+      ros/graph_based_slam \
       Thirdparty/ndt_omp_ros2 \
       Thirdparty/rko_lio \
     --ignore-src \

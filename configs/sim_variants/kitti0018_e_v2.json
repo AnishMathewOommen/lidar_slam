@@ -3,7 +3,7 @@
   "description": "KITTI raw 2011_09_30_drive_0018, frames 1520-1899 (segment e, about 300 m), 190 scans at 5 Hz simulated by RobotNativeEngine example 165 (--planar-depth --ground --ground-snap 0.5) from a LiDAR-supervised splat, on the recorded path and 1 m to either side, packed by compact_variant.py at azimuth stride 2 (0.4 deg); the IMU is the recorded one.",
   "license": "Derived from KITTI raw data, CC BY-NC-SA 3.0 (Geiger et al., IJRR 2013): non-commercial use, attribution, share-alike. See configs/sim_variants/kitti0018_e/NOTICE.txt.",
   "odometry_params": "bench_report/data/long_term_2026-11/rko_lio_kitti_raw.yaml",
-  "backend_params": ["lidarslam/param/lidarslam_mid360_rko_graph_walking.yaml"],
+  "backend_params": ["ros/lidarslam/param/lidarslam_mid360_rko_graph_walking.yaml"],
   "extrinsic_lidar2base_quat_xyzw_xyz": [-0.007412088, 0.001015086, 0.000385188, 0.999971941, 0.810543972, -0.307054372, 0.802723995],
   "variants": [
     {"name": "d0", "packed": "configs/sim_variants/kitti0018_e/d0.npz.xz", "truth": "configs/sim_variants/kitti0018_e/truth_d0.tum", "baseline_odometry_ate_m": 0.358},

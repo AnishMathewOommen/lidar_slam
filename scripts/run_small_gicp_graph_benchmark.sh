@@ -13,8 +13,8 @@ Required:
 
 Options:
   --input-cloud <topic>          PointCloud2 topic to feed frontend (default: /points_raw)
-  --lidarslam-param <file>       graph_based_slam YAML (default: lidarslam/param/lidarslam_lo.yaml)
-  --small-gicp-param <file>      YAML for small_gicp_odom_node (default: lidarslam/param/small_gicp_kitti_velodyne.yaml if exists)
+  --lidarslam-param <file>       graph_based_slam YAML (default: ros/lidarslam/param/lidarslam_lo.yaml)
+  --small-gicp-param <file>      YAML for small_gicp_odom_node (default: ros/lidarslam/param/small_gicp_kitti_velodyne.yaml if exists)
   --robot-frame <frame>          Robot/LiDAR frame id label (default: base_link)
   --publish-tf BOOL              Frontend publishes odom->robot TF (default: true)
   --play-rate <float>            ros2 bag play --rate (default: 5.0)
@@ -51,8 +51,8 @@ if [[ ! -f "${WS_ROOT}/install/setup.bash" && -f "${REPO_ROOT}/../install/setup.
   WS_ROOT="$(cd "${REPO_ROOT}/.." && pwd)"
 fi
 
-DEFAULT_LIDARSLAM_PARAM="${REPO_ROOT}/lidarslam/param/lidarslam_lo.yaml"
-DEFAULT_SMALL_GICP_PARAM="${REPO_ROOT}/lidarslam/param/small_gicp_kitti_velodyne.yaml"
+DEFAULT_LIDARSLAM_PARAM="${REPO_ROOT}/ros/lidarslam/param/lidarslam_lo.yaml"
+DEFAULT_SMALL_GICP_PARAM="${REPO_ROOT}/ros/lidarslam/param/small_gicp_kitti_velodyne.yaml"
 
 BAG_PATH=""
 REFERENCE_TUM=""

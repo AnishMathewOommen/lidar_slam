@@ -49,7 +49,7 @@ jobs:
         shell: bash
         run: |
           python3 -m venv "${RUNNER_TEMP}/venv"
-          "${RUNNER_TEMP}/venv/bin/pip" install ./lidarslam_core scipy
+          "${RUNNER_TEMP}/venv/bin/pip" install ./core scipy
 
       - name: Map every variant and judge it against the exact truth
         shell: bash

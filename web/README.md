@@ -32,7 +32,7 @@ holds what it is built from:
 | `voxel_thin_check.mjs` | the map's point budget (`docs/demo/voxel_thin.js`): the voxel set against a JS `Set`, one point per voxel within a block of frames and the revisit in the next block, a saved map thinned until it fits |
 | `report_pdf_check.mjs` | the report as PDF (`docs/demo/report_pdf.js`): layout in both languages (word / character wrapping, no line starting with 、。）, pages numbered, inside the margins), the OpenStreetMap link annotation, a valid PDF xref |
 | `report_check.mjs` | the shareable result report (`docs/demo/report.js`): all sections in both languages, bag text escaped, data-URL images only, no scripts |
-| `sensor_presets_check.js` | the sensor presets equal their `lidarslam/param/rko_lio_*.yaml` files; the sensor guess |
+| `sensor_presets_check.js` | the sensor presets equal their `ros/lidarslam/param/rko_lio_*.yaml` files; the sensor guess |
 | `gcp_check.mjs` | ground control points (`docs/demo/gcp.js`): CSV reading (X north or east), the fit (a turn, a move and a height shift) of a map moved hundreds of kilometres back to the millimetre, picking noise and a wrong pick in the residuals, the residual report; PCD / PLY in 64-bit floats and LAS keeping the millimetres in large coordinates |
 | `poles_check.mjs` | poles and trees (`docs/demo/poles.js`) on a made-up street: a pole, a lamp post with an arm and a tree found where they stand, as tall as they are and of the right kind; a wall, a car, a person, a hedge and a fence not; the CSV moved into the saved frame |
 | `tree_structure_check.mjs` | tree and pole sizes (`docs/demo/tree_structure.js`) on made-up trees: the diameter at breast height of a leaning trunk seen from one side only, its lean and the way it leans, a tree's height and crown (width, area, volume), a pole's diameter; no diameter for a trunk seen over too little of its round; the CSV columns |
@@ -60,7 +60,7 @@ python3 web/make_test_bag.py docs/demo/clip_mid360_60s.lswc2.gz /tmp/bags --gnss
 node web/rosbag2_reader_check.js /tmp/bags/test_sqlite3.zip --iterate --expect-status ready
 node web/rosbag2_reader_check.js /tmp/bags/test_no_point_time --expect-status action_required
 node web/map_export_check.mjs /tmp/export
-g++ -std=c++17 -Igraph_based_slam/include web/autoware_tiles_check.cpp -o /tmp/tiles
+g++ -std=c++17 -Iros/graph_based_slam/include web/autoware_tiles_check.cpp -o /tmp/tiles
 python3 web/map_export_verify.py /tmp/export --tiles /tmp/tiles
 node web/georef_check.mjs /tmp/bags/test_gnss web/demo_reference.tum /tmp/georef
 python3 web/georef_verify.py /tmp/georef --tiles /tmp/tiles
@@ -156,9 +156,9 @@ search's reach; the page's place recognition (ScanContext, `use_scan_context` in
 `omp_shim`:
 
 ```bash
-G=graph_based_slam; B="-std=c++17 -O2 -DNDEBUG -include web/omp_shim/omp.h -Iweb/omp_shim \
+G=ros/graph_based_slam; B="-std=c++17 -O2 -DNDEBUG -include web/omp_shim/omp.h -Iweb/omp_shim \
   -DG2O_USE_VENDORED_CERES -I$G/include -I$G/third_party/small_gicp/include \
-  -Ilidarslam_plugin_interfaces/include -IThirdparty/ndt_omp_ros2/include \
+  -Iros/lidarslam_plugin_interfaces/include -IThirdparty/ndt_omp_ros2/include \
   -I/usr/include/pcl-1.14 -I/usr/include/eigen3 -I/tmp/wasm-include"
 for f in $G/src/graph_slam_application.cpp $G/src/three_d_bbs_loop_verifier.cpp \
     $G/third_party/small_gicp/src/small_gicp/registration/registration.cpp \
