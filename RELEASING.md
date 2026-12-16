@@ -237,7 +237,7 @@ through PyPI's Trusted Publishing from the GitHub environment `pypi`; no token i
 stored in the repository. The package version is the `VERSION` file, read when
 the wheel is built. PyPI never accepts a version twice, so a bad upload is
 superseded by the next version, not replaced. No sdist is uploaded: the package
-builds from the repository tree (`pip install ./lidarslam_core`).
+builds from the repository tree (`pip install ./core`).
 
 One-time setup on PyPI, done by a project owner while signed in at pypi.org:
 *Your account → Publishing → Add a new pending publisher → GitHub*, with

@@ -1,6 +1,6 @@
 # README media
 
-## Live map building (`lidarslam/images/slam_koide_outdoor_hard_02a.gif`)
+## Live map building (`ros/lidarslam/images/slam_koide_outdoor_hard_02a.gif`)
 
 **Data:** [Hard Point Cloud Localization Dataset](https://zenodo.org/records/10122133) (Koide et al., CC BY 4.0), sequence `outdoor_hard_02a`.
 - Handheld Livox MID-360, 363 s.
@@ -15,15 +15,15 @@ python3 tools/readme_media/scale_imu_bag.py <dataset>/sequences/outdoor_hard_02a
 bash scripts/run_rko_lio_graph_benchmark.sh \
   --bag outdoor_hard_02a_scaled --lidar-topic /livox/points --imu-topic /livox/imu \
   --base-frame livox_frame \
-  --rko-param lidarslam/param/rko_lio_mid360_handheld_outdoor.yaml \
-  --lidarslam-param lidarslam/param/lidarslam.yaml \
+  --rko-param ros/lidarslam/param/rko_lio_mid360_handheld_outdoor.yaml \
+  --lidarslam-param ros/lidarslam/param/lidarslam.yaml \
   --reference-tum gt_02a.tum --reference-meta ref_meta.json --skip-reference-gen \
   --publish-static-tf false --quiescence-secs 60 --save-timeout-secs 420 \
   --output-dir run_02a
 ```
 
 - `gt_02a.tum` is the dataset ground truth for this sequence in TUM format. `ref_meta.json` is `{}`.
-- RKO-LIO uses `lidarslam/param/rko_lio_mid360_handheld_outdoor.yaml`. Its two changes from the earlier outdoor settings (`voxel_size` 0.5, gravity alignment over a 40 s window) were **selected on this sequence**. They were then checked unchanged on `outdoor_hard_02b` and `01b`. Three later changes were checked on all sequences: `max_scan_delta_sec` of 3 s fixes a heading failure on `01b` and leaves this sequence unchanged, re-levelling the local map lowers vertical error on all three, and `min_icp_keypoints: 100` skips occluded scans (held-out `01a` 1.56 → 0.72 m, this sequence 0.53 → 0.55 m). See [the profile study](research/koide-handheld-outdoor-profile-2026-10.md).
+- RKO-LIO uses `ros/lidarslam/param/rko_lio_mid360_handheld_outdoor.yaml`. Its two changes from the earlier outdoor settings (`voxel_size` 0.5, gravity alignment over a 40 s window) were **selected on this sequence**. They were then checked unchanged on `outdoor_hard_02b` and `01b`. Three later changes were checked on all sequences: `max_scan_delta_sec` of 3 s fixes a heading failure on `01b` and leaves this sequence unchanged, re-levelling the local map lowers vertical error on all three, and `min_icp_keypoints: 100` skips occluded scans (held-out `01a` 1.56 → 0.72 m, this sequence 0.53 → 0.55 m). See [the profile study](research/koide-handheld-outdoor-profile-2026-10.md).
 - `scanmatcher` and `graph_based_slam` were built from `acffebf`. Its C++ sources, launch files and parameters are identical to `develop` at `1c1bc322`; only two Python tests differ.
 - RKO-LIO was built from the pinned `e5f731f`.
 
@@ -55,7 +55,7 @@ ffmpeg -framerate 15 -i frames/frame_%04d.png \
 
 ## Stairs and a metro tunnel (GEODE)
 
-Files: `lidarslam/images/slam_geode_stairs_beta.gif` and `lidarslam/images/slam_geode_tunnel4_beta.gif`.
+Files: `ros/lidarslam/images/slam_geode_stairs_beta.gif` and `ros/lidarslam/images/slam_geode_tunnel4_beta.gif`.
 
 **Data:** [GEODE](https://github.com/PengYu-Team/GEODE_dataset) (Chen et al., "Heterogeneous LiDAR Dataset for Benchmarking Robust Localization in Diverse Degenerate Scenarios", IJRR 2025, [arXiv:2409.04961](https://arxiv.org/abs/2409.04961)), device β: Ouster OS1-64 and Xsens MTi-30. The dataset pages state no licence.
 - `stairs_beta`: handheld, 331 s, 300 m. The walk goes down one stairwell (21 m), along the lower level and up a second stairwell.
@@ -128,7 +128,7 @@ cd /home/user/bench/spires_ms
 bash /home/user/lidar_slam_ros2/bench_report/scripts/p3_spires_join.sh join_nc03_nc04_nc01 nc03 nc04 nc01
 ```
 
-- `p3_spires_session.sh` converts the sequence to a ROS 2 bag (`bench_report/scripts/oxford_to_ros2.py`). It then runs the RKO-LIO frontend with the Phase 1 configuration and records its odometry and deskewed scans (thinned to 0.1 m) as the backend input. Last, it runs `graph_slam_offline_runner` with `lidarslam/param/lidarslam_mid360_rko_graph_walking.yaml`.
+- `p3_spires_session.sh` converts the sequence to a ROS 2 bag (`bench_report/scripts/oxford_to_ros2.py`). It then runs the RKO-LIO frontend with the Phase 1 configuration and records its odometry and deskewed scans (thinned to 0.1 m) as the backend input. Last, it runs `graph_slam_offline_runner` with `ros/lidarslam/param/lidarslam_mid360_rko_graph_walking.yaml`.
 - `p3_spires_join.sh` runs [`graph_slam_multisession_join`](architecture/multisession-join.md) with the same parameter file. Walk 03 is the reference, and each walk joins the map built so far. The tool is given nothing about where the walks start relative to each other.
 
 **Result** (`bench_report/data/oxford/multisession_gif_2026-10-31/new_college_join_report.yaml`):
@@ -176,16 +176,16 @@ python3 bench_report/scripts/p3_multisession_glow_gif.py join_nc03_nc04_nc01/joi
 - Each session's path is drawn in its season's colour, placed by the transform it committed. Cells it added light up in that colour; cells change detection removed light up in red.
 - The bars are the seconds to relocalize, on a log scale. The GIF is 672×378, 10 fps (4.2 MB).
 
-## Pose uncertainty while mapping (`lidarslam/images/pose_uncertainty_mid360_drive.gif`)
+## Pose uncertainty while mapping (`ros/lidarslam/images/pose_uncertainty_mid360_drive.gif`)
 
 **Data:** [Driving SLAM Test with Livox MID360](https://zenodo.org/records/14841855) (Koide, CC BY 4.0), `rosbag2_2024_04_16-14_17_01` (277 s, the Docker first-map demo bag), `/livox/lidar` and `/livox/imu`.
 
-**Run** (the `rko_lio_graph_mid360_preset` inputs, ROS-free core engine; `uncertainty.yaml` is `lidarslam/param/lidarslam_mid360_rko_graph.yaml` plus `pose_uncertainty_output: true` and `pose_uncertainty_timeline: true`):
+**Run** (the `rko_lio_graph_mid360_preset` inputs, ROS-free core engine; `uncertainty.yaml` is `ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml` plus `pose_uncertainty_output: true` and `pose_uncertainty_timeline: true`):
 
 ```bash
 python3 scripts/run_rko_lio_graph_core.py --bag rosbag2_2024_04_16-14_17_01 \
   --lidar-topic /livox/lidar --imu-topic /livox/imu \
-  --lidarslam-param uncertainty.yaml --rko-param lidarslam/param/rko_lio_mid360.yaml \
+  --lidarslam-param uncertainty.yaml --rko-param ros/lidarslam/param/rko_lio_mid360.yaml \
   --output-dir run --generate-lanelet2 false
 ```
 
@@ -222,7 +222,7 @@ python3 tools/readme_media/render_pose_uncertainty.py \
 - 157 of the 636 states (evenly spaced, plus every loop closure and the state before it), 960×540, 1.6 MB; the same timeline gives the same GIF bytes.
 - Left: the submaps of each state as estimated then, coloured by σ (one-hue scale, the same in every frame); the grey map is the final one, so it does not move with the estimate. Right: the newest submap's σ, dashed lines at new loop edges.
 
-## KITTI street as a 3DGS driving simulator (`lidarslam/images/kitti_3dgs_drive_sim.gif`)
+## KITTI street as a 3DGS driving simulator (`ros/lidarslam/images/kitti_3dgs_drive_sim.gif`)
 
 **Data:** [KITTI raw](https://www.cvlibs.net/datasets/kitti/raw_data.php) drive `2011_09_30_drive_0018` (CC BY-NC-SA 3.0, non-commercial), Velodyne HDL-64 + OXTS IMU + left colour camera, about 2.2 km.
 
@@ -234,7 +234,7 @@ python3 tools/readme_media/render_pose_uncertainty.py \
 
 **Result:** in the closed loop the car steers on visual localization of its own rendered camera and finishes the whole drive: 580 / 633 visual fixes, position error mean 0.25 m / max 2.54 m, cross-track max 0.84 m. With wheel odometry alone the error reaches 389 m.
 
-## 3DGS from LiDAR SLAM poses vs SfM poses (`lidarslam/images/slam_vs_sfm_3dgs.gif`)
+## 3DGS from LiDAR SLAM poses vs SfM poses (`ros/lidarslam/images/slam_vs_sfm_3dgs.gif`)
 
 **Data:** the same KITTI 0018 drive as above.
 - Segment a: 199 left colour images (frames 2-398, every 2nd, 613 x 185), about 291 m.

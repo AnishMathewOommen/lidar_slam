@@ -139,7 +139,7 @@ case "${PROFILE_NAME}" in
 esac
 PROFILE="${REPO_ROOT}/configs/slam_benchmark_profiles/${PROFILE_NAME}.yaml"
 REFERENCE_META="${REPO_ROOT}/configs/enwide/os_imu_to_prism.json"
-GRAPH_CONFIG="${REPO_ROOT}/lidarslam/param/lidarslam.yaml"
+GRAPH_CONFIG="${REPO_ROOT}/ros/lidarslam/param/lidarslam.yaml"
 
 for required in \
   "${BAG}/metadata.yaml" "${MANIFEST}" "${GT}" "${PROFILE}" \

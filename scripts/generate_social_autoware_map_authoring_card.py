@@ -15,7 +15,7 @@ import generate_social_autoware_demo_video as media
 
 DEFAULT_OUTPUT = (
     media.REPO_ROOT
-    / 'lidarslam'
+    / 'ros' / 'lidarslam'
     / 'images'
     / 'social_autoware_map_authoring.png'
 )

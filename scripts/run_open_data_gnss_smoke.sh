@@ -3,8 +3,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SOURCE_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-if [[ -f "${SOURCE_ROOT}/lidarslam/package.xml" ]]; then
-  PACKAGE_SHARE="${SOURCE_ROOT}/lidarslam"
+if [[ -f "${SOURCE_ROOT}/ros/lidarslam/package.xml" ]]; then
+  PACKAGE_SHARE="${SOURCE_ROOT}/ros/lidarslam"
   WORK_ROOT="${SOURCE_ROOT}"
   WORKSPACE_SETUP=""
   if [[ -f "${SOURCE_ROOT}/install/setup.bash" ]]; then
@@ -32,7 +32,7 @@ Options:
   --points-topic TOPIC        PointCloud2 topic in the main bag (auto-detects if omitted).
   --imu-topic TOPIC           Imu topic in the main bag (auto-detects if omitted).
   --gnss-topic TOPIC          NavSatFix topic (auto-detects if omitted).
-  --param FILE                Base lidarslam parameter YAML (default: lidarslam/param/lidarslam.yaml).
+  --param FILE                Base lidarslam parameter YAML (default: ros/lidarslam/param/lidarslam.yaml).
   --save-dir DIR              Output directory (default: output/open_data_gnss_smoke_<timestamp>).
   --rate FLOAT                ros2 bag play rate (default: 1.0).
   --drain-sec SEC             Extra wait before /map_save (default: 15).

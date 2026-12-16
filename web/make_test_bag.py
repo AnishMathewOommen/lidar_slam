@@ -49,11 +49,11 @@ def livox_msgs(package: str) -> dict:
     }
 
 
-VELODYNE_MSGS = {  # lidarslam_core/python/lidarslam/velodyne.py
+VELODYNE_MSGS = {  # core/python/lidarslam/velodyne.py
     'velodyne_msgs/msg/VelodynePacket': 'builtin_interfaces/Time stamp\nuint8[1206] data\n',
     'velodyne_msgs/msg/VelodyneScan': 'std_msgs/Header header\nvelodyne_msgs/VelodynePacket[] packets\n',
 }
-VLP16_CALIBRATION = (Path(__file__).resolve().parents[1] / 'lidarslam_core' / 'third_party' /
+VLP16_CALIBRATION = (Path(__file__).resolve().parents[1] / 'core' / 'third_party' /
                      'velodyne_pointcloud' / 'params' / 'VLP16db.yaml')
 
 

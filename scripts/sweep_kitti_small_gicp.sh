@@ -85,7 +85,7 @@ fi
 mkdir -p "$OUTPUT_ROOT"
 
 LIDAR_TOPIC="/kitti/velodyne/points"
-LIDARSLAM_PARAM="${REPO_ROOT}/lidarslam/param/lidarslam_kitti_velodyne.yaml"
+LIDARSLAM_PARAM="${REPO_ROOT}/ros/lidarslam/param/lidarslam_kitti_velodyne.yaml"
 
 # name|args... (passed to run_small_gicp_graph_benchmark.sh)
 CONFIGS=(

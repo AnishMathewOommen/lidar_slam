@@ -17,7 +17,7 @@ from lidarslam_benchmark_tools.generate_readme_large_loop_map_figure import DEFA
 
 
 ROOT = Path(__file__).resolve().parents[1]
-IMAGE_DIR = ROOT / "lidarslam" / "images"
+IMAGE_DIR = ROOT / "ros" / "lidarslam" / "images"
 DEFAULT_OUT = IMAGE_DIR / "mid360_loop_closure_zoom.png"
 
 

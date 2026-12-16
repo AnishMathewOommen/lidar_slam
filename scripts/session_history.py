@@ -20,7 +20,7 @@ from typing import Any, Sequence
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
-SOURCE_LAYOUT = (REPO_ROOT / 'lidarslam' / 'package.xml').is_file()
+SOURCE_LAYOUT = (REPO_ROOT / 'ros' / 'lidarslam' / 'package.xml').is_file()
 WORK_ROOT = REPO_ROOT if SOURCE_LAYOUT else Path.cwd()
 CATALOG_SCHEMA = 'map-session-catalog-v1.schema.json'
 CATALOG_SCHEMA_URI = (

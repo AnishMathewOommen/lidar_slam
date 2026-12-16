@@ -83,8 +83,8 @@
       "properties": {
         "path": {
           "enum": [
-            "lidarslam/images/map.png",
-            "lidarslam/images/path.png"
+            "ros/lidarslam/images/map.png",
+            "ros/lidarslam/images/path.png"
           ]
         },
         "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
@@ -99,8 +99,8 @@
         "image": {
           "type": ["string", "null"],
           "enum": [
-            "lidarslam/images/map.png",
-            "lidarslam/images/path.png",
+            "ros/lidarslam/images/map.png",
+            "ros/lidarslam/images/path.png",
             null
           ]
         },

@@ -40,8 +40,8 @@ except ModuleNotFoundError as exc:
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
-SOURCE_LAYOUT = (REPO_ROOT / 'lidarslam' / 'package.xml').is_file()
-PACKAGE_SHARE = REPO_ROOT / 'lidarslam' if SOURCE_LAYOUT else REPO_ROOT.parent
+SOURCE_LAYOUT = (REPO_ROOT / 'ros' / 'lidarslam' / 'package.xml').is_file()
+PACKAGE_SHARE = REPO_ROOT / 'ros' / 'lidarslam' if SOURCE_LAYOUT else REPO_ROOT.parent
 WORK_ROOT = REPO_ROOT if SOURCE_LAYOUT else Path.cwd()
 SCHEMA_VERSION = 1
 SCHEMA_URI = (
@@ -3772,7 +3772,7 @@ def _check_runtime(profile_id: str, engine: str = 'auto') -> int:
             )
         if issues:
             _print_runtime_failure(issues, [
-                'pip install ./lidarslam_core   # from the lidar_slam_ros2 checkout',
+                'pip install ./core   # from the lidar_slam_ros2 checkout',
                 'or install the ROS 2 packages and pass --engine ros2',
             ])
             return 2

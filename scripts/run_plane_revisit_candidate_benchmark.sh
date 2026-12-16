@@ -11,7 +11,7 @@ BAG=""
 REFERENCE_TUM=""
 DENSE_RAW_TUM=""
 FIXED_LOOP_EDGES=""
-PARAMS="${REPO_ROOT}/lidarslam/param/lidarslam_mid360_rko_graph.yaml"
+PARAMS="${REPO_ROOT}/ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml"
 SETUP_FILE="${REPO_ROOT}/../install/setup.bash"
 if [[ ! -f "${SETUP_FILE}" ]]; then
   SETUP_FILE="${REPO_ROOT}/install/setup.bash"

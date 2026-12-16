@@ -22,7 +22,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPT_PARENT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-if [[ -f "${SCRIPT_PARENT}/Dockerfile" && -f "${SCRIPT_PARENT}/lidarslam/package.xml" ]]; then
+if [[ -f "${SCRIPT_PARENT}/Dockerfile" && -f "${SCRIPT_PARENT}/ros/lidarslam/package.xml" ]]; then
   WORK_ROOT="${SCRIPT_PARENT}"
 else
   WORK_ROOT="${PWD}"

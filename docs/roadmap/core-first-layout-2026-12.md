@@ -39,8 +39,9 @@ Target tree:
 core/            # was lidarslam_core/: C++ core, Python package, wheel build
 ros/             # the colcon workspace content
   lidarslam/  lidarslam_msgs/  scanmatcher/  graph_based_slam/
-  lidarslam_active/  lidarslam_benchmark_tools/  lidarslam_registration_loader/
+  lidarslam_active/  lidarslam_registration_loader/
   lidarslam_plugin_interfaces/  lidarslam_default_plugins/  lidarslam_fake_registration_plugins/
+lidarslam_benchmark_tools/   # stays at the root: a Python package over scripts/, not a ROS package
 web/  scripts/  tools/  configs/  docs/  Thirdparty/
 ```
 
@@ -50,6 +51,18 @@ web/  scripts/  tools/  configs/  docs/  Thirdparty/
   `lidarslam_core/CMakeLists.txt` (`GBS_ROOT`), `pyproject.toml`, CI workflows, `scripts/`,
   `run_default_ci_checks.sh`, Dockerfiles, `docs/repository-layout.md`, AGENTS.md. `git mv`
   only, plus path edits.
+  *Status (2026-12-16):* done on `claude/busy-cerf-43ooy5`. Root-relative paths in code, CI,
+  scripts, tests and current docs point at `ros/` and `core/`; files under `ros/` that find the
+  repository root by depth (`Path(__file__).parents[N]`, `${CMAKE_CURRENT_SOURCE_DIR}/..`) look
+  one level higher. Historical records keep the paths they were written with (`docs/evidence/`
+  except the machine-checked open-issue triage proposal, `docs/research/`, `docs/roadmap/`,
+  `docs/releases/`, `bench_report/`, CHANGELOGs). The canonical NDT transition patch names the
+  new paths and its SHA-256 changed with it. `scripts/check_install_upgrade.py` builds a baseline
+  release from either layout. Checks: the ROS-free Python tests of `ros/graph_based_slam`,
+  `ros/lidarslam` and `core` give the same result per test before and after the move (no test
+  that passed fails; the remaining failures need ROS 2 or network access in both), `mkdocs build
+  --strict` passes, and the ROS-free backend core builds from `core/` and passes its unit tests.
+  The colcon build and the ROS 2 tests run in CI.
 - **M1b, the shared C++ sources belong to the core.** Today `lidarslam_core/CMakeLists.txt`
   names `graph_based_slam/` sources and include directories 22 times (the ROS-free backend).
   Move those into `core/` and let `graph_based_slam` build against them, so the ROS package is

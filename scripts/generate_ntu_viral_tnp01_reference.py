@@ -122,7 +122,7 @@ def main() -> int:
     )
     parser.add_argument(
         '--rko-param',
-        default='lidarslam/param/rko_lio_ntu_viral.yaml',
+        default='ros/lidarslam/param/rko_lio_ntu_viral.yaml',
         help='RKO-LIO parameter YAML used for lidar-to-base translation',
     )
     parser.add_argument(

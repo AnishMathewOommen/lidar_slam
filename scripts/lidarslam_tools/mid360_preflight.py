@@ -396,8 +396,8 @@ class Mid360RobotPreflight:
         return textwrap.dedent(
             f"""\
             ros2 launch lidarslam rko_lio_slam.launch.py \\
-              main_param_dir:=lidarslam/param/lidarslam_mid360_rko_graph.yaml \\
-              rko_param_file:=lidarslam/param/rko_lio_mid360.yaml \\
+              main_param_dir:=ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml \\
+              rko_param_file:=ros/lidarslam/param/rko_lio_mid360.yaml \\
               bag_path:={shlex.quote(summary['bag_path'])} \\
               lidar_topic:={shlex.quote(topics.pointcloud or '')} \\
               imu_topic:={shlex.quote(topics.imu or '')} \\

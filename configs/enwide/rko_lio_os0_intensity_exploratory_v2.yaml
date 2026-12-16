@@ -45,7 +45,7 @@ intensity_peak_exclusion_radius_bins: 1
 intensity_min_filled_bins: 40
 
 # Existing soft-degeneracy gate, copied without ENWIDE-specific tuning from
-# lidarslam/param/presets/tunnel_intensity_no_radar.yaml.
+# ros/lidarslam/param/presets/tunnel_intensity_no_radar.yaml.
 intensity_disagreement_gate: true
 intensity_disagreement_min_mps: 0.2
 intensity_disagreement_min_scans: 3

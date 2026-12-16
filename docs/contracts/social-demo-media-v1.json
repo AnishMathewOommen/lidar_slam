@@ -19,18 +19,18 @@
   },
   "source_images": [
     {
-      "path": "lidarslam/images/map.png",
+      "path": "ros/lidarslam/images/map.png",
       "sha256": "152965b33b627730024ec728f1326e154887386c94b247c86d2b7d25699a6b3a"
     },
     {
-      "path": "lidarslam/images/path.png",
+      "path": "ros/lidarslam/images/path.png",
       "sha256": "738433942a6e7b8c2c6d450548266b1178f30d33319454b57a86fbc987657010"
     }
   ],
   "slides": [
     {
       "id": "promise",
-      "image": "lidarslam/images/map.png",
+      "image": "ros/lidarslam/images/map.png",
       "eyebrow": "lidarslam_ros2 v0.13.0",
       "title": "From rosbag2 to a verified Autoware map",
       "body": [
@@ -41,7 +41,7 @@
     },
     {
       "id": "beginner-path",
-      "image": "lidarslam/images/path.png",
+      "image": "ros/lidarslam/images/path.png",
       "eyebrow": "safe first run",
       "title": "Check first. Then make a map.",
       "body": [

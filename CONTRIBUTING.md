@@ -198,7 +198,7 @@ bash scripts/run_product_python_tests.sh
 ```
 
 It checks the ROS Python prerequisite, excludes optional `Thirdparty` tests,
-and runs `graph_based_slam/test` and `lidarslam/test` in separate pytest
+and runs `ros/graph_based_slam/test` and `ros/lidarslam/test` in separate pytest
 processes so their legacy duplicate module basename cannot collide. Use
 `--suite lidarslam` or pass a focused pytest expression after `--` when the
 change has a smaller declared scope. The preflight reports missing declared

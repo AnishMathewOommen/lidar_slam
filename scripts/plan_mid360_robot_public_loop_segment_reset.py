@@ -55,7 +55,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument('--max-range', type=float, default=100.0)
     parser.add_argument('--clip-output-root', default=str(DEFAULT_CLIP_ROOT))
     parser.add_argument('--rko-output-root', default=str(DEFAULT_RKO_OUTPUT_ROOT))
-    parser.add_argument('--lidarslam-param', default='lidarslam/param/lidarslam_mid360_rko_graph.yaml')
+    parser.add_argument('--lidarslam-param', default='ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml')
     parser.add_argument('--rko-param', default='configs/mid360_robot/rko_lio_mid360_kidnap_tolerant.yaml')
     parser.add_argument('--base-frame', default='base_link')
     parser.add_argument('--lidar-frame', default='livox_frame')

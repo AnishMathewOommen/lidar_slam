@@ -22,8 +22,8 @@ Options:
   --min-range <f>              Override RKO-LIO min_range
   --initialization-phase <bool>
                                Override RKO-LIO initialization_phase
-  --lidarslam-param <file>     graph_based_slam YAML (default: lidarslam/param/lidarslam_mid360_rko_graph.yaml)
-  --rko-param <file>           RKO-LIO YAML (default: lidarslam/param/rko_lio_mid360.yaml)
+  --lidarslam-param <file>     graph_based_slam YAML (default: ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml)
+  --rko-param <file>           RKO-LIO YAML (default: ros/lidarslam/param/rko_lio_mid360.yaml)
   --threshold-loop-closure-score <f>
                                Override threshold_loop_closure_score
   --scan-context-loop-closure-score-threshold <f>
@@ -108,8 +108,8 @@ DEFAULT_VOXEL_SIZE="0.5"
 DEFAULT_MAX_RANGE="80.0"
 DEFAULT_MIN_RANGE=""
 DEFAULT_INITIALIZATION_PHASE=""
-DEFAULT_LIDARSLAM_PARAM="${REPO_ROOT}/lidarslam/param/lidarslam_mid360_rko_graph.yaml"
-DEFAULT_RKO_PARAM="${REPO_ROOT}/lidarslam/param/rko_lio_mid360.yaml"
+DEFAULT_LIDARSLAM_PARAM="${REPO_ROOT}/ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml"
+DEFAULT_RKO_PARAM="${REPO_ROOT}/ros/lidarslam/param/rko_lio_mid360.yaml"
 
 BAG_PATH="$DEFAULT_BAG"
 REFERENCE_TUM="$DEFAULT_REFERENCE_TUM"

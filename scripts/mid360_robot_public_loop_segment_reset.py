@@ -46,7 +46,7 @@ class LoopSegmentResetOptions:
     max_range: float = 100.0
     clip_output_root: Path = Path('datasets/mid360_public_loop_segments')
     rko_output_root: Path = Path('output/mid360_public/outdoor_kidnap_segment_reset')
-    lidarslam_param: Path = Path('lidarslam/param/lidarslam_mid360_rko_graph.yaml')
+    lidarslam_param: Path = Path('ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml')
     rko_param: Path = Path('configs/mid360_robot/rko_lio_mid360_kidnap_tolerant.yaml')
     base_frame: str = 'base_link'
     lidar_frame: str = 'livox_frame'

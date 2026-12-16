@@ -11,10 +11,10 @@ on:
       - Thirdparty/rko_lio/**
       - configs/**
       - docs/schemas/bounded-filesystem-exhaustion-v1.schema.json
-      - graph_based_slam/**
-      - lidarslam/**
-      - lidarslam_msgs/**
-      - scanmatcher/**
+      - ros/graph_based_slam/**
+      - ros/lidarslam/**
+      - ros/lidarslam_msgs/**
+      - ros/scanmatcher/**
       - docker/entrypoint.sh
       - scripts/diagnose_autoware_map_run.py
       - scripts/download_mid360_robot_public_dataset.py

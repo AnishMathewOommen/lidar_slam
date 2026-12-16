@@ -125,7 +125,7 @@ Optional inputs:
 
 Internal wiring in this launch:
 
-- `scanmatcher` publishes `lidarslam_msgs/msg/MapArray` on `map_array`
+- `scanmatcher` publishes `ros/lidarslam_msgs/msg/MapArray` on `map_array`
 - `graph_based_slam` subscribes to `map_array`
 
 Voxel-grid safety:
@@ -324,7 +324,7 @@ ros2 launch graph_based_slam graphbasedslam.launch.py
 
 Default required input:
 
-- `map_array`: `lidarslam_msgs/msg/MapArray`
+- `map_array`: `ros/lidarslam_msgs/msg/MapArray`
 
 Optional backend aids:
 
@@ -641,10 +641,10 @@ ros2 launch lidarslam rko_lio_slam.launch.py \
 
 Useful parameter files:
 
-- default graph backend: `graph_based_slam/param/graphbasedslam.yaml`
-- default scanmatcher frontend: `lidarslam/param/lidarslam.yaml`
-- NTU VIRAL RKO-LIO profile: `lidarslam/param/rko_lio_ntu_viral.yaml`
-- MID360 tuned profile: `lidarslam/param/lidarslam_mid360_rko_graph.yaml`
+- default graph backend: `ros/graph_based_slam/param/graphbasedslam.yaml`
+- default scanmatcher frontend: `ros/lidarslam/param/lidarslam.yaml`
+- NTU VIRAL RKO-LIO profile: `ros/lidarslam/param/rko_lio_ntu_viral.yaml`
+- MID360 tuned profile: `ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml`
 
 ## Save Maps
 

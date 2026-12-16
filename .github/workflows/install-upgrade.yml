@@ -5,7 +5,7 @@ on:
     branches:
       - develop
     paths:
-      - lidarslam/**
+      - ros/lidarslam/**
       - scripts/check_install_upgrade.py
       - scripts/check_installed_product_cli.py
       - docs/schemas/install-upgrade-v1.schema.json
@@ -81,7 +81,7 @@ jobs:
           print('install upgrade evidence: PASS')
           PY
           python3 -m pytest -q -p no:cacheprovider \
-            lidarslam/test/test_install_upgrade_contract.py
+            ros/lidarslam/test/test_install_upgrade_contract.py
 
       - name: Publish evidence summary
         if: always()

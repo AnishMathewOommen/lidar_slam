@@ -140,7 +140,7 @@ canonical-package `scanmatcher` build also passes all 109 tests. The parent has 
 its registration ownership and casts to the PCL shared-pointer API, so the
 post-upstream transition patch is limited to dependency-name replacement and
 the upstream spelling of `setOutlierRatio`; that patch has SHA-256
-`acc8caa8f03464b307712032ce80a84e907d2b0ef1f88a6b6fb30436caafb3df`.
+`0858287261f2511969be0880c9f7470d5c2e7f05a7cdeaab2c49e51ab907a49f`.
 It covers all three direct consumers: two `scanmatcher` build references,
 seven `graph_based_slam` build references, five `lidarslam_default_plugins`
 build references, and all three package manifests. The complete canonical
@@ -279,7 +279,7 @@ force-push without first inspecting the release repository.
 ### rko_lio binary compatibility is proven for the golden path
 
 The RKO-LIO flagship launch (`rko_lio_slam.launch.py`) uses the `rko_lio`
-package at runtime. `lidarslam/package.xml` now declares
+package at runtime. `ros/lidarslam/package.xml` now declares
 `<exec_depend version_gte="0.3.2">rko_lio</exec_depend>`, so an installed
 flagship path cannot silently resolve to the older main-repository builds.
 
@@ -291,7 +291,7 @@ official PRBonn v0.3.2 (`48e12f9`). Its package metadata is therefore aligned
 at `0.3.2` while retaining the fork's offline-completion, recovery,
 diagnostics, and opt-in research changes. The
 `test_bundled_dependency_version_alignment` CI gate rejects a future bundled
-package version below the `lidarslam/package.xml` runtime minimum.
+package version below the `ros/lidarslam/package.xml` runtime minimum.
 
 The successful official-binary gate still proves only the maintained
 MID-360 golden path against the unmodified official package. It does not
@@ -333,7 +333,7 @@ passes. ROS main already carries `rko_lio 0.4.2-1` for Humble and Jazzy.
 The compatibility workflow runs when its product boundary changes on
 `develop`, is scheduled weekly to detect repository drift, and can be
 dispatched manually. It intentionally uses the maintained MID-360 preset:
-`lidarslam/param/rko_lio_mid360.yaml` only uses parameters implemented by the
+`ros/lidarslam/param/rko_lio_mid360.yaml` only uses parameters implemented by the
 official `0.3.2` line. Research presets containing fork-only recovery,
 diagnostic, radar, visual, or gravity parameters are outside this gate. The
 NTU-VIRAL preset is also outside the first adoption gate because it currently
@@ -446,7 +446,7 @@ and workflow are described in [Distribution and installed CLI](distribution.md#r
 
 ## Known caveats
 
-- `lidarslam/images/` demo media (~25 MB of GIF/mp4/png) ships inside the
+- `ros/lidarslam/images/` demo media (~25 MB of GIF/mp4/png) ships inside the
   source package because the README references those paths. Acceptable for
   now; moving demo media out of the package directory is a possible later
   cleanup to slim the source deb.
@@ -457,7 +457,7 @@ and workflow are described in [Distribution and installed CLI](distribution.md#r
   contains no `Thirdparty/` sources. Do not move release-relevant code into
   `Thirdparty/`.
 - `graph_based_slam` vendors small_gicp (MIT) in
-  `graph_based_slam/third_party/small_gicp`, inside the package directory, so
+  `ros/graph_based_slam/third_party/small_gicp`, inside the package directory, so
   the upstream tarball carries it and `SMALL_GICP` loop registration is in
   the binary package. Its `package.xml` lists the MIT license with that
   file; there is no `small_gicp` rosdep key to resolve.

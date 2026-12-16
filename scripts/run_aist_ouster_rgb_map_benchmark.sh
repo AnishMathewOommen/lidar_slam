@@ -8,7 +8,7 @@ BAG=""
 EXTRINSIC=""
 OUTPUT_DIR=""
 FRONTEND_RUNS=2
-PARAMS="${REPO_ROOT}/lidarslam/param/lidarslam_lo.yaml"
+PARAMS="${REPO_ROOT}/ros/lidarslam/param/lidarslam_lo.yaml"
 LOCALIZATION_ZOO="${LOCALIZATION_ZOO:-}"
 
 usage() {

@@ -107,7 +107,7 @@ def write_metrics(
             "success": True,
             "rtf": lid_rtf,
             "wall_sec": lid_wall,
-            "param_path": "lidarslam/param/lidarslam.yaml",
+            "param_path": "ros/lidarslam/param/lidarslam.yaml",
             "tum_path": str(corrected_tum),
             "log_path": str(log_path),
         },

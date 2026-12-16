@@ -17,7 +17,7 @@ import yaml
 
 SCHEMA_VERSION = 1
 SOURCE_LAYOUT = (
-    Path(__file__).resolve().parent.parent / 'lidarslam' / 'package.xml'
+    Path(__file__).resolve().parent.parent / 'ros' / 'lidarslam' / 'package.xml'
 ).is_file()
 SCHEMA_URI = 'https://rsasaki0109.github.io/lidar_slam_ros2/schemas/diagnosis-v1.schema.json'
 

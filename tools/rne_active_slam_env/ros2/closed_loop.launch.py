@@ -37,9 +37,9 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 PYTHON = '/usr/bin/python3.12'
 RKO_PARAM = os.path.join(ROOT, 'tools', 'rne_active_slam_env',
                          'rko_lio_mid360_walking_translation_prior.yaml')
-GRAPH_PARAM = os.path.join(ROOT, 'lidarslam', 'param', 'lidarslam_mid360_rko_graph_walking.yaml')
+GRAPH_PARAM = os.path.join(ROOT, 'ros', 'lidarslam', 'param', 'lidarslam_mid360_rko_graph_walking.yaml')
 NAV2_PARAM = os.path.join(HERE, 'nav2_params.yaml')
-EXPLORATION_PARAM = os.path.join(ROOT, 'lidarslam_active', 'config', 'exploration.yaml')
+EXPLORATION_PARAM = os.path.join(ROOT, 'ros', 'lidarslam_active', 'config', 'exploration.yaml')
 
 
 def navigation_nodes():

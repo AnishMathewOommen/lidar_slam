@@ -88,7 +88,7 @@ MID360_EMPTY_FRAME_CHECKS = (
         '-m',
         'pytest',
         '-q',
-        'graph_based_slam/test/test_mid360_robot_tools.py',
+        'ros/graph_based_slam/test/test_mid360_robot_tools.py',
         '-k',
         'frame',
     ),
@@ -98,7 +98,7 @@ MID360_EMPTY_FRAME_CHECKS = (
         'flake8',
         '--select=E9,F63,F7,F82',
         'scripts/lidarslam_tools/mid360_preflight.py',
-        'graph_based_slam/test/test_mid360_robot_tools.py',
+        'ros/graph_based_slam/test/test_mid360_robot_tools.py',
     ),
     ('git', 'diff', '--check'),
 )

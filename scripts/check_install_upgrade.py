@@ -276,8 +276,11 @@ def run(args: argparse.Namespace) -> int:
         work = Path(temporary)
         baseline_source = work / 'baseline-source'
         _extract_baseline(args.baseline_ref, baseline_source)
-        baseline_package = baseline_source / 'lidarslam'
-        candidate_package = REPO_ROOT / 'lidarslam'
+        # Releases before the core-first layout keep the ROS 2 packages at the root.
+        baseline_package = baseline_source / 'ros' / 'lidarslam'
+        if not baseline_package.is_dir():
+            baseline_package = baseline_source / 'lidarslam'
+        candidate_package = REPO_ROOT / 'ros' / 'lidarslam'
         upgrade_prefix = work / 'upgrade-prefix'
         fresh_prefix = work / 'fresh-prefix'
 

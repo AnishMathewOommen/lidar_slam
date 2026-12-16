@@ -45,8 +45,8 @@ Optional:
   --bag <dir>                rosbag2 dir (default: demo_data/glim_mid360/rosbag2_2024_04_16-14_17_01)
   --reference-tum <file>     TUM reference (default: output/glim_mid360_reference.tum)
   --base-param <file>        base graph_based_slam YAML
-                             (default: lidarslam/param/lidarslam_mid360_rko_graph.yaml)
-  --rko-param <file>         RKO-LIO YAML (default: lidarslam/param/rko_lio_mid360.yaml)
+                             (default: ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml)
+  --rko-param <file>         RKO-LIO YAML (default: ros/lidarslam/param/rko_lio_mid360.yaml)
   --output-dir <dir>         output dir (default: output/triangle_ablation_mid360_<timestamp>)
   --report-out <file>        markdown report (default: <output-dir>/triangle_ablation_report.md)
   --keep-yaml                keep derived baseline / candidate YAMLs
@@ -60,8 +60,8 @@ REPO_ROOT=$(cd "${SCRIPT_DIR}/.." && pwd)
 
 DEFAULT_BAG="${REPO_ROOT}/demo_data/glim_mid360/rosbag2_2024_04_16-14_17_01"
 DEFAULT_REFERENCE_TUM="${REPO_ROOT}/output/glim_mid360_reference.tum"
-DEFAULT_BASE_PARAM="${REPO_ROOT}/lidarslam/param/lidarslam_mid360_rko_graph.yaml"
-DEFAULT_RKO_PARAM="${REPO_ROOT}/lidarslam/param/rko_lio_mid360.yaml"
+DEFAULT_BASE_PARAM="${REPO_ROOT}/ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml"
+DEFAULT_RKO_PARAM="${REPO_ROOT}/ros/lidarslam/param/rko_lio_mid360.yaml"
 
 BAG_PATH="$DEFAULT_BAG"
 REFERENCE_TUM="$DEFAULT_REFERENCE_TUM"

@@ -197,10 +197,10 @@ run_suite() {
 }
 
 if [[ "${RUN_GRAPH}" == "true" ]]; then
-  run_suite "graph_based_slam" "graph_based_slam/test"
+  run_suite "graph_based_slam" "ros/graph_based_slam/test"
 fi
 if [[ "${RUN_LIDARSLAM}" == "true" ]]; then
-  run_suite "lidarslam" "lidarslam/test"
+  run_suite "lidarslam" "ros/lidarslam/test"
 fi
 
 if [[ ${#FAILED_SUITES[@]} -gt 0 ]]; then

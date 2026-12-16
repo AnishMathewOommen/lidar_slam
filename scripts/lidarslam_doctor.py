@@ -69,7 +69,7 @@ def _source_layout(script_dir: Path) -> bool:
     root = script_dir.parent
     return (
         (root / 'VERSION').is_file()
-        and (root / 'lidarslam' / 'package.xml').is_file()
+        and (root / 'ros' / 'lidarslam' / 'package.xml').is_file()
     )
 
 
@@ -77,7 +77,7 @@ def _product_paths(script_dir: Path) -> dict[str, Path | bool]:
     source_layout = _source_layout(script_dir)
     if source_layout:
         product_root = script_dir.parent
-        manifest = product_root / 'lidarslam' / 'product-runtime-files.txt'
+        manifest = product_root / 'ros' / 'lidarslam' / 'product-runtime-files.txt'
         version = product_root / 'VERSION'
     else:
         product_root = script_dir.parent

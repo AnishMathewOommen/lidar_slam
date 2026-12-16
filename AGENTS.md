@@ -4,10 +4,14 @@ ROS 2 LiDAR SLAM パッケージ。RKO-LIO フロントエンド + graph_based_s
 
 ## パッケージ構成
 
-- `lidarslam` - 統合パッケージ（launch ファイル）
-- `scanmatcher` - フロントエンド（NDT/FastGICP/SmallGICP）
-- `graph_based_slam` - バックエンド（ループクロージャ、ポーズグラフ最適化）
-- `lidarslam_msgs` - カスタムメッセージ（MapArray, SubMap）
+- `core/` - ROS 非依存コア（plain CMake ビルド + `lidarslam` Python パッケージ、`pip install ./core`）
+- `ros/` - ROS 2 パッケージ群（colcon はリポジトリルートから再帰的に検出）
+  - `ros/lidarslam` - 統合パッケージ（launch ファイル）
+  - `ros/scanmatcher` - フロントエンド（NDT/FastGICP/SmallGICP）
+  - `ros/graph_based_slam` - バックエンド（ループクロージャ、ポーズグラフ最適化）
+  - `ros/lidarslam_msgs` - カスタムメッセージ（MapArray, SubMap）
+  - `ros/lidarslam_*` - レジストレーションプラグイン、active SLAM
+- `lidarslam_benchmark_tools/` - `scripts/` のベンチマーク・レポートツールを Python パッケージとして公開
 - `Thirdparty/` - サブモジュール群（rko_lio, ndt_omp_ros2 等）
 
 ## ビルド

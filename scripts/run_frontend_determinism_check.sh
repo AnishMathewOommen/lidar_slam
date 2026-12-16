@@ -11,7 +11,7 @@ set -euo pipefail
 #     --bag demo_data/ntu_viral/tnp_01_points_restamped_vn100_rosbag2 \
 #     --cloud-topic /os1_cloud_node1/points \
 #     [--imu-topic /imu/imu] \
-#     [--params lidarslam/param/lidarslam.yaml] \
+#     [--params ros/lidarslam/param/lidarslam.yaml] \
 #     [--runs 3] [--max-clouds 0] \
 #     [--ros-domain-base 120] \
 #     [--save-map] \
@@ -31,7 +31,7 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 BAG=""
 CLOUD_TOPIC=""
 IMU_TOPIC=""
-PARAMS="${REPO_ROOT}/lidarslam/param/lidarslam.yaml"
+PARAMS="${REPO_ROOT}/ros/lidarslam/param/lidarslam.yaml"
 RUNS=3
 MAX_CLOUDS=0
 OUTPUT_DIR="${REPO_ROOT}/output/frontend_determinism_$(date +%Y%m%d_%H%M%S)"

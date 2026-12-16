@@ -14,7 +14,7 @@ GrandTour and its limits are in `bench_report/REPORT.md` chapter 38 and
 ## Build
 
 Built in every build of `graph_based_slam`: it uses the small_gicp copy vendored in
-`graph_based_slam/third_party/small_gicp` (the same one as `registration_method: SMALL_GICP`).
+`ros/graph_based_slam/third_party/small_gicp` (the same one as `registration_method: SMALL_GICP`).
 
 ## In the product
 
@@ -36,7 +36,7 @@ The first session is the reference frame. All sessions must come from the same r
 
 ```bash
 graph_slam_multisession_join --ros-args \
-  --params-file lidarslam/param/lidarslam_mid360_rko_graph_walking.yaml \
+  --params-file ros/lidarslam/param/lidarslam_mid360_rko_graph_walking.yaml \
   -p "session_bag_paths:=['/data/run1/backend_input','/data/run2/backend_input']" \
   -p "session_backend_dirs:=['/out/run1','/out/run2']" \
   -p extrinsic_lidar2base_quat_xyzw_xyz:=[0,0,0,1,0,0,0] \
