@@ -82,6 +82,7 @@ nav:
   - Get Started:
       - Getting Started: getting-started.md
       - Try It in Your Browser: browser-demo.md
+      - Interactive 2D SLAM Simulator: slam-simulator.md
       - Recording a Good Bag: recording-guide.md
       - よい bag の録り方: recording-guide-ja.md
       - Keep One Map Over Time: long-term-maps.md

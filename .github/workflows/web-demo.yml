@@ -5,6 +5,7 @@ on:
     paths:
       - 'web/**'
       - 'docs/demo/**'
+      - 'docs/sim/**'
       - 'Thirdparty/rko_lio'
       - 'Thirdparty/ndt_omp_ros2'
       - 'ros/graph_based_slam/src/graph_slam_application.cpp'
@@ -57,6 +58,7 @@ jobs:
           python3 web/georef_verify.py "${RUNNER_TEMP}/georef" --tiles "${RUNNER_TEMP}/tiles"
           node web/i18n_check.mjs
           node web/scan_merge_check.mjs
+          node web/sim_check.js
           python3 web/guide_check.py
           node web/report_check.mjs
           node web/report_pdf_check.mjs
