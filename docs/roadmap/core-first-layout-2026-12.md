@@ -1,9 +1,8 @@
-# Core-first layout, then a Studio (2026-12)
+# Core-first layout (2026-12)
 
 Goal: the ROS-free core is the product, in the repository's layout as it already is in its
 install (`pip install lidarslam`, no ROS 2 needed). ROS 2 stays as a thin integration layer for
-live robots and Autoware users; it is no longer the centre of the repository. The project keeps
-its name, **lidar_slam**, until it has a studio to show; then it is renamed once.
+live robots and Autoware users; it is no longer the centre of the repository.
 
 Decisions (maintainer):
 
@@ -11,30 +10,26 @@ Decisions (maintainer):
   install lidarslam`) becomes the primary product, and the ROS 2 packages stay as an adapter.
   Removing them (live input straight from sensor SDKs, dropping the Humble/Jazzy matrix) is out
   of scope.
-- **Keep the name lidar_slam for now** (2026-12-16). Robot developers want both a map and
-  localization in it, and SLAM, simultaneous localization and mapping, is the word they use for
-  both. A descriptive rename to "LiDAR Mapping" was considered and dropped: it reads as only half
-  of what robot developers need, and a rename has a cost (below) that buys nothing until the
-  product changes shape. Mapping uses beyond robots (surveying, construction, digital twins,
-  3DGS scenes, Autoware maps) are described in the README, not in the name.
-- **Rename once, at the Studio stage.** A repository rename breaks what GitHub does not redirect:
-  the GitHub Pages URL (222 files link `rsasaki0109.github.io/lidar_slam`), the Trusted
-  Publisher of the `lidarslam` PyPI project (it names the repository) and the `ghcr.io` image
-  path (it follows `github.repository`). This repository has been renamed before
-  (`lidar_slam_ros2` → `lidar_slam`, v0.13.0). So the next rename happens once, when the product
-  has one visual front door, and renames the repository, the PyPI distribution, the Python import
-  and the product command together. Users migrate their installs and scripts at most once.
-- **Repository names use underscores**, as `lidar_slam` and the ROS 2 package names do; PyPI
-  distribution names stay hyphenated, as PyPI normalizes them.
+- **The name stays lidar_slam** (2026-12-16). Robot developers want both a map and localization
+  in it, and SLAM, simultaneous localization and mapping, is the word they use for both. Renames
+  were considered and dropped: "LiDAR Mapping" (reads as only half of what robot developers
+  need) and a later "Studio" name (LiDAR SLAM Studio, Mapping Studio). Mapping uses beyond robots
+  (surveying, construction, digital twins, 3DGS scenes, Autoware maps) are described in the
+  README, not in the name. No rename is planned.
 
-The ROS 2 package names (`lidarslam`, `lidarslam_msgs`, `scanmatcher`, `graph_based_slam`,
-`lidarslam_*`) do not change in either stage: they are a published interface. `lidarslam_msgs`
-(`MapArray`, `SubMap`) is used by downstream code, launch files are named in user scripts, and the
-bloom/rosdistro release (`docs/rosdistro-release.md`) is under review with these names. Renaming
-them is a separate decision for after v1. C++ namespaces, CMake options and `LIDARSLAM_*`
-variables are internal and stay too.
+What does not change: the repository name, `pip install lidarslam`, `import lidarslam`,
+`lidarslam-map`, the ROS 2 package names (`lidarslam`, `lidarslam_msgs`, `scanmatcher`,
+`graph_based_slam`, `lidarslam_*`; a published interface, and the bloom/rosdistro release in
+`docs/rosdistro-release.md` is under review with them), C++ namespaces, CMake options,
+`LIDARSLAM_*` variables, and the map outputs.
 
-## Stage 1: core-first layout (no rename)
+If a rename is ever revisited, do it once and rename the repository, the PyPI distribution, the
+import and the command together: a repository rename breaks what GitHub does not redirect (the
+GitHub Pages URL, linked from 222 files; the `lidarslam` PyPI Trusted Publisher, which names the
+repository; the `ghcr.io` image path, which follows `github.repository`), and this repository has
+been renamed once already (`lidar_slam_ros2` → `lidar_slam`, v0.13.0).
+
+## Milestones
 
 ### M1, the core at the top, ROS 2 under `ros/`
 
@@ -75,93 +70,12 @@ what it is for: a map and localization in it for robots, and maps for surveying,
 ### M3, release
 
 One minor release (v0.14.0) carries M1-M2. Release notes say what moved (`core/`, `ros/`) and what
-did not change: the name, `pip install lidarslam`, `lidarslam-map`, the ROS 2 package names, the
-map outputs.
-
-## Stage 2: Studio (the one rename)
-
-Starts when the product has one visual front door, so the name describes something users can
-open. `lidarslam-map` with no command already opens an interactive home
-(`docs/cli-compatibility.md`); the browser app, the map editor and the map review are the visual
-side. Localization in a stored map (today: startup relocalization against a long-term store,
-`relocalization.py`, `startup_relocalization.hpp`) is the other half robot developers need. A
-separate plan decides whether these become one local app (`<command> ui`); this plan only covers
-the rename.
-
-### S0, choose and reserve the name
-
-| Candidate | Repository | PyPI distribution | Import |
-| --- | --- | --- | --- |
-| **LiDAR SLAM Studio** | `lidar_slam_studio` | `lidar-slam-studio` | `lidar_slam_studio` |
-| LiDAR Mapping Studio | `lidar_mapping_studio` | `lidar-mapping-studio` | `lidar_mapping_studio` |
-| Mapping Studio | `mapping_studio` | `mapping-studio` | `mapping_studio` |
-
-All three PyPI names were free on 2026-12-16. LiDAR SLAM Studio continues the current name and
-says both mapping and localization; the other two put mapping first.
-
-1. Choose the name.
-2. Search GitHub, PyPI and a trademark database (J-PlatPat, USPTO, EUIPO) for it in mapping,
-   robotics or GIS software. Record the result here.
-3. Reserve the PyPI name with a *pending* Trusted Publisher on PyPI and TestPyPI (owner
-   `rsasaki0109`, the new repository name, workflow `wheels.yml`, environments `pypi` /
-   `testpypi`).
-
-### S1, Python package and command rename
-
-- `core/python/lidarslam/` → `core/python/<import name>/`; the shim `core/python/lidarslam/`
-  re-exports it (`sys.modules` aliasing for submodules, so `lidarslam.io.SensorLog` is the same
-  object as `<import name>.io.SensorLog`).
-- `pyproject.toml`: the new distribution name, scripts `<command>` and `lidarslam-map` (same entry
-  point), URLs to the new repository.
-- A second, pure-Python `pyproject` for the `lidarslam` compatibility distribution, built and
-  published by `wheels.yml` with the same version.
-- `contracts/cli-v1.json` and `docs/cli-compatibility.md`: `<command>` is the product command;
-  `lidarslam-map` is a documented alias.
-- The ROS 2 `lidarslam` package keeps installing `lidarslam-map` (the Docker images and the ROS
-  path call it), and also installs `<command>`.
-
-### S2, display name and repository rename
-
-1. README, docs, `mkdocs.yml` (`site_name`, `site_url`, `repo_url`), `CITATION.cff`, the browser
-   app's title, social images: the new name.
-2. Rename the repository on GitHub. GitHub redirects git and web URLs; Pages does not, so the
-   same PR updates every `github.io/lidar_slam` link, and the release notes give the new site.
-3. Update the `lidarslam` project's Trusted Publisher (PyPI and TestPyPI) to the new repository
-   name before the next tag, or its publish job fails.
-4. Product schemas accept the old and new repository and docs URLs; `$id`s do not change (as in
-   the v0.13.0 rename).
-5. Release images: from this release on, under the new repository name; older images keep
-   theirs. The release checker and the `lidarslam-map-docker` launcher pick the image name from
-   the version, as they already do for `lidar_slam_ros2`.
-6. rosdistro: update the source and release repository URLs (the old URLs work through the
-   redirect meanwhile).
-
-### S3, release
-
-One minor release carries S1-S2. Release notes lead with the new name, the install line
-`pip install <distribution>`, and the compatibility list below. Then: `pip install lidarslam`
-installs the new distribution; `lidarslam-map --version` and `<command> --version` print the same
-version.
-
-### Compatibility promises
-
-Everything a user types or imports keeps working through v1, as `docs/cli-compatibility.md`
-requires for `lidarslam-map`:
-
-- `lidarslam-map` stays an installed command, the same entry point as `<command>`, and is
-  listed in `contracts/cli-v1.json` as a deprecated alias (no warning until v1, then a one-line
-  notice on stderr).
-- `import lidarslam` and `python -m lidarslam` keep working through the shim (same objects, not
-  copies).
-- The PyPI project `lidarslam` keeps receiving releases: an empty distribution that depends on
-  `<distribution>==<same version>`, so `pip install -U lidarslam` lands on the new package.
-- `LIDARSLAM_*` environment variables are read as they are today; new spellings are added only
-  for a variable that is user-facing and documented.
+did not change (the list above).
 
 ## Checks per milestone
 
-Every layout and rename PR, in both stages, must leave the outputs byte-identical. The
-references are the runs recorded in `docs/roadmap/ros-free-core-2026-11.md`:
+Every PR of this plan must leave the outputs byte-identical. The references are the runs
+recorded in `docs/roadmap/ros-free-core-2026-11.md`:
 
 | Check | Command | Expected |
 | --- | --- | --- |
@@ -172,12 +86,7 @@ references are the runs recorded in `docs/roadmap/ros-free-core-2026-11.md`:
 | ROS 2 runner bytes | `graph_slam_offline_runner` on MapsHD calibration-room 2 | the same 7 files |
 | Determinism gates | `run_offline_determinism_check.sh`, `run_frontend_determinism_check.sh` | byte-identical N runs |
 | Release gate | `run_release_readiness_checks.sh` | APE RMSE <= 0.10 m, Autoware map check |
-| Links (S2) | a link check over README and `docs/` | no `github.io/<old name>` link left |
-| Compatibility (S1 on) | `lidarslam-map --version`, `python -m lidarslam inspect <log>`, `import lidarslam` in the package tests | same output as the new command and import |
 
 ## Open questions
 
-- Stage 2 name (decided at S0).
-- Shim lifetime: drop `import lidarslam`, `lidarslam-map` and the `lidarslam` PyPI shim at v1,
-  or keep them through v1.x?
 - `core/` and `ros/` as directory names, or `src/` / `ros2/`?
