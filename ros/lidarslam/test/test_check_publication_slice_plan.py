@@ -34,6 +34,7 @@ import copy
 import importlib.util
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -382,6 +383,15 @@ def test_source_quickstart_verification_is_self_contained_and_read_only():
     assert 'Commands (--dry-run; nothing executed)' in result.stdout
 
 
+def _in_current_layout(command):
+    """Point a recorded verification command at the ROS 2 packages under ros/.
+
+    The plan records the commands as they ran before the core-first layout moved the
+    packages; running one against the current tree needs the current paths.
+    """
+    return re.sub(r'(?<![\w/])(lidarslam|graph_based_slam)/test/', r'ros/\1/test/', command)
+
+
 def test_ros_bag_verification_sources_ros_from_an_unsourced_shell():
     """The S3 copy-ready command must restore its own ROS Python imports."""
     plan = _plan()
@@ -408,7 +418,7 @@ def test_ros_bag_verification_sources_ros_from_an_unsourced_shell():
         environment.pop(name, None)
 
     result = subprocess.run(
-        ['bash', '--noprofile', '--norc', '-c', command],
+        ['bash', '--noprofile', '--norc', '-c', _in_current_layout(command)],
         cwd=ROOT,
         check=False,
         capture_output=True,
@@ -448,7 +458,7 @@ def test_product_shell_verification_sources_ros_from_an_unsourced_shell():
         environment.pop(name, None)
 
     result = subprocess.run(
-        ['bash', '--noprofile', '--norc', '-c', command],
+        ['bash', '--noprofile', '--norc', '-c', _in_current_layout(command)],
         cwd=ROOT,
         check=False,
         capture_output=True,

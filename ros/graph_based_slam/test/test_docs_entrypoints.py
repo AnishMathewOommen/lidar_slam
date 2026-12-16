@@ -283,7 +283,9 @@ RELEASE_BUNDLE_SCRIPT = REPO_ROOT / 'scripts' / 'build_release_bundle.py'
 RELEASE_PROMOTION_SCRIPT = REPO_ROOT / 'scripts' / 'promote_release_images.py'
 DOCKER_WORKFLOW = REPO_ROOT / '.github' / 'workflows' / 'docker.yml'
 DOCS_SITE_WORKFLOW = REPO_ROOT / '.github' / 'workflows' / 'docs-site.yml'
-README_LOOP_IMAGE_PATH = REPO_ROOT / 'ros' / 'lidarslam' / 'images' / 'mid360_loop_closure_zoom.png'
+README_LOOP_IMAGE_PATH = (
+    REPO_ROOT / 'ros' / 'lidarslam' / 'images' / 'mid360_loop_closure_zoom.png'
+)
 README_DYNAMIC_FILTER_IMAGE_PATH = (
     REPO_ROOT / 'ros' / 'lidarslam' / 'images' / 'dynamic_object_filter_bag6_summary.svg'
 )
