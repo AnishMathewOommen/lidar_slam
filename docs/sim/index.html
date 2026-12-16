@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2D LiDAR SLAM simulator · lidar_slam</title>
+<meta name="description" content="Drive a robot through a floor plan and watch LiDAR scan matching, odometry drift, loop closure and pose-graph optimization, in the browser.">
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --line: #2a2f3a; --text: #d8dde6; --muted: #8a93a3;
+    --gt: #f2f2f2; --odom: #ff8a3d; --slam: #36c5f0; --loop: #4cd964; --wall: #4a5162; --ray: rgba(255, 214, 102, .13);
+    --accent: #36c5f0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 13px/1.45 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  #app { display: flex; height: 100%; }
+  aside { width: 300px; flex: none; overflow-y: auto; background: var(--panel); border-right: 1px solid var(--line); padding: 12px 14px 24px; }
+  main { position: relative; flex: 1; min-width: 0; }
+  canvas#cv { display: block; width: 100%; height: 100%; touch-action: none; }
+  h1 { font-size: 15px; margin: 0 0 2px; }
+  .sub { color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+  .sub a, .foot a { color: var(--accent); }
+  h2 { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 16px 0 6px; font-weight: 600; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+  button, select { background: #222733; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; font: inherit; cursor: pointer; }
+  button:hover, select:hover { border-color: #3b4252; }
+  button.on { background: #1d3a47; border-color: var(--accent); color: #fff; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #062430; font-weight: 600; }
+  select { width: 100%; }
+  .ctl { display: grid; grid-template-columns: 1fr auto; align-items: center; margin: 5px 0 2px; }
+  .ctl label { color: var(--text); }
+  .ctl output { color: var(--muted); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; }
+  .chk { display: flex; align-items: center; gap: 7px; margin: 4px 0; cursor: pointer; }
+  .chk input { accent-color: var(--accent); }
+  .swatch { display: inline-block; width: 10px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 2px; }
+  .stats { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-variant-numeric: tabular-nums; }
+  .stats div:nth-child(even) { text-align: right; }
+  .big { font-size: 15px; font-weight: 600; }
+  .bar { height: 6px; background: #222733; border-radius: 3px; overflow: hidden; margin-top: 3px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--loop); transition: width .2s; }
+  #spark { width: 100%; height: 70px; display: block; margin-top: 6px; background: #12151b; border-radius: 4px; }
+  .hint { color: var(--muted); font-size: 12px; }
+  #hud { position: absolute; left: 12px; top: 10px; pointer-events: none; font-size: 12px; color: var(--muted);
+    background: rgba(15, 17, 21, .7); padding: 6px 9px; border-radius: 6px; max-width: calc(100% - 24px); }
+  #hud b { color: var(--text); }
+  #toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: #1b3b26; color: #b8f5c8;
+    border: 1px solid #2f7a45; padding: 6px 12px; border-radius: 6px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+  .legend { position: absolute; right: 12px; bottom: 10px; font-size: 12px; color: var(--muted); background: rgba(15, 17, 21, .7);
+    padding: 6px 9px; border-radius: 6px; pointer-events: none; }
+  .legend span { margin-left: 10px; }
+  .foot { margin-top: 16px; color: var(--muted); font-size: 12px; }
+  @media (max-width: 760px) {
+    #app { flex-direction: column-reverse; }
+    aside { width: 100%; height: 46%; border-right: 0; border-top: 1px solid var(--line); }
+    main { height: 54%; flex: none; }
+    .legend { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+<aside>
+  <h1 data-t="title">2D LiDAR SLAM simulator</h1>
+  <div class="sub"><span data-t="subtitle">Scan matching, drift, loop closure and pose-graph optimization, live.</span>
+    <a href="#" id="lang-link">日本語</a> · <a href="../index.html" data-t="real_demo">Real data demo</a></div>
+
+  <div class="row">
+    <button id="play" class="primary" data-t="pause">Pause</button>
+    <button id="stepbtn" data-t="step">Step</button>
+    <button id="reset" data-t="reset">Reset run</button>
+  </div>
+  <div class="ctl"><label data-t="sim_rate">Simulation speed</label><output id="o-rate"></output></div>
+  <input type="range" id="rate" min="1" max="16" step="1" value="2">
+
+  <h2 data-t="h_world">World</h2>
+  <select id="preset">
+    <option value="office" data-t="w_office">Office loop</option>
+    <option value="eight" data-t="w_eight">Figure eight</option>
+    <option value="corridor" data-t="w_corridor">Long corridor (degenerate)</option>
+    <option value="pillars" data-t="w_pillars">Pillar hall</option>
+  </select>
+  <div class="row" id="modes">
+    <button data-mode="view" class="on" data-t="m_view">Pan</button>
+    <button data-mode="wall" data-t="m_wall">Draw wall</button>
+    <button data-mode="erase" data-t="m_erase">Erase</button>
+    <button data-mode="path" data-t="m_path">Add waypoint</button>
+  </div>
+  <div class="row">
+    <button id="clear-path" data-t="clear_path">Clear path</button>
+    <button id="clear-walls" data-t="clear_walls">Clear walls</button>
+  </div>
+  <div class="hint" data-t="world_hint">Walls can be drawn while the robot drives: the map sees the change.</div>
+
+  <h2 data-t="h_drive">Driving</h2>
+  <label class="chk"><input type="checkbox" id="auto" checked> <span data-t="autopilot">Autopilot along the waypoints</span></label>
+  <div class="hint" data-t="keys_hint">Arrow keys / WASD drive by hand. Space pauses.</div>
+  <div class="ctl"><label data-t="speed">Speed</label><output id="o-speed"></output></div>
+  <input type="range" id="speed" min="0.2" max="3" step="0.1">
+
+  <h2 data-t="h_sensor">LiDAR</h2>
+  <div class="ctl"><label data-t="beams">Beams per scan</label><output id="o-beams"></output></div>
+  <input type="range" id="beams" min="60" max="720" step="30">
+  <div class="ctl"><label data-t="range">Max range</label><output id="o-maxRange"></output></div>
+  <input type="range" id="maxRange" min="3" max="30" step="1">
+  <div class="ctl"><label data-t="range_noise">Range noise σ</label><output id="o-rangeNoise"></output></div>
+  <input type="range" id="rangeNoise" min="0" max="0.15" step="0.005">
+
+  <h2 data-t="h_odom">Wheel odometry</h2>
+  <div class="ctl"><label data-t="trans_noise">Distance noise σ</label><output id="o-transNoise"></output></div>
+  <input type="range" id="transNoise" min="0" max="10" step="0.5">
+  <div class="ctl"><label data-t="rot_noise">Heading noise σ</label><output id="o-rotNoise"></output></div>
+  <input type="range" id="rotNoise" min="0" max="5" step="0.1">
+  <div class="ctl"><label data-t="yaw_bias">Heading bias</label><output id="o-yawBias"></output></div>
+  <input type="range" id="yawBias" min="-3" max="3" step="0.1">
+  <div class="row"><button id="slip" data-t="slip">Wheel slip (+20°)</button></div>
+
+  <h2 data-t="h_slam">SLAM</h2>
+  <label class="chk"><input type="checkbox" id="icp" checked> <span data-t="icp">Scan matching (point-to-line ICP)</span></label>
+  <label class="chk"><input type="checkbox" id="loops" checked> <span data-t="loops">Loop closure + pose-graph optimization</span></label>
+  <div class="ctl"><label data-t="loop_radius">Loop search radius</label><output id="o-loopRadius"></output></div>
+  <input type="range" id="loopRadius" min="1" max="15" step="0.5">
+
+  <h2 data-t="h_view">View</h2>
+  <label class="chk"><input type="checkbox" id="show-walls" checked> <span data-t="show_walls">True walls</span></label>
+  <label class="chk"><input type="checkbox" id="show-rays" checked> <span data-t="show_rays">LiDAR rays</span></label>
+  <label class="chk"><input type="checkbox" id="show-gt" checked> <span><i class="swatch" style="background:var(--gt)"></i> <span data-t="show_gt">Ground truth path</span></span></label>
+  <label class="chk"><input type="checkbox" id="show-odom" checked> <span><i class="swatch" style="background:var(--odom)"></i> <span data-t="show_odom">Odometry path</span></span></label>
+  <label class="chk"><input type="checkbox" id="follow"> <span data-t="follow">Follow the robot</span></label>
+  <div class="ctl"><label data-t="map_from">Map points from</label></div>
+  <select id="map-src">
+    <option value="slam" data-t="map_slam">SLAM poses</option>
+    <option value="odom" data-t="map_odom">Odometry poses</option>
+    <option value="none" data-t="map_none">Hide</option>
+  </select>
+
+  <h2 data-t="h_stats">Results</h2>
+  <div class="stats">
+    <div data-t="s_time">Time</div><div id="s-time">0</div>
+    <div data-t="s_dist">Distance</div><div id="s-dist">0</div>
+    <div data-t="s_kfs">Keyframes</div><div id="s-kfs">0</div>
+    <div data-t="s_loops">Loop closures</div><div id="s-loops">0</div>
+    <div><i class="swatch" style="background:var(--odom)"></i> <span data-t="s_err_odom">Odometry error (RMSE)</span></div><div id="s-eodom" class="big">0</div>
+    <div><i class="swatch" style="background:var(--slam)"></i> <span data-t="s_err_slam">SLAM error (RMSE)</span></div><div id="s-eslam" class="big">0</div>
+  </div>
+  <canvas id="spark"></canvas>
+  <div class="hint" data-t="spark_hint">Position error of each keyframe, along the run.</div>
+  <div style="margin-top:8px"><span data-t="s_constraint">Scan geometry (how well a scan pins the position)</span>
+    <div class="bar"><i id="degen-bar"></i></div></div>
+  <div class="hint" id="degen-text"></div>
+
+  <div class="foot"><span data-t="foot">A 2D sketch of the pipeline lidar_slam runs in 3D: frontend odometry, keyframes, loop search and a pose graph (graph_based_slam).</span>
+    <a href="https://github.com/rsasaki0109/lidar_slam">GitHub</a> · <a href="../browser-demo.html" data-t="docs">Docs</a></div>
+</aside>
+<main>
+  <canvas id="cv"></canvas>
+  <div id="hud"></div>
+  <div id="toast"></div>
+  <div class="legend"><i class="swatch" style="background:var(--gt)"></i><span data-t="lg_gt" style="margin-left:2px">truth</span>
+    <span><i class="swatch" style="background:var(--odom)"></i> <span data-t="lg_odom">odometry</span></span>
+    <span><i class="swatch" style="background:var(--slam)"></i> <span data-t="lg_slam">SLAM</span></span>
+    <span><i class="swatch" style="background:var(--loop)"></i> <span data-t="lg_loop">loop</span></span></div>
+</main>
+</div>
+<script src="sim_core.js"></script>
+<script>
+'use strict';
+(function () {
+  const { Simulator, DEG, worldBounds, distToSegment, compose } = window.LidarSim;
+
+  // ---------- language
+  const params = new URLSearchParams(location.search);
+  const LANG = (params.get('lang') || (navigator.language || '').slice(0, 2)) === 'ja' ? 'ja' : 'en';
+  const JA = {
+    title: '2D LiDAR SLAM シミュレータ',
+    subtitle: 'スキャンマッチング・ドリフト・ループ閉じ込み・ポーズグラフ最適化をその場で。',
+    real_demo: '実データのデモ', pause: '一時停止', play: '再生', step: '1 ステップ', reset: 'やり直す',
+    sim_rate: 'シミュレーション速度', h_world: 'ワールド', w_office: 'オフィスの周回路', w_eight: '8 の字',
+    w_corridor: '長い廊下（縮退）', w_pillars: '柱のあるホール', m_view: '移動', m_wall: '壁を描く', m_erase: '消す',
+    m_path: '経由点を追加', clear_path: '経路を消す', clear_walls: '壁を全部消す',
+    world_hint: '走行中でも壁を描けます。地図はその変化を見ます。', h_drive: '走行',
+    autopilot: '経由点に沿って自動走行', keys_hint: '矢印キー / WASD で手動操縦、Space で一時停止。', speed: '速度',
+    h_sensor: 'LiDAR', beams: '1 スキャンのビーム数', range: '最大距離', range_noise: '距離ノイズ σ',
+    h_odom: 'ホイールオドメトリ', trans_noise: '移動量ノイズ σ', rot_noise: '向きのノイズ σ', yaw_bias: '向きのバイアス',
+    slip: '車輪のスリップ (+20°)', h_slam: 'SLAM', icp: 'スキャンマッチング（point-to-line ICP）',
+    loops: 'ループ閉じ込み + ポーズグラフ最適化', loop_radius: 'ループ探索半径', h_view: '表示',
+    show_walls: '本当の壁', show_rays: 'LiDAR のビーム', show_gt: '真の軌跡', show_odom: 'オドメトリの軌跡',
+    follow: 'ロボットを追う', map_from: '地図の点群の姿勢', map_slam: 'SLAM の姿勢', map_odom: 'オドメトリの姿勢',
+    map_none: '表示しない', h_stats: '結果', s_time: '時間', s_dist: '走行距離', s_kfs: 'キーフレーム',
+    s_loops: 'ループ閉じ込み', s_err_odom: 'オドメトリの誤差 (RMSE)', s_err_slam: 'SLAM の誤差 (RMSE)',
+    spark_hint: 'キーフレームごとの位置誤差（走行順）。', s_constraint: 'スキャンの形状（位置をどれだけ拘束できるか）',
+    foot: 'lidar_slam が 3D で行う処理（フロントエンドのオドメトリ、キーフレーム、ループ探索、ポーズグラフ = graph_based_slam）の 2D 版のスケッチです。',
+    docs: 'ドキュメント', lg_gt: '真値', lg_odom: 'オドメトリ', lg_slam: 'SLAM', lg_loop: 'ループ',
+    degen_ok: '十分に拘束されています', degen_weak: '縮退：この向き（黄色の矢印）の位置はスキャンから決まりません',
+    degen_off: 'スキャンマッチングはオフです', loop_toast: 'ループ閉じ込み: キーフレーム {i} ↔ {j}',
+    hud_manual: '手動操縦', hud_auto: '自動走行', hud_paused: '一時停止中', hud_stuck: '壁に当たっています',
+    hud_mode_wall: 'ドラッグで壁を描く', hud_mode_erase: '壁をクリックで削除', hud_mode_path: 'クリックで経由点を追加',
+    hud_mode_view: 'ドラッグで移動、ホイールで拡大',
+  };
+  const EN = {
+    pause: 'Pause', play: 'Play',
+    degen_ok: 'Well constrained', degen_weak: 'Degenerate: the scan cannot fix the position along the yellow arrow',
+    degen_off: 'Scan matching is off', loop_toast: 'Loop closed: keyframe {i} ↔ {j}',
+    hud_manual: 'manual', hud_auto: 'autopilot', hud_paused: 'paused', hud_stuck: 'bumped into a wall',
+    hud_mode_wall: 'drag to draw a wall', hud_mode_erase: 'click a wall to erase it', hud_mode_path: 'click to add a waypoint',
+    hud_mode_view: 'drag to pan, scroll to zoom',
+  };
+  const tr = (k) => (LANG === 'ja' && JA[k]) || EN[k] || k;
+  if (LANG === 'ja') {
+    document.documentElement.lang = 'ja';
+    document.querySelectorAll('[data-t]').forEach((el) => { if (JA[el.dataset.t]) el.textContent = JA[el.dataset.t]; });
+    document.title = JA.title + ' · lidar_slam';
+  }
+  const langLink = document.getElementById('lang-link');
+  langLink.textContent = LANG === 'ja' ? 'English' : '日本語';
+  langLink.addEventListener('click', (e) => {
+    e.preventDefault();
+    const q = new URLSearchParams(location.search);
+    q.set('lang', LANG === 'ja' ? 'en' : 'ja');
+    location.search = q.toString();
+  });
+
+  // ---------- simulator
+  const sim = new Simulator({ seed: Number(params.get('seed')) || 1 });
+  const presetSel = document.getElementById('preset');
+  const initialPreset = params.get('world');
+  if (initialPreset && window.LidarSim.PRESETS[initialPreset]) presetSel.value = initialPreset;
+  sim.loadPreset(presetSel.value);
+
+  // ---------- canvas and view
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  let W = 0;
+  let H = 0;
+  let dpr = 1;
+  const view = { cx: 15, cy: 10, scale: 20 };
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    W = cv.clientWidth;
+    H = cv.clientHeight;
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+  }
+  function fitView() {
+    const b = worldBounds(sim.world.segs);
+    view.cx = (b[0] + b[2]) / 2;
+    view.cy = (b[1] + b[3]) / 2;
+    view.scale = Math.max(2, Math.min((W - 40) / Math.max(1, b[2] - b[0]), (H - 70) / Math.max(1, b[3] - b[1])));
+  }
+  const sx = (x) => (x - view.cx) * view.scale + W / 2;
+  const sy = (y) => H / 2 - (y - view.cy) * view.scale;
+  const wx = (px) => (px - W / 2) / view.scale + view.cx;
+  const wy = (py) => view.cy - (py - H / 2) / view.scale;
+  window.addEventListener('resize', () => { resize(); });
+  resize();
+  fitView();
+
+  // ---------- controls
+  let running = true;
+  let mode = 'view';
+  const keys = new Set();
+  const playBtn = document.getElementById('play');
+  function setRunning(v) {
+    running = v;
+    playBtn.textContent = tr(v ? 'pause' : 'play');
+  }
+  playBtn.onclick = () => setRunning(!running);
+  document.getElementById('stepbtn').onclick = () => { setRunning(false); doStep(); };
+  document.getElementById('reset').onclick = () => { sim.reset(); lastLoops = 0; };
+  presetSel.onchange = () => { sim.loadPreset(presetSel.value); lastLoops = 0; fitView(); };
+  document.querySelectorAll('#modes button').forEach((b) => {
+    b.onclick = () => {
+      mode = b.dataset.mode;
+      document.querySelectorAll('#modes button').forEach((x) => x.classList.toggle('on', x === b));
+    };
+  });
+  document.getElementById('clear-path').onclick = () => { sim.world.waypoints = []; sim.wpIdx = 0; };
+  document.getElementById('clear-walls').onclick = () => { sim.world.segs = []; };
+  document.getElementById('slip').onclick = () => sim.slip(20 * DEG);
+  const auto = document.getElementById('auto');
+
+  const rateEl = document.getElementById('rate');
+  const oRate = document.getElementById('o-rate');
+  const showRate = () => { oRate.textContent = '×' + rateEl.value; };
+  rateEl.oninput = showRate;
+  showRate();
+
+  // Sliders bound to simulator parameters: [id, to param, from param, format]
+  const sliders = [
+    ['speed', (v) => v, (p) => p, (v) => v.toFixed(1) + ' m/s'],
+    ['beams', (v) => v, (p) => p, (v) => String(v)],
+    ['maxRange', (v) => v, (p) => p, (v) => v + ' m'],
+    ['rangeNoise', (v) => v, (p) => p, (v) => (v * 100).toFixed(1) + ' cm'],
+    ['transNoise', (v) => v / 100, (p) => p * 100, (v) => v.toFixed(1) + ' %'],
+    ['rotNoise', (v) => v * DEG, (p) => p / DEG, (v) => v.toFixed(1) + ' °/m'],
+    ['yawBias', (v) => v * DEG, (p) => p / DEG, (v) => v.toFixed(1) + ' °/m'],
+    ['loopRadius', (v) => v, (p) => p, (v) => v.toFixed(1) + ' m'],
+  ];
+  for (const [id, to, from, fmt] of sliders) {
+    const el = document.getElementById(id);
+    const out = document.getElementById('o-' + id);
+    el.value = from(sim.p[id]);
+    out.textContent = fmt(Number(el.value));
+    el.oninput = () => {
+      const v = Number(el.value);
+      sim.p[id] = to(v);
+      out.textContent = fmt(v);
+    };
+  }
+  const icpEl = document.getElementById('icp');
+  const loopsEl = document.getElementById('loops');
+  icpEl.onchange = () => { sim.p.icp = icpEl.checked; };
+  loopsEl.onchange = () => { sim.p.loops = loopsEl.checked; };
+  const opt = (id) => document.getElementById(id);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    const k = e.key.toLowerCase();
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) {
+      keys.add(k);
+      auto.checked = false;
+      e.preventDefault();
+    } else if (k === ' ') {
+      setRunning(!running);
+      e.preventDefault();
+    }
+  });
+  window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+
+  function manualControl() {
+    const up = keys.has('arrowup') || keys.has('w');
+    const down = keys.has('arrowdown') || keys.has('s');
+    const left = keys.has('arrowleft') || keys.has('a');
+    const right = keys.has('arrowright') || keys.has('d');
+    return { v: (up ? 1 : 0) * sim.p.speed - (down ? 0.5 : 0) * sim.p.speed, w: (left ? 1 : 0) - (right ? 1 : 0) };
+  }
+
+  // ---------- mouse: pan / zoom / draw / erase / waypoints
+  let drag = null;
+  const snap = (v, e) => (e.shiftKey ? v : Math.round(v * 4) / 4);
+  cv.addEventListener('pointerdown', (e) => {
+    cv.setPointerCapture(e.pointerId);
+    const x = wx(e.offsetX);
+    const y = wy(e.offsetY);
+    if (mode === 'view' || e.button === 1 || e.button === 2) {
+      drag = { kind: 'pan', px: e.offsetX, py: e.offsetY, cx: view.cx, cy: view.cy };
+    } else if (mode === 'wall') {
+      drag = { kind: 'wall', x0: snap(x, e), y0: snap(y, e), x1: snap(x, e), y1: snap(y, e) };
+    } else if (mode === 'erase') {
+      let best = -1;
+      let bd = 10 / view.scale;
+      sim.world.segs.forEach((g, i) => {
+        const d = distToSegment(x, y, g);
+        if (d < bd) { bd = d; best = i; }
+      });
+      if (best >= 0) sim.world.segs.splice(best, 1);
+    } else if (mode === 'path') {
+      sim.world.waypoints.push([x, y]);
+      if (sim.world.waypoints.length === 1) sim.wpIdx = 0;
+    }
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    if (drag.kind === 'pan') {
+      view.cx = drag.cx - (e.offsetX - drag.px) / view.scale;
+      view.cy = drag.cy + (e.offsetY - drag.py) / view.scale;
+      opt('follow').checked = false;
+    } else if (drag.kind === 'wall') {
+      drag.x1 = snap(wx(e.offsetX), e);
+      drag.y1 = snap(wy(e.offsetY), e);
+    }
+  });
+  cv.addEventListener('pointerup', () => {
+    if (drag && drag.kind === 'wall' && Math.hypot(drag.x1 - drag.x0, drag.y1 - drag.y0) > 0.2) {
+      sim.world.segs.push([drag.x0, drag.y0, drag.x1, drag.y1]);
+    }
+    drag = null;
+  });
+  cv.addEventListener('contextmenu', (e) => e.preventDefault());
+  cv.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const x = wx(e.offsetX);
+    const y = wy(e.offsetY);
+    view.scale = Math.max(1, Math.min(400, view.scale * Math.exp(-e.deltaY * 0.0015)));
+    view.cx = x - (e.offsetX - W / 2) / view.scale;
+    view.cy = y + (e.offsetY - H / 2) / view.scale;
+  }, { passive: false });
+
+  // ---------- stepping
+  let lastLoops = 0;
+  const toast = document.getElementById('toast');
+  let toastTimer = 0;
+  function doStep() {
+    sim.step(auto.checked ? null : manualControl());
+    if (sim.loops.length > lastLoops) {
+      const l = sim.loops[sim.loops.length - 1];
+      toast.textContent = tr('loop_toast').replace('{i}', l.i).replace('{j}', l.j);
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 1500);
+      lastLoops = sim.loops.length;
+    }
+  }
+
+  // ---------- drawing
+  const css = getComputedStyle(document.documentElement);
+  const C = (n) => css.getPropertyValue(n).trim();
+  const COL = { gt: C('--gt'), odom: C('--odom'), slam: C('--slam'), loop: C('--loop'), wall: C('--wall'), ray: C('--ray') };
+
+  function polyline(pts, color, width, dash) {
+    if (pts.length < 2) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.setLineDash(dash || []);
+    ctx.beginPath();
+    ctx.moveTo(sx(pts[0][0]), sy(pts[0][1]));
+    for (let i = 1; i < pts.length; ++i) ctx.lineTo(sx(pts[i][0]), sy(pts[i][1]));
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  function robot(p, color, size, fill) {
+    const r = Math.max(size, 0.3 * view.scale);
+    const c = Math.cos(p[2]);
+    const s = Math.sin(p[2]);
+    const X = sx(p[0]);
+    const Y = sy(p[1]);
+    ctx.beginPath();
+    ctx.moveTo(X + c * r * 1.4, Y - s * r * 1.4);
+    ctx.lineTo(X + (-c * 0.8 - s * 0.8) * r, Y - (-s * 0.8 + c * 0.8) * r);
+    ctx.lineTo(X + (-c * 0.8 + s * 0.8) * r, Y - (-s * 0.8 - c * 0.8) * r);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = color; ctx.fill(); }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#0f1115';
+    ctx.fillRect(0, 0, W, H);
+    if (opt('follow').checked) {
+      view.cx = sim.gt[0];
+      view.cy = sim.gt[1];
+    }
+    // 1 m grid
+    if (view.scale > 6) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const step = view.scale > 25 ? 1 : 5;
+      for (let x = Math.floor(wx(0) / step) * step; x < wx(W); x += step) { ctx.moveTo(sx(x), 0); ctx.lineTo(sx(x), H); }
+      for (let y = Math.floor(wy(H) / step) * step; y < wy(0); y += step) { ctx.moveTo(0, sy(y)); ctx.lineTo(W, sy(y)); }
+      ctx.stroke();
+    }
+    // true walls
+    if (opt('show-walls').checked) {
+      ctx.strokeStyle = COL.wall;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (const g of sim.world.segs) { ctx.moveTo(sx(g[0]), sy(g[1])); ctx.lineTo(sx(g[2]), sy(g[3])); }
+      ctx.stroke();
+    }
+    // waypoints
+    const wps = sim.world.waypoints;
+    if (wps.length) {
+      ctx.strokeStyle = 'rgba(138,147,163,0.35)';
+      ctx.setLineDash([4, 5]);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      wps.forEach((w, i) => (i ? ctx.lineTo(sx(w[0]), sy(w[1])) : ctx.moveTo(sx(w[0]), sy(w[1]))));
+      if (wps.length > 2) ctx.closePath();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(138,147,163,0.6)';
+      for (const w of wps) { ctx.beginPath(); ctx.arc(sx(w[0]), sy(w[1]), 3, 0, 7); ctx.fill(); }
+    }
+    // map points from keyframes
+    const src = opt('map-src').value;
+    if (src !== 'none') {
+      ctx.fillStyle = src === 'slam' ? 'rgba(54,197,240,0.55)' : 'rgba(255,138,61,0.5)';
+      ctx.beginPath();
+      const sz = Math.max(1.2, Math.min(3, view.scale * 0.06));
+      const stride = sim.kfs.length > 250 ? 4 : 2;
+      for (const kf of sim.kfs) {
+        const T = src === 'slam' ? kf.pose : kf.odom;
+        const c = Math.cos(T[2]);
+        const s = Math.sin(T[2]);
+        for (let k = 0; k < kf.pts.length; k += 2 * stride) {
+          const px = kf.pts[k];
+          const py = kf.pts[k + 1];
+          ctx.rect(sx(T[0] + c * px - s * py) - sz / 2, sy(T[1] + s * px + c * py) - sz / 2, sz, sz);
+        }
+      }
+      ctx.fill();
+    }
+    // LiDAR rays from the true pose
+    if (opt('show-rays').checked && sim.scan) {
+      const g = sim.gt;
+      const c = Math.cos(g[2]);
+      const s = Math.sin(g[2]);
+      ctx.strokeStyle = COL.ray;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const X = sx(g[0]);
+      const Y = sy(g[1]);
+      const step = sim.scan.length > 360 ? 2 : 1;
+      for (let i = 0; i < sim.scan.length; i += step) {
+        const p = sim.scan[i];
+        if (!p) continue;
+        ctx.moveTo(X, Y);
+        ctx.lineTo(sx(g[0] + c * p[0] - s * p[1]), sy(g[1] + s * p[0] + c * p[1]));
+      }
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,214,102,0.9)';
+      for (let i = 0; i < sim.scan.length; i += step) {
+        const p = sim.scan[i];
+        if (!p) continue;
+        ctx.fillRect(sx(g[0] + c * p[0] - s * p[1]) - 1, sy(g[1] + s * p[0] + c * p[1]) - 1, 2, 2);
+      }
+    }
+    // trajectories
+    if (opt('show-gt').checked) polyline(sim.gtTraj.concat([sim.gt]), 'rgba(242,242,242,0.6)', 1.5, [5, 4]);
+    if (opt('show-odom').checked) polyline(sim.odomTraj.concat([sim.odom]), COL.odom, 1.5);
+    polyline(sim.kfs.map((k) => k.pose).concat([sim.est]), COL.slam, 2);
+    // loop edges
+    ctx.strokeStyle = COL.loop;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (const l of sim.loops) {
+      const a = sim.kfs[l.i].pose;
+      const b = sim.kfs[l.j].pose;
+      ctx.moveTo(sx(a[0]), sy(a[1]));
+      ctx.lineTo(sx(b[0]), sy(b[1]));
+    }
+    ctx.stroke();
+    // robots
+    if (opt('show-odom').checked) robot(sim.odom, COL.odom, 6, false);
+    robot(sim.est, COL.slam, 7, false);
+    robot(sim.gt, COL.gt, 7, true);
+    // degenerate direction
+    if (sim.p.icp && sim.degeneracy < 0.05) {
+      const a = sim.weakAxis;
+      const L = 2.5;
+      const e = sim.est;
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(sx(e[0] - a[0] * L), sy(e[1] - a[1] * L));
+      ctx.lineTo(sx(e[0] + a[0] * L), sy(e[1] + a[1] * L));
+      ctx.stroke();
+    }
+    // wall preview
+    if (drag && drag.kind === 'wall') {
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sx(drag.x0), sy(drag.y0));
+      ctx.lineTo(sx(drag.x1), sy(drag.y1));
+      ctx.stroke();
+    }
+    // scale bar
+    const meters = [1, 2, 5, 10, 20, 50].find((m) => m * view.scale > 60) || 50;
+    ctx.fillStyle = '#8a93a3';
+    ctx.fillRect(14, H - 22, meters * view.scale, 2);
+    ctx.font = '11px system-ui';
+    ctx.fillText(meters + ' m', 14, H - 28);
+  }
+
+  // ---------- statistics panel
+  const spark = document.getElementById('spark');
+  const sctx = spark.getContext('2d');
+  const fmtM = (v) => (v < 1 ? (v * 100).toFixed(0) + ' cm' : v.toFixed(2) + ' m');
+  let lastStats = 0;
+  function updateStats() {
+    const e = sim.errors();
+    opt('s-time').textContent = sim.time.toFixed(0) + ' s';
+    opt('s-dist').textContent = sim.distance.toFixed(0) + ' m';
+    opt('s-kfs').textContent = sim.kfs.length;
+    opt('s-loops').textContent = sim.loops.length;
+    opt('s-eodom').textContent = fmtM(e.odom);
+    opt('s-eslam').textContent = fmtM(e.slam);
+    const bar = opt('degen-bar');
+    const txt = opt('degen-text');
+    if (!sim.p.icp) {
+      bar.style.width = '0';
+      txt.textContent = tr('degen_off');
+    } else {
+      const q = Math.min(1, Math.sqrt(sim.degeneracy / 0.5));
+      bar.style.width = (q * 100).toFixed(0) + '%';
+      bar.style.background = sim.degeneracy < 0.05 ? '#ffd166' : '#4cd964';
+      txt.textContent = tr(sim.degeneracy < 0.05 ? 'degen_weak' : 'degen_ok');
+    }
+    // error sparkline
+    const w = spark.clientWidth;
+    const h = spark.clientHeight;
+    spark.width = w * dpr;
+    spark.height = h * dpr;
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    sctx.clearRect(0, 0, w, h);
+    const n = sim.kfs.length;
+    if (n > 1) {
+      let maxE = 0.1;
+      const eo = [];
+      const es = [];
+      for (const k of sim.kfs) {
+        const a = Math.hypot(k.odom[0] - k.gt[0], k.odom[1] - k.gt[1]);
+        const b = Math.hypot(k.pose[0] - k.gt[0], k.pose[1] - k.gt[1]);
+        eo.push(a);
+        es.push(b);
+        maxE = Math.max(maxE, a, b);
+      }
+      const plot = (arr, col) => {
+        sctx.strokeStyle = col;
+        sctx.lineWidth = 1.5;
+        sctx.beginPath();
+        arr.forEach((v, i) => {
+          const X = 2 + (i / (n - 1)) * (w - 4);
+          const Y = h - 4 - (v / maxE) * (h - 16);
+          if (i) sctx.lineTo(X, Y); else sctx.moveTo(X, Y);
+        });
+        sctx.stroke();
+      };
+      plot(eo, COL.odom);
+      plot(es, COL.slam);
+      sctx.fillStyle = '#8a93a3';
+      sctx.font = '10px system-ui';
+      sctx.fillText('max ' + fmtM(maxE), 4, 10);
+    }
+    // HUD
+    const status = [];
+    status.push('<b>' + tr(auto.checked ? 'hud_auto' : 'hud_manual') + '</b>');
+    if (!running) status.push(tr('hud_paused'));
+    if (sim.stuck) status.push(tr('hud_stuck'));
+    status.push(tr('hud_mode_' + mode));
+    opt('hud').innerHTML = status.join(' · ');
+  }
+
+  // ---------- main loop: one LiDAR scan per 0.1 s of simulated time
+  let acc = 0;
+  let prev = performance.now();
+  function frame(now) {
+    const dtReal = Math.min(0.1, (now - prev) / 1000);
+    prev = now;
+    if (running) {
+      acc += dtReal * Number(rateEl.value);
+      let n = 0;
+      const t0 = performance.now();
+      while (acc >= sim.p.dt && n < 40 && performance.now() - t0 < 30) {
+        doStep();
+        acc -= sim.p.dt;
+        ++n;
+      }
+      if (acc > sim.p.dt) acc = 0;  // the machine cannot keep up: slow down instead of piling up
+    }
+    draw();
+    if (now - lastStats > 200) {
+      updateStats();
+      lastStats = now;
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  // For automated checks.
+  window.__sim = sim;
+  window.__compose = compose;
+})();
+</script>
+</body>
+</html>

@@ -17,6 +17,9 @@ device, in a worker thread. Nothing is uploaded.
   back to its start. The backend closes the loop there (green marker), the pose
   graph is optimized, and the map and trajectory move to the optimized poses.
 
+To see how scan matching, drift, loop closure and pose-graph optimization interact,
+without a recording, try the [interactive 2D SLAM simulator](slam-simulator.md).
+
 ## Your own rosbag2
 
 Under **Your rosbag2**, choose a ROS 2 bag: its `.zip`, its folder, or its

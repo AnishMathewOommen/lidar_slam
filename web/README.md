@@ -27,6 +27,7 @@ holds what it is built from:
 | `run_diagnostics_check.js` | the run report (`docs/demo/run_diagnostics.js`) on the WebAssembly odometry: the corridor and gap of `test_trouble` are found, healthy bags and the demo clip report nothing |
 | `velodyne_web.cpp`, `velodyne_check.js`, `make_velodyne_calibrations.py` | Velodyne packets (VelodyneScan) decoded in the odometry module by lidarslam_core's vendored velodyne_pointcloud; the check compares the WebAssembly clouds with the native build and maps `test_velodyne` against the reference trajectory; the calibrations JSON is generated from the YAML files |
 | `make_map_files.py`, `map_import_check.mjs` | saved maps the page opens (`docs/demo/map_import.js`): PCD ascii / binary / binary_compressed (LZF), PLY ascii / binary LE / BE, LAS 1.2 / 1.4, TUM, an Autoware map zip, and the page's own exports, read back exactly |
+| `sim_check.js` | the interactive 2D SLAM simulator (`docs/sim/sim_core.js`) on every world, headless: SLAM error far below the odometry's, no loop edge off the ground truth, and the pose-graph optimizer on a square |
 | `ouster_check.js` | an Ouster bag maps with the extrinsics read from its `/ouster/metadata` (and fails without them) |
 | `guide_check.py` | every recording-guide section the app links to exists in both `docs/recording-guide*.md` |
 | `voxel_thin_check.mjs` | the map's point budget (`docs/demo/voxel_thin.js`): the voxel set against a JS `Set`, one point per voxel within a block of frames and the revisit in the next block, a saved map thinned until it fits |
