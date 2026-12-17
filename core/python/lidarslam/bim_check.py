@@ -3,9 +3,10 @@ against a reference model (a design, or a benchmark's model of the same building
 
 * On its own (``model``): what it holds by type, its storeys and their elevations, GlobalIds that
   are malformed or used twice, elements in no storey, openings voiding nothing and doors or windows
-  filling no opening, bodies that are not closed, elements that overlap (by their convex hulls; a
-  door or window in the opening of its own wall does not count), spaces that overlap, and each
-  space's floor area and height.
+  filling no opening, bodies that are not closed (an edge some solid of the element leaves open;
+  solids touching along an edge do not count), elements that overlap (by their bodies where they
+  are closed, else their convex hulls; a door or window in the opening of its own wall does not
+  count), spaces that overlap, and each space's floor area and height.
 * Against the map's points (``against_points``): each point's distance to the nearest element
   surface (as the browser app's design check), per element how far its points are, and how much of
   each element's largest faces some point lies near (``coverage``): an element no point supports
@@ -36,7 +37,7 @@ DEFAULTS = {
     'support': 0.05,  # m, an element surface with a map point this near is supported
     'spacing': 0.05,  # m, points spread over surfaces this far apart
     'unsupported': 0.10,  # an element whose best face is covered less than this is unsupported
-    'clash': 0.05,  # two elements whose hulls share this much of the smaller one's volume clash
+    'clash': 0.05,  # two elements sharing this much of the smaller one's volume clash
     'taus': (0.05, 0.10, 0.20),  # m, thresholds of the surface precision and recall (reference)
     'wall_taus': (0.10, 0.20),  # m, thresholds of the wall axis distances (reference)
     'wall_cover': 0.20,  # m, a reference axis point is covered within half its thickness + this
@@ -54,8 +55,53 @@ def _vertices(tris: np.ndarray) -> np.ndarray:
     return np.unique(np.round(tris.reshape(-1, 3), 9), axis=0)
 
 
+def closed_body(tris: np.ndarray) -> bool:
+    """Every edge shared by an even number of triangles (corners welded at 1 um).
+
+    An element is often several solids (a window's frame, sash and pane) touching along edges: such
+    an edge has four triangles, which is still closed. An odd count is an edge some solid leaves
+    open.
+    """
+    if len(tris) == 0:
+        return False
+    _, inverse = np.unique(np.round(tris.reshape(-1, 3), 6), axis=0, return_inverse=True)
+    f = inverse.reshape(-1, 3)
+    f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
+    edges = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), axis=1)
+    _, counts = np.unique(edges, axis=0, return_counts=True)
+    return bool(np.all(counts % 2 == 0))
+
+
+def inside_body(p: np.ndarray, tris: np.ndarray, budget: int = 2_000_000) -> np.ndarray:
+    """Points inside a closed body: an odd number of its triangles above each point (a +z ray).
+
+    The points are moved off the triangles' edges by a fraction of a micrometre first.
+    """
+    q = p + np.array([1.3e-7, 2.9e-7, 0.0])
+    a, b, c = tris[:, 0], tris[:, 1], tris[:, 2]
+    d = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1])
+    upright = np.abs(d) > 1e-14  # triangles seen edge-on from above cannot be crossed
+    a, b, c, d = a[upright], b[upright], c[upright], d[upright]
+    out = np.zeros(len(q), bool)
+    if len(d) == 0:
+        return out
+    chunk = max(1, budget // len(d))
+    for s in range(0, len(q), chunk):
+        x, y, z = (q[s:s + chunk, k, None] for k in range(3))
+        u = ((b[:, 0] - x) * (c[:, 1] - y) - (c[:, 0] - x) * (b[:, 1] - y)) / d
+        v = ((c[:, 0] - x) * (a[:, 1] - y) - (a[:, 0] - x) * (c[:, 1] - y)) / d
+        w = 1 - u - v
+        above = u * a[:, 2] + v * b[:, 2] + w * c[:, 2] > z
+        out[s:s + chunk] = ((u >= 0) & (v >= 0) & (w >= 0) & above).sum(axis=1) % 2 == 1
+    return out
+
+
 class _Hull:
-    """An element's convex hull: its half spaces, box and volume (None when flat)."""
+    """An element's convex hull (its half spaces, box and volume; None when flat), and its body.
+
+    A closed body decides what is inside it and gives its volume; the hull, which holds an
+    L-shaped slab's whole bounding corner, only screens. An open body falls back to the hull.
+    """
 
     def __init__(self, tris: np.ndarray) -> None:
         from scipy.spatial import ConvexHull, QhullError
@@ -69,26 +115,58 @@ class _Hull:
         except (QhullError, ValueError):
             self.equations = None
             self.volume = 0.0
+        self.tris = tris
+        self.body_closed = closed_body(tris)
+        self.closed = self.equations is not None and self.body_closed
+        if self.closed:
+            self.volume = abs(float(np.einsum(
+                'ij,ij->i', tris[:, 0], np.cross(tris[:, 1], tris[:, 2])).sum()) / 6)
 
     def inside(self, p: np.ndarray, margin: float = 1e-9) -> np.ndarray:
         if self.equations is None:
             return np.zeros(len(p), bool)
-        return np.all(p @ self.equations[:, :3].T + self.equations[:, 3] <= margin, axis=1)
+        out = np.all(p @ self.equations[:, :3].T + self.equations[:, 3] <= margin, axis=1)
+        if self.closed and out.any():
+            out[out] = inside_body(p[out], self.tris)
+        return out
 
 
 def _overlap(a: _Hull, b: _Hull, cells: int = 40_000) -> float:
-    """The volume the two hulls share (counted on a grid over their boxes' overlap)."""
+    """The volume the two share (counted on a grid over their boxes' overlap)."""
     lo, hi = np.maximum(a.lo, b.lo), np.minimum(a.hi, b.hi)
     size = hi - lo
     if np.any(size <= 1e-9) or a.equations is None or b.equations is None:
         return 0.0
-    cell = (float(np.prod(size)) / cells) ** (1 / 3)
-    n = np.maximum(1, np.ceil(size / cell).astype(int))
+    n = _grid_shape(size, cells)
     step = size / n
     axes = [lo[k] + (np.arange(n[k]) + 0.5) * step[k] for k in range(3)]
-    grid = np.stack(np.meshgrid(*axes, indexing='ij'), axis=-1).reshape(-1, 3)
-    both = a.inside(grid) & b.inside(grid)
-    return float(both.sum() * np.prod(step))
+    # In chunks, so memory stays bounded (a hull can have hundreds of faces).
+    count, total = 0, int(np.prod(n))
+    for start in range(0, total, 50_000):
+        i, j, k = np.unravel_index(np.arange(start, min(start + 50_000, total)), tuple(n))
+        grid = np.column_stack([axes[0][i], axes[1][j], axes[2][k]])
+        inside = a.inside(grid)
+        if inside.any():
+            count += int(b.inside(grid[inside]).sum())
+    return float(count * np.prod(step))
+
+
+def _grid_shape(size: np.ndarray, cells: int) -> np.ndarray:
+    """Cells per axis, about `cells` in all; an axis thinner than a cell gets one cell.
+
+    Sizing all three axes from the box volume alone gives a contact a micrometre thick (two
+    faces touching) tens of millions of cells across the other two axes.
+    """
+    n = np.ones(3, int)
+    free = np.ones(3, bool)
+    while free.any():
+        cell = (float(np.prod(size[free])) / cells) ** (1 / int(free.sum()))
+        thin = free & (size < cell)
+        if not thin.any():
+            n[free] = np.maximum(1, np.round(size[free] / cell)).astype(int)
+            break
+        free &= ~thin
+    return n
 
 
 def _faces(tris: np.ndarray) -> list[np.ndarray]:
@@ -182,8 +260,6 @@ def _space_area(tris: np.ndarray) -> tuple[float, float]:
 # ------------------------------------------------------------------------------ alone ---
 def model_check(model: dict[str, Any], *, clash: float = DEFAULTS['clash']) -> dict[str, Any]:
     """The model on its own."""
-    from lidarslam.mesh_check import mesh_topology
-
     elements = model['elements']
     by_type: dict[str, int] = {}
     for e in elements:
@@ -214,19 +290,17 @@ def model_check(model: dict[str, Any], *, clash: float = DEFAULTS['clash']) -> d
                                           and e['id'] not in model['fills'])
     out['openings_without_filling'] = sum(1 for o in model['openings'] if o['id'] not in filled)
     out['elements_with_openings'] = len(voided)
-    # Bodies: closed or not (corners welded).
-    open_bodies = []
-    for e in elements:
-        v, inverse = np.unique(np.round(e['triangles'].reshape(-1, 3), 6), axis=0,
-                               return_inverse=True)
-        topo = mesh_topology(v, inverse.reshape(-1, 3))
-        if not topo['watertight']:
-            open_bodies.append(e['name'] or e['guid'])
-    out['open_bodies'] = len(open_bodies)
-    out['open_body_examples'] = open_bodies[:10]
-    # Clashes: hull overlaps of elements, a filling and the element its opening voids left out.
-    host_of = {filler: model['voids'].get(opening) for filler, opening in model['fills'].items()}
+    # Bodies: closed or not.
     hulls = [_Hull(e['triangles']) for e in elements]
+    open_bodies = [e for e, h in zip(elements, hulls) if not h.body_closed]
+    out['open_bodies'] = len(open_bodies)
+    open_by_type: dict[str, int] = {}
+    for e in open_bodies:
+        open_by_type[e['type']] = open_by_type.get(e['type'], 0) + 1
+    out['open_bodies_by_type'] = dict(sorted(open_by_type.items()))
+    out['open_body_examples'] = [e['name'] or e['guid'] for e in open_bodies[:10]]
+    # Clashes: overlaps of elements, a filling and the element its opening voids left out.
+    host_of = {filler: model['voids'].get(opening) for filler, opening in model['fills'].items()}
     clashes, touching = [], 0
     for i in range(len(elements)):
         for j in range(i + 1, len(elements)):
@@ -535,7 +609,10 @@ def markdown(report: dict[str, Any]) -> str:
               f"| Doors and windows in no opening | {m['fillings_without_opening']} |",
               f"| GlobalIds malformed / used twice | {m['malformed_guids']} / {m['duplicate_guids']} |",
               f"| Elements in no storey | {m['elements_without_storey']} |",
-              f"| Bodies not closed | {m['open_bodies']} |",
+              f"| Bodies not closed | {m['open_bodies']}"
+              + (' (' + ', '.join(f"{k.lower().removeprefix('ifc')} {v}"
+                                  for k, v in m['open_bodies_by_type'].items()) + ')'
+                 if m['open_bodies'] else '') + ' |',
               f"| Clashes (overlap ≥ {qc.pct(m['clash_threshold'])} of the smaller) | "
               f"{m['clashes']} (joins under it: {m['joins']}) |", '']
     for c in m['clash_list'][:10]:

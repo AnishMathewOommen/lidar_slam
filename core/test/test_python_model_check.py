@@ -267,6 +267,61 @@ def test_faulty_model_on_its_own() -> None:
     assert m['fillings_without_opening'] == 1  # the door on no wall
 
 
+def _prism(polygon: list, z0: float, z1: float) -> np.ndarray:
+    """A closed prism over a simple polygon (its caps by ear clipping), as triangles."""
+    caps = ifc_read.triangulate(polygon)
+    tris = []
+    for i, j, k in caps:
+        tris.append([[*polygon[i], z0], [*polygon[k], z0], [*polygon[j], z0]])
+        tris.append([[*polygon[i], z1], [*polygon[j], z1], [*polygon[k], z1]])
+    for i, a in enumerate(polygon):
+        b = polygon[(i + 1) % len(polygon)]
+        tris.append([[*a, z0], [*b, z0], [*b, z1]])
+        tris.append([[*a, z0], [*b, z1], [*a, z1]])
+    return np.asarray(tris, float)
+
+
+def _model(*elements: tuple[str, np.ndarray]) -> dict:
+    return {'schema': 'IFC4', 'count': 0, 'unit': 1.0, 'storeys': [], 'spaces': [],
+            'openings': [], 'voids': {}, 'fills': {}, 'skipped': {}, 'guids': [],
+            'elements': [{'id': i, 'guid': f'g{i}', 'type': kind, 'name': f'{kind} {i}',
+                          'storey': 1, 'triangles': tris}
+                         for i, (kind, tris) in enumerate(elements)]}
+
+
+def test_clashes_follow_closed_bodies_not_their_hulls() -> None:
+    # An L-shaped slab and a column standing in its notch: the slab's hull holds the notch, its
+    # body does not. A second column inside the slab does clash.
+    slab = _prism([[0, 0], [6, 0], [6, 2], [2, 2], [2, 6], [0, 6]], 0.0, 0.3)
+    in_notch = _prism([[3, 3], [4, 3], [4, 4], [3, 4]], -0.5, 1.0)
+    inside = _prism([[0.5, 0.5], [1.0, 0.5], [1.0, 1.0], [0.5, 1.0]], 0.0, 0.3)
+    m = bim_check.model_check(_model(('IFCSLAB', slab), ('IFCCOLUMN', in_notch)))
+    assert m['clashes'] == 0 and m['joins'] == 0 and m['open_bodies'] == 0
+    m = bim_check.model_check(_model(('IFCSLAB', slab), ('IFCCOLUMN', inside)))
+    assert m['clashes'] == 1
+    assert m['clash_list'][0]['overlap_share'] == pytest.approx(1.0, abs=0.02)
+    assert m['clash_list'][0]['overlap_m3'] == pytest.approx(0.5 * 0.5 * 0.3, rel=0.02)
+
+
+def test_solids_touching_along_an_edge_are_closed() -> None:
+    # A window as a frame and a pane, two closed solids sharing edges (four triangles each),
+    # is closed; the pane alone as one open face is not.
+    frame = _prism([[0, 0], [1, 0], [1, 0.1], [0, 0.1]], 0.0, 1.0)
+    pane = _prism([[1, 0], [2, 0], [2, 0.1], [1, 0.1]], 0.0, 1.0)
+    assert bim_check.closed_body(np.concatenate([frame, pane]))
+    sheet = np.asarray([[[0, 0, 0], [1, 0, 0], [1, 0, 1]],
+                        [[0, 0, 0], [1, 0, 1], [0, 0, 1]]], float)
+    assert not bim_check.closed_body(np.concatenate([frame, sheet]))
+    m = bim_check.model_check(_model(('IFCWINDOW', np.concatenate([frame, sheet]))))
+    assert m['open_bodies'] == 1 and m['open_bodies_by_type'] == {'IFCWINDOW': 1}
+
+
+def test_overlap_grid_stays_small_for_a_touching_contact() -> None:
+    # Two faces touching (an overlap a micrometre thick) once asked for tens of millions of cells.
+    n = bim_check._grid_shape(np.array([10.0, 10.0, 1e-6]), 40_000)
+    assert n[2] == 1 and 30_000 <= int(np.prod(n)) <= 50_000
+
+
 def test_guid_checks() -> None:
     text = GOOD.read_text(encoding='utf-8')
     first = ifc_read.read_ifc(text)['elements'][0]['guid']
