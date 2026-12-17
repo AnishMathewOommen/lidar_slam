@@ -106,6 +106,7 @@ nav:
       - Registration Plugin API: architecture/registration-plugin-api.md
       - 3DGS Photoreal Map: 3dgs-map-tutorial.md
       - 3DGS Map Viewer: 3dgs-viewer.md
+      - Checking Meshes and BIM Models: model-quality-checks.md
       - Jetson MID-360 Robot Runbook: jetson-mid360-robot-runbook.md
       - Jetson MID-360 Robot Scope: jetson-mid360-robot-scope.md
       - Jetson MID-360 Static TF Worksheet: jetson-mid360-static-tf-worksheet.md

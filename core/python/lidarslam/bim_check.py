@@ -1,0 +1,588 @@
+"""A building model (IFC) made from a map, checked: on its own, against the map's points, and
+against a reference model (a design, or a benchmark's model of the same building).
+
+* On its own (``model``): what it holds by type, its storeys and their elevations, GlobalIds that
+  are malformed or used twice, elements in no storey, openings voiding nothing and doors or windows
+  filling no opening, bodies that are not closed, elements that overlap (by their convex hulls; a
+  door or window in the opening of its own wall does not count), spaces that overlap, and each
+  space's floor area and height.
+* Against the map's points (``against_points``): each point's distance to the nearest element
+  surface (as the browser app's design check), per element how far its points are, and how much of
+  each element's largest faces some point lies near (``coverage``): an element no point supports
+  was made up.
+* Against a reference model (``against_reference``): the ISPRS indoor modelling benchmark's wall
+  measures (how far our walls' axes lie from the reference walls' bodies, sampled every 10 cm, and
+  how much of the reference walls' axes ours cover within half its thickness plus 20 cm), walls
+  found and missed, storey elevations, spaces, and the surfaces' precision, recall and F-score.
+
+numpy and scipy only (no IfcOpenShell). BSD-2-Clause.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from lidarslam import quality_common as qc
+from lidarslam.ifc_read import read_ifc_file
+
+DEFAULTS = {
+    'tolerance': 0.05,  # m, a point this near its element is as modelled
+    'reach': 0.5,  # m, a point farther than this from every element is not explained by the model
+    'support': 0.05,  # m, an element surface with a map point this near is supported
+    'spacing': 0.05,  # m, points spread over surfaces this far apart
+    'unsupported': 0.10,  # an element whose best face is covered less than this is unsupported
+    'clash': 0.05,  # two elements whose hulls share this much of the smaller one's volume clash
+    'taus': (0.05, 0.10, 0.20),  # m, thresholds of the surface precision and recall (reference)
+    'wall_taus': (0.10, 0.20),  # m, thresholds of the wall axis distances (reference)
+    'wall_cover': 0.20,  # m, a reference axis point is covered within half its thickness + this
+    'axis_step': 0.10,  # m, wall axes sampled this far apart
+    'matched': 0.5,  # a wall is found (or finds) when this share of its axis is
+    'voxel': 0.0,  # m, the map's points thinned to one per cube this size first (0: all)
+}
+WALL_TYPES = frozenset({'IFCWALL', 'IFCWALLSTANDARDCASE', 'IFCWALLELEMENTEDCASE', 'IFCCURTAINWALL'})
+FILLING_TYPES = frozenset({'IFCDOOR', 'IFCWINDOW', 'IFCDOORSTANDARDCASE', 'IFCWINDOWSTANDARDCASE'})
+_GUID = re.compile(r'^[0-3][0-9A-Za-z_$]{21}$')
+
+
+# ----------------------------------------------------------------------------- shapes ---
+def _vertices(tris: np.ndarray) -> np.ndarray:
+    return np.unique(np.round(tris.reshape(-1, 3), 9), axis=0)
+
+
+class _Hull:
+    """An element's convex hull: its half spaces, box and volume (None when flat)."""
+
+    def __init__(self, tris: np.ndarray) -> None:
+        from scipy.spatial import ConvexHull, QhullError
+
+        v = _vertices(tris)
+        self.lo, self.hi = v.min(axis=0), v.max(axis=0)
+        try:
+            hull = ConvexHull(v)
+            self.equations = hull.equations
+            self.volume = float(hull.volume)
+        except (QhullError, ValueError):
+            self.equations = None
+            self.volume = 0.0
+
+    def inside(self, p: np.ndarray, margin: float = 1e-9) -> np.ndarray:
+        if self.equations is None:
+            return np.zeros(len(p), bool)
+        return np.all(p @ self.equations[:, :3].T + self.equations[:, 3] <= margin, axis=1)
+
+
+def _overlap(a: _Hull, b: _Hull, cells: int = 40_000) -> float:
+    """The volume the two hulls share (counted on a grid over their boxes' overlap)."""
+    lo, hi = np.maximum(a.lo, b.lo), np.minimum(a.hi, b.hi)
+    size = hi - lo
+    if np.any(size <= 1e-9) or a.equations is None or b.equations is None:
+        return 0.0
+    cell = (float(np.prod(size)) / cells) ** (1 / 3)
+    n = np.maximum(1, np.ceil(size / cell).astype(int))
+    step = size / n
+    axes = [lo[k] + (np.arange(n[k]) + 0.5) * step[k] for k in range(3)]
+    grid = np.stack(np.meshgrid(*axes, indexing='ij'), axis=-1).reshape(-1, 3)
+    both = a.inside(grid) & b.inside(grid)
+    return float(both.sum() * np.prod(step))
+
+
+def _faces(tris: np.ndarray) -> list[np.ndarray]:
+    """An element's triangles grouped into flat faces (same normal and plane), largest first."""
+    areas = qc.triangle_areas(tris)
+    n = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+    norms = np.linalg.norm(n, axis=1)
+    keep = norms > 1e-12
+    unit = np.zeros_like(n)
+    unit[keep] = n[keep] / norms[keep, None]
+    offset = np.einsum('ij,ij->i', unit, tris[:, 0])
+    groups: list[list[int]] = []
+    heads: list[tuple[np.ndarray, float]] = []
+    for t in np.argsort(-areas):
+        if not keep[t]:
+            continue
+        for g, (normal, d) in enumerate(heads):
+            if float(normal @ unit[t]) > 0.995 and abs(d - offset[t]) < 0.01:
+                groups[g].append(int(t))
+                break
+        else:
+            groups.append([int(t)])
+            heads.append((unit[t], float(offset[t])))
+    faces = [np.asarray(g) for g in groups]
+    faces.sort(key=lambda g: -float(areas[g].sum()))
+    return faces
+
+
+def wall_axis(tris: np.ndarray) -> dict[str, Any]:
+    """A wall's axis from its body: the long direction of its footprint (seen from above), its
+    length, thickness, centre line and height range."""
+    v = _vertices(tris)
+    xy = v[:, :2]
+    centre = xy.mean(axis=0)
+    cov = np.cov((xy - centre).T) if len(xy) > 1 else np.eye(2)
+    w, vec = np.linalg.eigh(cov)
+    u = vec[:, int(np.argmax(w))]
+    across = np.array([-u[1], u[0]])
+    s, t = (xy - centre) @ u, (xy - centre) @ across
+    mid_t = (t.min() + t.max()) / 2
+    start = centre + s.min() * u + mid_t * across
+    end = centre + s.max() * u + mid_t * across
+    return {'start': start, 'end': end, 'length': float(s.max() - s.min()),
+            'thickness': float(t.max() - t.min()), 'z0': float(v[:, 2].min()),
+            'z1': float(v[:, 2].max()), 'u': u, 'across': across}
+
+
+def _axis_samples(axis: dict[str, Any], step: float) -> np.ndarray:
+    n = max(1, int(math.floor(axis['length'] / step)) + 1)
+    k = (np.arange(n) + 0.5) / n
+    return axis['start'] + k[:, None] * (axis['end'] - axis['start'])
+
+
+def _segment_distance(p: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """2-D distances, points (N, 2) to segments (M, 2)-(M, 2): (N, M)."""
+    d = b - a
+    dd = np.einsum('ij,ij->i', d, d)
+    t = np.clip(np.einsum('nmj,mj->nm', p[:, None, :] - a[None], d) / np.where(dd > 0, dd, 1), 0, 1)
+    nearest = a[None] + t[..., None] * d[None]
+    return np.linalg.norm(p[:, None, :] - nearest, axis=-1)
+
+
+def _rectangle_distance(p: np.ndarray, axes: list[dict[str, Any]]) -> np.ndarray:
+    """2-D distances from points (N, 2) to walls' footprints (their axis rectangles): (N, M), 0
+    inside."""
+    out = np.empty((len(p), len(axes)))
+    for m, a in enumerate(axes):
+        centre = (a['start'] + a['end']) / 2
+        q = p - centre
+        s, t = np.abs(q @ a['u']) - a['length'] / 2, np.abs(q @ a['across']) - a['thickness'] / 2
+        out[:, m] = np.hypot(np.maximum(s, 0), np.maximum(t, 0))
+    return out
+
+
+def _z_overlap(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    shared = min(a['z1'], b['z1']) - max(a['z0'], b['z0'])
+    return shared > 0.05 * min(a['z1'] - a['z0'], b['z1'] - b['z0'])
+
+
+def _space_area(tris: np.ndarray) -> tuple[float, float]:
+    """A space's floor area (its downward-facing triangles, seen from above) and height."""
+    n = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+    down = n[:, 2] < 0
+    norms = np.linalg.norm(n, axis=1)
+    flat = down & (np.abs(n[:, 2]) > 0.9 * np.where(norms > 0, norms, 1))
+    area = float(np.abs(n[flat, 2]).sum() / 2)
+    v = tris.reshape(-1, 3)
+    return area, float(v[:, 2].max() - v[:, 2].min())
+
+
+# ------------------------------------------------------------------------------ alone ---
+def model_check(model: dict[str, Any], *, clash: float = DEFAULTS['clash']) -> dict[str, Any]:
+    """The model on its own."""
+    from lidarslam.mesh_check import mesh_topology
+
+    elements = model['elements']
+    by_type: dict[str, int] = {}
+    for e in elements:
+        by_type[e['type']] = by_type.get(e['type'], 0) + 1
+    guids = [g for _, _, g in model['guids']]
+    seen: dict[str, int] = {}
+    for g in guids:
+        seen[g] = seen.get(g, 0) + 1
+    out: dict[str, Any] = {
+        'schema': model['schema'], 'entities': model['count'], 'unit_m': model['unit'],
+        'elements': len(elements), 'elements_by_type': dict(sorted(by_type.items())),
+        'walls': sum(by_type.get(t, 0) for t in WALL_TYPES),
+        'spaces': len(model['spaces']), 'openings': len(model['openings']),
+        'storeys': [{'name': s['name'], 'elevation_m': s['elevation']}
+                    for s in sorted(model['storeys'], key=lambda s: (s['elevation'] is None,
+                                                                     s['elevation'] or 0))],
+        'geometry_not_read': dict(sorted(model['skipped'].items())),
+        'guids': len(guids),
+        'malformed_guids': sum(1 for g in guids if not _GUID.match(g)),
+        'duplicate_guids': sum(c - 1 for c in seen.values() if c > 1),
+        'elements_without_storey': sum(1 for e in elements if not e['storey']),
+    }
+    voided = set(model['voids'].values())  # elements with an opening
+    filled = set(model['fills'].values())  # openings with a filling
+    out['openings_voiding_nothing'] = sum(1 for o in model['openings']
+                                          if o['id'] not in model['voids'])
+    out['fillings_without_opening'] = sum(1 for e in elements if e['type'] in FILLING_TYPES
+                                          and e['id'] not in model['fills'])
+    out['openings_without_filling'] = sum(1 for o in model['openings'] if o['id'] not in filled)
+    out['elements_with_openings'] = len(voided)
+    # Bodies: closed or not (corners welded).
+    open_bodies = []
+    for e in elements:
+        v, inverse = np.unique(np.round(e['triangles'].reshape(-1, 3), 6), axis=0,
+                               return_inverse=True)
+        topo = mesh_topology(v, inverse.reshape(-1, 3))
+        if not topo['watertight']:
+            open_bodies.append(e['name'] or e['guid'])
+    out['open_bodies'] = len(open_bodies)
+    out['open_body_examples'] = open_bodies[:10]
+    # Clashes: hull overlaps of elements, a filling and the element its opening voids left out.
+    host_of = {filler: model['voids'].get(opening) for filler, opening in model['fills'].items()}
+    hulls = [_Hull(e['triangles']) for e in elements]
+    clashes, touching = [], 0
+    for i in range(len(elements)):
+        for j in range(i + 1, len(elements)):
+            a, b = hulls[i], hulls[j]
+            if np.any(a.lo >= b.hi) or np.any(b.lo >= a.hi):
+                continue
+            ei, ej = elements[i], elements[j]
+            if host_of.get(ei['id']) == ej['id'] or host_of.get(ej['id']) == ei['id']:
+                continue
+            shared = _overlap(a, b)
+            smaller = min(a.volume, b.volume)
+            if shared <= 1e-9 or smaller <= 0:
+                continue
+            share = shared / smaller
+            if share < clash:
+                touching += 1
+                continue
+            clashes.append({'a': ei['name'] or ei['guid'], 'a_type': ei['type'],
+                            'b': ej['name'] or ej['guid'], 'b_type': ej['type'],
+                            'overlap_m3': shared, 'overlap_share': share})
+    clashes.sort(key=lambda c: -c['overlap_share'])
+    out['clash_threshold'] = clash
+    out['clashes'] = len(clashes)
+    out['clash_list'] = clashes[:50]
+    out['joins'] = touching  # overlaps under the threshold: walls meeting at a corner
+    # Spaces.
+    spaces = []
+    for s in model['spaces']:
+        area, height = _space_area(s['triangles'])
+        spaces.append({'name': s['name'], 'storey': s['storey'], 'area_m2': area,
+                       'height_m': height})
+    out['space_list'] = spaces
+    out['space_area_m2'] = float(sum(s['area_m2'] for s in spaces))
+    space_hulls = [_Hull(s['triangles']) for s in model['spaces']]
+    overlapping = 0
+    for i in range(len(space_hulls)):
+        for j in range(i + 1, len(space_hulls)):
+            a, b = space_hulls[i], space_hulls[j]
+            smaller = min(a.volume, b.volume)
+            if smaller > 0 and _overlap(a, b) / smaller >= clash:
+                overlapping += 1
+    out['overlapping_spaces'] = overlapping
+    return out
+
+
+# ------------------------------------------------------------------- against points ---
+def against_points(model: dict[str, Any], points: np.ndarray, *,
+                   tolerance: float = DEFAULTS['tolerance'], reach: float = DEFAULTS['reach'],
+                   support: float = DEFAULTS['support'], spacing: float = DEFAULTS['spacing'],
+                   unsupported: float = DEFAULTS['unsupported']) -> dict[str, Any]:
+    """The model against the map's points."""
+    elements = model['elements']
+    if not elements:
+        return {'points': int(len(points)), 'elements': 0}
+    tris = np.concatenate([e['triangles'] for e in elements])
+    owner = np.repeat(np.arange(len(elements)), [len(e['triangles']) for e in elements])
+    index = qc.SurfaceIndex(tris, spacing=spacing)
+    distance, triangle = index.query(points, reach=reach)
+    near = np.isfinite(distance)
+    element = np.where(near, owner[np.maximum(triangle, 0)], -1)
+    from scipy.spatial import cKDTree
+
+    tree = cKDTree(points) if len(points) else None
+    rows = []
+    supported_area = total_area = 0.0
+    for k, e in enumerate(elements):
+        d = distance[element == k]
+        faces = _faces(e['triangles'])
+        areas = qc.triangle_areas(e['triangles'])
+        best, largest = 0.0, float(areas[faces[0]].sum()) if faces else 0.0
+        e_supported = 0.0
+        for face in faces:
+            face_area = float(areas[face].sum())
+            samples, _, each = qc.sample_surface(e['triangles'][face], spacing)
+            if not len(samples) or tree is None:
+                continue
+            hit, _ = tree.query(samples, distance_upper_bound=support)
+            covered = float(np.isfinite(hit).mean())
+            e_supported += covered * face_area
+            if face_area >= 0.5 * largest:
+                best = max(best, covered)
+        supported_area += e_supported
+        total_area += float(areas.sum())
+        st = qc.stats(d)
+        rows.append({'guid': e['guid'], 'type': e['type'], 'name': e['name'],
+                     'storey': e['storey'], 'points': int(len(d)),
+                     'median_m': st['median'], 'p95_m': st['p95'], 'rmse_m': st['rmse'],
+                     'within_tolerance': float(np.mean(d <= tolerance)) if len(d) else None,
+                     'coverage': best,
+                     'supported_area_ratio': e_supported / float(areas.sum()) if areas.sum() else None})
+    by_type: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        t = by_type.setdefault(r['type'], {'elements': 0, 'unsupported': 0, 'coverage': [],
+                                           'rmse': []})
+        t['elements'] += 1
+        t['unsupported'] += int(r['coverage'] < unsupported)
+        t['coverage'].append(r['coverage'])
+        if r['rmse_m'] is not None:
+            t['rmse'].append(r['rmse_m'])
+    for t in by_type.values():
+        t['coverage_mean'] = float(np.mean(t.pop('coverage')))
+        rmse = t.pop('rmse')
+        t['rmse_mean_m'] = float(np.mean(rmse)) if rmse else None
+    walls = [r for r in rows if r['type'] in WALL_TYPES]
+    near_d = distance[near]
+    return {
+        'points': int(len(points)),
+        'reach_m': reach, 'tolerance_m': tolerance, 'support_m': support,
+        'explained_ratio': qc.ratio(near.sum(), len(points)),
+        'within_tolerance_ratio': qc.ratio(np.sum(near_d <= tolerance), near.sum()),
+        'distance_m': qc.stats(near_d),
+        'supported_area_ratio': qc.ratio(supported_area, total_area),
+        'unsupported_threshold': unsupported,
+        'unsupported_elements': sum(1 for r in rows if r['coverage'] < unsupported),
+        'unsupported_walls': sum(1 for r in walls if r['coverage'] < unsupported),
+        'walls': {'count': len(walls),
+                  'coverage_mean': float(np.mean([r['coverage'] for r in walls])) if walls else None,
+                  'rmse_mean_m': (float(np.mean([r['rmse_m'] for r in walls if r['rmse_m'] is not None]))
+                                  if any(r['rmse_m'] is not None for r in walls) else None)},
+        'by_type': dict(sorted(by_type.items())),
+        'element_list': sorted(rows, key=lambda r: (r['coverage'], -(r['median_m'] or 0))),
+    }
+
+
+# ---------------------------------------------------------------- against reference ---
+def _walls(model: dict[str, Any]) -> list[dict[str, Any]]:
+    out = []
+    for e in model['elements']:
+        if e['type'] in WALL_TYPES:
+            a = wall_axis(e['triangles'])
+            if a['length'] > 0:
+                a['name'] = e['name'] or e['guid']
+                out.append(a)
+    return out
+
+
+def walls_against_reference(ours: list[dict[str, Any]], reference: list[dict[str, Any]], *,
+                            taus=DEFAULTS['wall_taus'], cover: float = DEFAULTS['wall_cover'],
+                            step: float = DEFAULTS['axis_step'],
+                            matched: float = DEFAULTS['matched']) -> dict[str, Any]:
+    """The ISPRS benchmark's wall measures: our axes' distances to the reference walls' bodies,
+    the share of the reference axes ours cover, and walls found and missed."""
+    taus = qc.parse_taus(taus)
+    out: dict[str, Any] = {'ours': len(ours), 'reference': len(reference)}
+    distances, per_ours = [], []
+    for w in ours:
+        p = _axis_samples(w, step)
+        others = [r for r in reference if _z_overlap(w, r)]
+        d = (_rectangle_distance(p, others).min(axis=1) if others else np.full(len(p), np.inf))
+        distances.append(d)
+        per_ours.append(float(np.mean(d <= max(taus))))
+    d_all = np.concatenate(distances) if distances else np.zeros(0)
+    out['distance_m'] = qc.stats(d_all)
+    out['within'] = {qc.tau_key(t): qc.ratio(np.sum(d_all <= t), len(d_all)) for t in taus}
+    covered_total, samples_total, per_ref = 0, 0, []
+    for r in reference:
+        p = _axis_samples(r, step)
+        others = [w for w in ours if _z_overlap(w, r)]
+        if others:
+            d = _segment_distance(p, np.array([w['start'] for w in others]),
+                                  np.array([w['end'] for w in others])).min(axis=1)
+            hit = d <= r['thickness'] / 2 + cover
+        else:
+            hit = np.zeros(len(p), bool)
+        covered_total += int(hit.sum())
+        samples_total += len(p)
+        per_ref.append(float(hit.mean()))
+    out['covered_ratio'] = qc.ratio(covered_total, samples_total)
+    out['cover_margin_m'] = cover
+    found = sum(1 for s in per_ours if s >= matched)
+    detected = sum(1 for s in per_ref if s >= matched)
+    precision, recall = qc.ratio(found, len(ours)), qc.ratio(detected, len(reference))
+    out['walls_matching'] = found
+    out['reference_walls_found'] = detected
+    out['precision'] = precision
+    out['recall'] = recall
+    out['fscore'] = qc.fscore(precision, recall)
+    out['missed_reference_walls'] = [r['name'] for r, s in zip(reference, per_ref) if s < matched][:50]
+    out['unmatched_walls'] = [w['name'] for w, s in zip(ours, per_ours) if s < matched][:50]
+    return out
+
+
+def against_reference(model: dict[str, Any], reference: dict[str, Any], *,
+                      taus=DEFAULTS['taus'], wall_taus=DEFAULTS['wall_taus'],
+                      cover: float = DEFAULTS['wall_cover'], step: float = DEFAULTS['axis_step'],
+                      matched: float = DEFAULTS['matched'],
+                      spacing: float = DEFAULTS['spacing']) -> dict[str, Any]:
+    """The model against a reference model in the same frame."""
+    from lidarslam.mesh_check import precision_recall
+
+    taus = qc.parse_taus(taus)
+    out: dict[str, Any] = {
+        'walls': walls_against_reference(_walls(model), _walls(reference), taus=wall_taus,
+                                         cover=cover, step=step, matched=matched)}
+    # Storeys: each reference storey's elevation against the nearest of ours.
+    ours_z = [s['elevation'] for s in model['storeys'] if s['elevation'] is not None]
+    storeys = []
+    for s in reference['storeys']:
+        if s['elevation'] is None:
+            continue
+        nearest = min(ours_z, key=lambda z: abs(z - s['elevation'])) if ours_z else None
+        storeys.append({'name': s['name'], 'reference_m': s['elevation'], 'ours_m': nearest,
+                        'difference_m': None if nearest is None else nearest - s['elevation']})
+    out['storeys'] = {'ours': len(model['storeys']), 'reference': len(reference['storeys']),
+                      'elevations': storeys,
+                      'max_abs_difference_m': max((abs(s['difference_m']) for s in storeys
+                                                   if s['difference_m'] is not None), default=None)}
+    ours_area = sum(_space_area(s['triangles'])[0] for s in model['spaces'])
+    ref_area = sum(_space_area(s['triangles'])[0] for s in reference['spaces'])
+    out['spaces'] = {'ours': len(model['spaces']), 'reference': len(reference['spaces']),
+                     'area_ours_m2': ours_area, 'area_reference_m2': ref_area,
+                     'area_ratio': qc.ratio(ours_area, ref_area)}
+    # Surfaces: points spread over each model's elements, measured to the other's.
+    if model['elements'] and reference['elements']:
+        ours = np.concatenate([e['triangles'] for e in model['elements']])
+        theirs = np.concatenate([e['triangles'] for e in reference['elements']])
+        ours_s, _, each = qc.sample_surface(ours, spacing)
+        theirs_s, _, _ = qc.sample_surface(theirs, spacing)
+        accuracy, _ = qc.SurfaceIndex(theirs, spacing=spacing).query(ours_s)
+        completeness, _ = qc.SurfaceIndex(ours, spacing=spacing).query(theirs_s)
+        out['surfaces'] = {'accuracy_m': qc.stats(accuracy), 'completeness_m': qc.stats(completeness),
+                           'at': precision_recall(accuracy, completeness, taus)}
+    counts: dict[str, dict[str, int]] = {}
+    for name, m in (('ours', model), ('reference', reference)):
+        for e in m['elements']:
+            counts.setdefault(e['type'], {'ours': 0, 'reference': 0})[name] += 1
+    out['elements_by_type'] = dict(sorted(counts.items()))
+    return out
+
+
+def _transform_model(model: dict[str, Any], m: np.ndarray | None) -> dict[str, Any]:
+    if m is None:
+        return model
+    for key in ('elements', 'spaces', 'openings'):
+        for e in model[key]:
+            e['triangles'] = qc.transform_points(m, e['triangles'].reshape(-1, 3)).reshape(-1, 3, 3)
+    for s in model['storeys']:
+        if s['elevation'] is not None:
+            s['elevation'] = float(s['elevation'] + m[2, 3])
+    return model
+
+
+# --------------------------------------------------------------------------- report ---
+def check(ifc_path: str | Path, *, points_path: str | Path | None = None,
+          reference_path: str | Path | None = None, points_transform: np.ndarray | None = None,
+          reference_transform: np.ndarray | None = None, tolerance: float = DEFAULTS['tolerance'],
+          reach: float = DEFAULTS['reach'], support: float = DEFAULTS['support'],
+          spacing: float = DEFAULTS['spacing'], unsupported: float = DEFAULTS['unsupported'],
+          clash: float = DEFAULTS['clash'], taus=DEFAULTS['taus'],
+          wall_taus=DEFAULTS['wall_taus'], wall_cover: float = DEFAULTS['wall_cover'],
+          voxel: float = DEFAULTS['voxel']) -> dict[str, Any]:
+    """The model at ``ifc_path`` checked: the report (JSON-ready)."""
+    model = read_ifc_file(ifc_path)
+    report: dict[str, Any] = {
+        'schema_version': 1, 'kind': 'bim',
+        'inputs': {'ifc': str(ifc_path), 'points': str(points_path) if points_path else None,
+                   'reference': str(reference_path) if reference_path else None},
+        'settings': {'tolerance_m': tolerance, 'reach_m': reach, 'support_m': support,
+                     'spacing_m': spacing, 'unsupported': unsupported, 'clash': clash,
+                     'taus_m': qc.parse_taus(taus), 'wall_taus_m': qc.parse_taus(wall_taus),
+                     'wall_cover_m': wall_cover, 'voxel_m': voxel},
+        'model': model_check(model, clash=clash),
+        'warnings': [],
+    }
+    m = report['model']
+    if m['geometry_not_read']:
+        report['warnings'].append('geometry this does not read: ' + ', '.join(
+            f'{k} x{v}' for k, v in m['geometry_not_read'].items()))
+    if points_path:
+        points = qc.read_points(points_path)
+        points = qc.voxel_downsample(qc.transform_points(points_transform, points), voxel)
+        report['against_points'] = against_points(model, points, tolerance=tolerance, reach=reach,
+                                                  support=support, spacing=spacing,
+                                                  unsupported=unsupported)
+        explained = report['against_points'].get('explained_ratio')
+        if explained is not None and explained < 0.2:
+            report['warnings'].append(
+                f'only {explained:.0%} of the points lie within {reach} m of the model: are they in '
+                "the model's frame? (--points-transform)")
+    if reference_path:
+        reference = _transform_model(read_ifc_file(reference_path), reference_transform)
+        report['against_reference'] = against_reference(
+            model, reference, taus=taus, wall_taus=wall_taus, cover=wall_cover, spacing=spacing)
+    return qc.finite(report)
+
+
+def markdown(report: dict[str, Any]) -> str:
+    """The report as Markdown, to read or to paste in a pull request."""
+    m = report['model']
+    lines = [f"# BIM check: {Path(report['inputs']['ifc']).name}", '']
+    if report.get('gate'):
+        g = report['gate']
+        lines += [f"**Gate {g['profile']}{' / ' + g['case'] if g['case'] else ''}: "
+                  f"{'passed' if g['passed'] else 'FAILED'}** ({g['rules']} rules)", '']
+        lines += [f'- {v}' for v in g['violations']] + ([''] if g['violations'] else [])
+    types = ', '.join(f"{k.removeprefix('IFC').lower()} {v}" for k, v in m['elements_by_type'].items())
+    storeys = ', '.join(f"{s['name']} ({qc.fmt(s['elevation_m'], ' m', 1, 2)})" for s in m['storeys'])
+    lines += ['## The model on its own', '', '| | |', '|---|---|',
+              f"| Schema / entities | {m['schema'] or '—'} / {m['entities']} |",
+              f"| Elements | {m['elements']} ({types or 'none'}) |",
+              f"| Storeys | {storeys or 'none'} |",
+              f"| Spaces | {m['spaces']} ({qc.fmt(m['space_area_m2'], ' m²', 1, 1)}); overlapping: "
+              f"{m['overlapping_spaces']} |",
+              f"| Openings voiding nothing / without filling | {m['openings_voiding_nothing']} / "
+              f"{m['openings_without_filling']} |",
+              f"| Doors and windows in no opening | {m['fillings_without_opening']} |",
+              f"| GlobalIds malformed / used twice | {m['malformed_guids']} / {m['duplicate_guids']} |",
+              f"| Elements in no storey | {m['elements_without_storey']} |",
+              f"| Bodies not closed | {m['open_bodies']} |",
+              f"| Clashes (overlap ≥ {qc.pct(m['clash_threshold'])} of the smaller) | "
+              f"{m['clashes']} (joins under it: {m['joins']}) |", '']
+    for c in m['clash_list'][:10]:
+        lines.append(f"- {c['a']} / {c['b']}: {qc.pct(c['overlap_share'])} "
+                     f"({qc.fmt(c['overlap_m3'], ' m³', 1, 3)})")
+    if m['clash_list']:
+        lines.append('')
+    p = report.get('against_points')
+    if p and 'distance_m' in p:
+        lines += ["## Against the map's points", '', '| | |', '|---|---|',
+                  f"| Points within {qc.fmt(p['reach_m'], ' m', 1, 2)} of the model | "
+                  f"{qc.pct(p['explained_ratio'])} |",
+                  f"| Of those within {qc.cm(p['tolerance_m'])} | {qc.pct(p['within_tolerance_ratio'])} |",
+                  f"| Distance median / p95 / RMSE | {qc.cm(p['distance_m']['median'])} / "
+                  f"{qc.cm(p['distance_m']['p95'])} / {qc.cm(p['distance_m']['rmse'])} |",
+                  f"| Surface with a point within {qc.cm(p['support_m'])} | "
+                  f"{qc.pct(p['supported_area_ratio'])} |",
+                  f"| Walls: coverage (mean of best faces) / RMSE | "
+                  f"{qc.pct(p['walls']['coverage_mean'])} / {qc.cm(p['walls']['rmse_mean_m'])} |",
+                  f"| Elements no point supports (coverage < {qc.pct(p['unsupported_threshold'])}) | "
+                  f"{p['unsupported_elements']} (walls: {p['unsupported_walls']}) |", '',
+                  '| Element | Type | Points | Median | Coverage |', '|---|---|---|---|---|']
+        for r in p['element_list'][:15]:
+            lines.append(f"| {r['name'] or r['guid']} | {r['type'].removeprefix('IFC').lower()} | "
+                         f"{r['points']} | {qc.cm(r['median_m'])} | {qc.pct(r['coverage'])} |")
+        lines.append('')
+    r = report.get('against_reference')
+    if r:
+        w = r['walls']
+        within = ', '.join(f'{k} {qc.pct(v)}' for k, v in w['within'].items())
+        lines += ['## Against the reference model', '', '| | |', '|---|---|',
+                  f"| Walls (ours / reference) | {w['ours']} / {w['reference']} |",
+                  f"| Our walls' distance to theirs: median | {qc.cm(w['distance_m']['median'])} "
+                  f"(within {within}) |",
+                  f"| Reference axes covered | {qc.pct(w['covered_ratio'])} |",
+                  f"| Walls precision / recall / F | {qc.pct(w['precision'])} / {qc.pct(w['recall'])} / "
+                  f"{qc.pct(w['fscore'])} |",
+                  f"| Storey elevations, largest difference | "
+                  f"{qc.cm(r['storeys']['max_abs_difference_m'])} |",
+                  f"| Spaces (ours / reference), area ratio | {r['spaces']['ours']} / "
+                  f"{r['spaces']['reference']}, {qc.pct(r['spaces']['area_ratio'])} |", '']
+        if r.get('surfaces'):
+            lines += ['| Surfaces within | Precision | Recall | F-score |', '|---|---|---|---|']
+            for row in r['surfaces']['at'].values():
+                lines.append(f"| {qc.cm(row['tau_m'])} | {qc.pct(row['precision'])} | "
+                             f"{qc.pct(row['recall'])} | {qc.pct(row['fscore'])} |")
+            lines.append('')
+    if report.get('warnings'):
+        lines += ['## Warnings', ''] + [f'- {x}' for x in report['warnings']] + ['']
+    return '\n'.join(lines)

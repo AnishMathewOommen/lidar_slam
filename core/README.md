@@ -27,6 +27,15 @@ the package too: `python -m lidarslam backend` replays each run's recorded backe
 `python -m lidarslam join` takes the parameters of the ROS 2 `graph_slam_multisession_join`
 (`--params FILE -p name:=value`) and writes the same files.
 
+A mesh or an IFC building model made from a map is checked on its own, against the map and
+against a reference, with a JSON and Markdown report and an optional gate
+([docs/model-quality-checks.md](../docs/model-quality-checks.md)):
+
+```bash
+python -m lidarslam check-mesh mesh.ply --points map.pcd --out mesh_check.json
+python -m lidarslam check-bim walls.ifc --points map.pcd --reference design.ifc --profile gate.json
+```
+
 A log with a camera becomes a scene for 3D Gaussian Splatting, posed by LiDAR SLAM instead of
 structure from motion (`pip install "./core[gsplat]"` for Pillow):
 
