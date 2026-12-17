@@ -704,7 +704,8 @@ class _Reader:
         """A product's body as (T, 3, 3) triangles in metres, or None without one."""
         a = e.args + [None] * 7
         place, shape = self.get(a[5]), self.get(a[6])
-        if (not place or place.type != 'IFCLOCALPLACEMENT' or not shape
+        # No placement (it is optional) places the body in the world frame.
+        if ((place and place.type != 'IFCLOCALPLACEMENT') or not shape
                 or shape.type != 'IFCPRODUCTDEFINITIONSHAPE'):
             return None
         reps = [r for r in (self.get(x) for x in (shape.args[2] or [])) if r]
@@ -804,8 +805,9 @@ def _is_rooted(reader: _Reader, e: Entity) -> bool:
         if owner is not None and owner.type == 'IFCOWNERHISTORY':
             return True
     if len(a) > 6:
-        place = reader.get(a[5])
-        return place is not None and place.type == 'IFCLOCALPLACEMENT'
+        place, shape = reader.get(a[5]), reader.get(a[6])
+        return ((place is not None and place.type == 'IFCLOCALPLACEMENT')
+                or (shape is not None and shape.type == 'IFCPRODUCTDEFINITIONSHAPE'))
     return False
 
 

@@ -1,0 +1,36 @@
+ISO-10303-21;
+HEADER;
+FILE_DESCRIPTION(('ViewDefinition[DesignTransferView]'),'2;1');
+FILE_NAME('unplaced_face_set.ifc','2026-12-17T00:00:00',(''),(''),'hand written','hand written','');
+FILE_SCHEMA(('IFC4'));
+ENDSEC;
+DATA;
+/* As tools/colored_map/bim_export.py writes a model: no placements (they are optional), each
+   body an IfcPolygonalFaceSet in world coordinates. */
+#1=IFCPROJECT('2f5NqPnRTBA8hkDDX1ukv0',$,'Unplaced',$,$,$,$,(#10),#5);
+#2=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
+#5=IFCUNITASSIGNMENT((#2));
+#6=IFCCARTESIANPOINT((0.,0.,0.));
+#9=IFCAXIS2PLACEMENT3D(#6,$,$);
+#10=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#9,$);
+#11=IFCGEOMETRICREPRESENTATIONSUBCONTEXT('Body','Model',*,*,*,*,#10,$,.MODEL_VIEW.,$);
+#12=IFCSITE('1KvlVgIE965w7dwu7Ctvyd',$,'Site',$,$,$,$,$,$,$,$,$,$,$);
+#13=IFCBUILDING('0_yyLJ$w5D1QRRynaw5WKP',$,'Building',$,$,$,$,$,$,$,$,$);
+#14=IFCBUILDINGSTOREY('33SRvqe4P4wuwW_1ZEvQsH',$,'Storey',$,$,$,$,$,$,$);
+#15=IFCRELAGGREGATES('3cEYqp3bL76fpQEvw94NAl',$,$,$,#1,(#12));
+#16=IFCRELAGGREGATES('2uj6BdP8X2PP0d8yBdqBJ5',$,$,$,#12,(#13));
+#17=IFCRELAGGREGATES('16EyJ645TDVwYXmfjwQV_E',$,$,$,#13,(#14));
+#20=IFCWALL('0YJl$nReLC28Cx_x4hg7wq',$,'Wall 1',$,$,$,#29,$,$);
+#21=IFCCARTESIANPOINTLIST3D(((1.,2.,2.5),(1.,2.,0.),(5.,2.,0.),(5.,2.,2.5),(1.,2.2,2.5),(1.,2.2,0.),(5.,2.2,0.),(5.,2.2,2.5)));
+#22=IFCINDEXEDPOLYGONALFACE((1,2,3,4));
+#23=IFCINDEXEDPOLYGONALFACE((5,8,7,6));
+#24=IFCINDEXEDPOLYGONALFACE((1,5,6,2));
+#25=IFCINDEXEDPOLYGONALFACE((2,6,7,3));
+#26=IFCINDEXEDPOLYGONALFACE((3,7,8,4));
+#27=IFCINDEXEDPOLYGONALFACE((4,8,5,1));
+#28=IFCPOLYGONALFACESET(#21,$,(#22,#23,#24,#25,#26,#27),$);
+#30=IFCSHAPEREPRESENTATION(#11,'Body','Tessellation',(#28));
+#29=IFCPRODUCTDEFINITIONSHAPE($,$,(#30));
+#40=IFCRELCONTAINEDINSPATIALSTRUCTURE('3xzhYA7pD5YQIrLmsYJDUs',$,$,$,(#20),#14);
+ENDSEC;
+END-ISO-10303-21;
