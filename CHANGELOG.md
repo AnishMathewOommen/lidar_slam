@@ -531,6 +531,14 @@
 
 ### Fixed
 
+- `tools/colored_map/bim_export.py --indoor` (and `bim_pipeline.py`): on a scanned office
+  (CRAS) its walls were RANSAC slices through furniture stood upright by regularization, 0.5 to
+  6 m thick, and four of its six slabs were desk tops. The preset now hypothesizes only level
+  slabs and plumb walls (`--max-tilt 5`; the map must be gravity-aligned) and drops patches that
+  fill less than 40 % of their rectangle (`--min-fill 0.4`); regularization leaves a wall more
+  than 15° off the grid as observed. Against the as-built model: clashes 154 → 22, wall
+  distance median 14.7 → 4.9 cm, surface F-score at 20 cm 69 → 84 %. `--max-tilt 0 --min-fill
+  0` turns the gates off; not yet checked on the HILTI regression maps.
 - `lidarslam-map doctor|run|start`: a bag whose LiDAR is a Livox `CustomMsg` (`xfer_format` 1)
   was reported as having no range input, although the core engine reads that message. It now gets
   the MID360/Livox preset on the core engine (`--engine core`), as a Livox PointCloud2 does.

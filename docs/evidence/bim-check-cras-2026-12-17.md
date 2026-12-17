@@ -11,7 +11,8 @@ checked:
 
 1. the as-built model on its own;
 2. the as-built model against the scan;
-3. models that `tools/colored_map/bim_export.py` made from the scan, against the as-built model.
+3. models that `tools/colored_map/bim_export.py` made from the scan, against the as-built model,
+   before and after fixing what the check found in them.
 
 No dataset file is in the repository. The checks found and fixed four faults in the checker
 (below); the numbers are those after the fixes.
@@ -105,8 +106,40 @@ Each run took 11 to 32 s. The models' own faults explain the scores:
   3.1 m, tilted up to 5°, and the ceiling is a single 7 m strip;
 - no rooms were found.
 
-More planes find all the walls but not their thickness. The wall thickness and the stacked slabs
-are for `bim_export.py`, not for the checker.
+More planes find all the walls but not their thickness.
+
+### After the fix to `bim_export.py`
+
+The walls were RANSAC slices through furniture, leaning 7 to 20° (the wall pass allowed 20°) and
+filling a quarter to two fifths of their rectangle. Regularization stood them upright on the
+Manhattan grid, and their inliers' spread became the wall's thickness. The slabs were desk tops
+and slices leaning up to 5° (the slab pass allowed 32°). `--indoor` now:
+
+- hypothesizes only level slabs and plumb walls (`--max-tilt 5`): a slab through one point, a
+  wall through two neighbouring points; free triples almost never give a normal within 5°;
+- drops a patch that fills less than 40 % of its rectangle in 0.25 m cells (`--min-fill 0.4`):
+  real walls filled 46 to 76 %, slices 20 to 42 %; the floor 74 % and the ceiling 88 %, desk
+  slices 24 to 35 %;
+- leaves a wall more than 15° off the grid unsnapped (a real 22° wall had become 2.65 m thick).
+
+| `bim_export.py` options | Elements | Clashes | Walls (ours / ref.) | Wall P / R / F | Wall distance median | Surface F at 5 / 10 / 20 cm |
+|---|---|---|---|---|---|---|
+| before: `--indoor --max-planes 20 --corner-snap 0.5` | 31 | 154 | 20 / 61 | 65 / 66 / 65 % | 14.7 cm | 20 / 47 / 69 % |
+| after: the same | 43 | 22 | 20 / 61 | 65 / 53 / 58 % | 4.9 cm | 15 / 50 / 84 % |
+| after: 60 planes | 48 | 29 | 25 / 61 | 56 / 57 / 57 % | 6.8 cm | 16 / 50 / 84 % |
+
+The walls are now 0.21 to 0.52 m thick, the slabs are the floor and two ceiling heights, and
+10 doors, 10 windows and 4 rooms are found (before: 3, 2, 0). Against the scan no element is
+unsupported. What is left:
+
+- each wall's solid is centred on the scanned face, so the scan lies half a wall (10 to 15 cm)
+  inside it: points median 10 cm from the model, surface F at 5 cm 15 %;
+- a wall's second stretch on the same plane, beyond a gap, comes back as a second wall inside
+  the first (one clash at 99.7 %); walls overlap at T junctions (up to 40 %);
+- walls under about 6 m² (600 points at 10 cm) are not found: 20 to 25 of the 61.
+
+These are not verified on the HILTI maps the regression profile names (`exp01`, `exp07`), which
+were not available here; `--max-tilt 0 --min-fill 0` turns the new gates off.
 
 ## Faults the run found in the checker, and fixed
 

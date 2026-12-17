@@ -63,6 +63,7 @@ def test_indoor_cli_preset_and_automatic_output():
         be._build_arg_parser().parse_args(['/tmp/scan.ply', '--indoor']))
     assert args.output == '/tmp/scan.ifc'
     assert args.building and args.regularize and args.openings and args.rooms
+    assert args.max_tilt == 5.0 and args.min_fill == 0.4
     assert args.max_planes == 20
     assert args.min_inliers == 600
     assert args.thin_voxel == 0.1
@@ -77,6 +78,15 @@ def test_indoor_cli_allows_numeric_overrides():
     assert args.output == 'model.ifc'
     assert args.max_planes == 30
     assert args.thin_voxel == 0.0
+
+
+def test_plain_cli_keeps_the_permissive_extraction():
+    args = be._apply_cli_defaults(be._build_arg_parser().parse_args(['scan.ply']))
+    assert args.max_tilt is None and args.min_fill == 0.0
+    # --indoor with both turned off extracts as before they existed.
+    args = be._apply_cli_defaults(be._build_arg_parser().parse_args(
+        ['scan.ply', '--indoor', '--max-tilt', '0', '--min-fill', '0']))
+    assert args.max_tilt is None and args.min_fill == 0.0
 
 
 def test_metrics_json_cli_accepts_automatic_and_explicit_paths():
@@ -402,6 +412,94 @@ def test_adaptive_regularize_keeps_outlier_wall_when_snap_is_bad():
     out = be.regularize_walls(planes, pts, adaptive=True)
     assert out[1]['regularization']['decision'] == 'Keep observed'
     assert out[1]['regularization']['angle_change_deg'] < 1e-6
+
+
+def test_regularize_keeps_a_wall_far_off_the_grid():
+    # A 22-degree wall is a wall at another angle: snapping it onto the grid
+    # turned its inliers' spread into a wall metres thick.
+    pa, na = _tilted_wall(0.0, length=12, n=100)
+    pb, nb = _tilted_wall(22.0, length=6, n=40)
+    pts = np.vstack([pa, pb + np.array([0., 5., 0.])])
+    planes = [
+        {'kind': 'vertical', 'normal': na, 'd': 0.,
+         'indices': np.arange(len(pa)), 'corners': np.zeros((4, 3)),
+         'size': (12., 3.), 'thickness': .1},
+        {'kind': 'vertical', 'normal': nb, 'd': float(-(pb + [0, 5, 0]).mean(0).dot(nb)),
+         'indices': np.arange(len(pa), len(pts)), 'corners': np.zeros((4, 3)),
+         'size': (6., 3.), 'thickness': .1},
+    ]
+    out = be.regularize_walls(planes, pts)
+    assert out[1]['regularization']['decision'] == 'Keep observed (off grid)'
+    assert out[1]['thickness'] < 0.05
+    assert out[0]['regularization']['decision'] == 'Full snap'
+
+
+# --------------------------------------------------------------------------- #
+# tilt limit and fill: a gravity-aligned room with clutter
+# --------------------------------------------------------------------------- #
+def _cluttered_room(seed=0):
+    """A 10 x 8 m room, 2.8 m high, scanned at 5 cm: floor, ceiling, four
+    walls, and desks (0.75 m tops, 1.2 x 0.6 m) scattered over the floor."""
+    rng = np.random.default_rng(seed)
+    s = 0.05
+    x = np.arange(0, 10 + 1e-9, s)
+    y = np.arange(0, 8 + 1e-9, s)
+    z = np.arange(0, 2.8 + 1e-9, s)
+    gx, gy = np.meshgrid(x, y)
+    floor = np.stack([gx.ravel(), gy.ravel(), np.zeros(gx.size)], 1)
+    ceiling = floor + [0, 0, 2.8]
+    walls = []
+    for xs, ys in ((x, np.zeros_like(x)), (x, np.full_like(x, 8.0)),
+                   (np.zeros_like(y), y), (np.full_like(y, 10.0), y)):
+        for h in z:
+            walls.append(np.stack([xs, ys, np.full_like(xs, h)], 1))
+    desks = []
+    for _ in range(14):
+        x0, y0 = rng.uniform(0.5, 8.3), rng.uniform(0.5, 7.0)
+        dx, dy = np.meshgrid(np.arange(x0, x0 + 1.2, s), np.arange(y0, y0 + 0.6, s))
+        desks.append(np.stack([dx.ravel(), dy.ravel(),
+                               np.full(dx.size, 0.75 + rng.normal(0, 0.01))], 1))
+    pts = np.vstack([floor, ceiling, *walls, *desks])
+    return pts + rng.normal(0, 0.005, pts.shape)
+
+
+def test_patch_fill_tells_a_surface_from_a_scatter():
+    pts = _cluttered_room()
+    up = np.array([0, 0, 1.])
+    floor = pts[np.abs(pts[:, 2]) < 0.05]
+    inside = (pts[:, 0] > 0.2) & (pts[:, 0] < 9.8) & (pts[:, 1] > 0.2) & (pts[:, 1] < 7.8)
+    desks = pts[inside & (np.abs(pts[:, 2] - 0.75) < 0.05)]
+    assert be.patch_fill(floor, up) > 0.95
+    assert be.patch_fill(desks, up) < 0.3
+
+
+def test_tilt_dots_default_and_limit():
+    assert be.tilt_dots(None) == (0.85, 0.35)
+    h, v = be.tilt_dots(5.0)
+    assert h == pytest.approx(np.cos(np.radians(5))) and v == pytest.approx(np.sin(np.radians(5)))
+
+
+def test_upright_ransac_finds_a_plumb_wall_with_a_tight_limit():
+    pts = _cluttered_room()
+    h, v = be.tilt_dots(5.0)
+    res = be.fit_plane_ransac(pts, threshold=0.05, min_inliers=500, orient='vertical',
+                              horiz_dot=h, vert_dot=v, upright=True, seed=3)
+    assert res is not None
+    normal, _, mask = res
+    assert abs(normal[2]) < 0.02 and mask.sum() > 5000
+
+
+def test_extract_building_with_tilt_and_fill_keeps_the_room_not_the_desks():
+    pts = _cluttered_room()
+    planes = be.extract_building(pts, threshold=0.05, floor_planes=4, wall_planes=6,
+                                 min_inliers=500, max_tilt_deg=5.0, min_fill=0.4)
+    slabs = [p for p in planes if p['kind'] == 'horizontal']
+    walls = [p for p in planes if p['kind'] == 'vertical']
+    heights = sorted(round(float(p['centroid'][2]), 1) for p in slabs)
+    assert heights == [0.0, 2.8]                          # no desk-top slab
+    assert len(walls) == 4
+    assert all(abs(p['normal'][2]) < 0.09 for p in planes if p['kind'] == 'vertical')
+    assert all(p['thickness'] < 0.15 for p in planes)
 
 
 # --------------------------------------------------------------------------- #
