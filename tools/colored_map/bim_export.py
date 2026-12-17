@@ -241,6 +241,125 @@ def box_from_rectangle(corners: np.ndarray, normal: np.ndarray,
     return vertices, faces
 
 
+def _rect_extent(plane: dict, u: np.ndarray, v: np.ndarray):
+    """The plane's rectangle as (u-range, v-range) in the basis ``u``, ``v``."""
+    c = np.asarray(plane['corners'], dtype=np.float64)
+    cu, cv = c.dot(u), c.dot(v)
+    return (cu.min(), cu.max()), (cv.min(), cv.max())
+
+
+def _room_side(plane: dict, pts: np.ndarray, look: tuple[float, float],
+               side_ratio: float) -> int:
+    """+1 when the room (the side with ``side_ratio`` times more points
+    ``look`` metres off the plane, within its rectangle) is along the normal,
+    -1 when it is against it, 0 when neither side wins."""
+    if plane['kind'] == 'other' or len(pts) == 0:
+        return 0
+    n = np.asarray(plane['normal'], dtype=np.float64)
+    n = n / (np.linalg.norm(n) + 1e-12)
+    u, v = plane_basis(n)
+    (ulo, uhi), (vlo, vhi) = _rect_extent(plane, u, v)
+    pu, pv = pts.dot(u), pts.dot(v)
+    within = (pu >= ulo) & (pu <= uhi) & (pv >= vlo) & (pv <= vhi)
+    off = pts[within].dot(n) - float(np.mean(np.asarray(plane['corners']).dot(n)))
+    front = int(((off >= look[0]) & (off <= look[1])).sum())
+    back = int(((off <= -look[0]) & (off >= -look[1])).sum())
+    if front >= side_ratio * max(back, 1):
+        return 1
+    if back >= side_ratio * max(front, 1):
+        return -1
+    return 0
+
+
+def place_solids(planes: list[dict], points: np.ndarray, *,
+                 min_thickness: float = 0.15, look: tuple[float, float] = (0.3, 1.5),
+                 side_ratio: float = 2.0, max_pair_gap: float = 0.6,
+                 min_pair_gap: float = 0.06, pair_overlap: float = 0.5,
+                 empty_ratio: float = 0.05) -> list[dict]:
+    """Put each element's scanned surface on a face of its solid.
+
+    A plane's solid was a box centred on the scanned surface, so the surface
+    lay half a thickness inside the element. Here each plane gets
+    ``solid_offset`` (the box centre's offset along its normal),
+    ``solid_thickness`` and ``solid_side``. The room is the side of a plane with
+    ``side_ratio`` times more points ``look`` metres off it, within its
+    rectangle (:func:`_room_side`).
+
+    - Two parallel planes ``min_pair_gap`` to ``max_pair_gap`` apart that
+      overlap (``pair_overlap`` of the shorter, both ways in the plane), with
+      almost no point between them (under ``empty_ratio`` of the points on the
+      faces there), are the two faces of one wall or slab: each solid runs from
+      its face to the midpoint (``paired``).
+    - Otherwise, with a room on one side, the solid is ``min_thickness``
+      thick (one scanned face says nothing of the thickness; its inliers'
+      spread is the RANSAC band), with the scanned surface as its face,
+      extruded away from the room (``behind`` or ``in front`` of the normal).
+    - With points on both sides (a thin wall whose two faces fell in one
+      RANSAC band) it stays ``centred``, ``max(thickness, min_thickness)``.
+
+    The plane itself (normal, d, corners, indices) is unchanged.
+    """
+    pts = np.asarray(points, dtype=np.float64)
+    out = [dict(p) for p in planes]
+    side = [_room_side(p, pts, look, side_ratio) for p in out]
+    for i, a in enumerate(out):
+        na = np.asarray(a['normal'], dtype=np.float64)
+        na = na / (np.linalg.norm(na) + 1e-12)
+        ua, va = plane_basis(na)
+        ea = _rect_extent(a, ua, va)
+        best = None
+        for j, b in enumerate(out):
+            if j == i or b['kind'] != a['kind'] or a['kind'] == 'other':
+                continue
+            nb = np.asarray(b['normal'], dtype=np.float64)
+            nb = nb / (np.linalg.norm(nb) + 1e-12)
+            if abs(float(na.dot(nb))) < np.cos(np.radians(3.0)):
+                continue
+            gap = float(np.mean(np.asarray(b['corners']).dot(na))
+                        - np.mean(np.asarray(a['corners']).dot(na)))
+            if not min_pair_gap <= abs(gap) <= max_pair_gap:
+                continue
+            eb = _rect_extent(b, ua, va)
+            if any(min(hi1, hi2) - max(lo1, lo2) < pair_overlap * min(hi1 - lo1, hi2 - lo2)
+                   for (lo1, hi1), (lo2, hi2) in zip(ea, eb)):
+                continue
+            # The wall's inside: within both rectangles, between the faces.
+            (ulo, uhi), (vlo, vhi) = [(max(x[0], y[0]), min(x[1], y[1]))
+                                      for x, y in zip(ea, eb)]
+            pu, pv = pts.dot(ua), pts.dot(va)
+            near = (pu >= ulo) & (pu <= uhi) & (pv >= vlo) & (pv <= vhi)
+            off = pts[near].dot(na) - float(np.mean(np.asarray(a['corners']).dot(na)))
+            off = off * np.sign(gap)
+            g, edge = abs(gap), 0.25 * abs(gap)
+            inside = int(((off > edge) & (off < g - edge)).sum())
+            faces = int((np.abs(off) <= edge).sum() + (np.abs(off - g) <= edge).sum())
+            if faces == 0 or inside > empty_ratio * faces:
+                continue
+            if best is None or abs(gap) < abs(best):
+                best = gap
+        if best is not None:
+            a['solid_thickness'] = abs(best) / 2.0
+            a['solid_offset'] = best / 4.0            # toward the other face
+            a['solid_side'] = 'paired'
+            continue
+        thickness = (max(float(a.get('thickness', 0.0)), min_thickness)
+                     if side[i] == 0 else min_thickness)
+        a['solid_thickness'] = thickness
+        a['solid_offset'] = -side[i] * thickness / 2.0
+        a['solid_side'] = {1: 'behind', -1: 'in front', 0: 'centred'}[side[i]]
+    return out
+
+
+def solid_corners(plane: dict) -> tuple[np.ndarray, float]:
+    """The plane's rectangle moved to its solid's mid-plane, and the solid's
+    thickness (:func:`place_solids`; a centred ``thickness`` box without it)."""
+    n = np.asarray(plane['normal'], dtype=np.float64)
+    n = n / (np.linalg.norm(n) + 1e-12)
+    shift = float(plane.get('solid_offset', 0.0))
+    thickness = float(plane.get('solid_thickness', plane['thickness']))
+    return np.asarray(plane['corners'], dtype=np.float64) + shift * n, thickness
+
+
 def extrude_polygon(corners: np.ndarray, height: float):
     """Extrude a simple horizontal polygon upward into a closed prism mesh."""
     base = np.asarray(corners, dtype=np.float64)
@@ -1853,8 +1972,13 @@ def write_ifc(planes: list[dict], path: str | Path, *,
 
     for i, pl in enumerate(planes):
         kind = pl['kind']
-        thickness = max(pl['thickness'], min_thickness)
-        verts, faces = box_from_rectangle(pl['corners'], pl['normal'], thickness)
+        if 'solid_offset' in pl:
+            solid, thickness = solid_corners(pl)
+            shift = solid.mean(axis=0) - np.asarray(pl['corners'], dtype=np.float64).mean(axis=0)
+        else:
+            solid, shift = pl['corners'], np.zeros(3)
+            thickness = max(pl['thickness'], min_thickness)
+        verts, faces = box_from_rectangle(solid, pl['normal'], thickness)
         element = run('root.create_entity', model,
                       ifc_class=_IFC_CLASS[kind],
                       name=_element_name(kind, pl['centroid'], i))
@@ -1959,6 +2083,7 @@ def write_ifc(planes: list[dict], path: str | Path, *,
         if color is not None:
             _apply_surface_colour(run, model, rep, color)
         for k, op in enumerate(pl.get('openings', [])):
+            op = dict(op, corners=np.asarray(op['corners'], dtype=np.float64) + shift)
             _add_opening(run, model, body, storey, element, pl['normal'],
                          thickness, op, f'{i}.{k}')
 
@@ -2066,7 +2191,7 @@ def extract_and_export(xyz: np.ndarray, path: str | Path, *,
                        adaptive_regularize: bool = False,
                        corner_snap: float = 0.5,
                        repair_walls: bool = False, repair_gap: float = 0.75,
-                       rooms: bool = False,
+                       rooms: bool = False, place_faces: bool = False,
                        room_close: int = 3) -> tuple[Path, list[dict]]:
     """Extract planes from ``xyz`` and write them to an IFC file.
 
@@ -2111,6 +2236,8 @@ def extract_and_export(xyz: np.ndarray, path: str | Path, *,
                        if topology_cycles else
                        reconstruct_rooms(planes, close_iter=room_close))
     room_list = assess_rooms(room_candidates, planes) if rooms else None
+    if place_faces:
+        planes = place_solids(planes, xyz, min_thickness=min_thickness)
     out = write_ifc(planes, path, min_thickness=min_thickness, rooms=room_list)
     return out, planes
 
@@ -2161,6 +2288,10 @@ def _build_arg_parser():
                    help='min share of a plane\'s rectangle its points fill (0.25 m '
                         'cells); sparser patches are clutter slices (default: 0, '
                         'indoor: 0.4)')
+    p.add_argument('--faces', action=argparse.BooleanOptionalAction, default=None,
+                   help='put each scanned surface on a face of its solid, extruded '
+                        'away from the room (both faces of a wall: to their middle) '
+                        'instead of centring the solid on it (default: off, indoor: on)')
     p.add_argument('--regularize', action='store_true',
                    help='snap wall normals to the building Manhattan grid')
     p.add_argument('--adaptive-regularize', action='store_true',
@@ -2196,6 +2327,7 @@ def _apply_cli_defaults(args):
         else (1 if args.indoor else 0)
     args.max_tilt = args.max_tilt if args.max_tilt is not None \
         else (5.0 if args.indoor else None)
+    args.faces = args.faces if args.faces is not None else bool(args.indoor)
     if args.max_tilt is not None and args.max_tilt <= 0.0:
         args.max_tilt = None                 # 0: off, free-triple RANSAC
     args.min_fill = args.min_fill if args.min_fill is not None \
@@ -2231,7 +2363,7 @@ def main(argv=None) -> int:
         adaptive_regularize=args.adaptive_regularize,
         corner_snap=args.corner_snap,
         repair_walls=args.repair_walls, repair_gap=args.repair_gap,
-        rooms=args.rooms)
+        rooms=args.rooms, place_faces=args.faces)
     kinds: dict[str, int] = {}
     for pl in planes:
         kinds[pl['kind']] = kinds.get(pl['kind'], 0) + 1

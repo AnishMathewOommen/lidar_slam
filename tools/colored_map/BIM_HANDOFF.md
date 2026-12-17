@@ -39,7 +39,7 @@ off so it can be picked up cold.
 ## Files
 
 - `tools/colored_map/bim_export.py` — extraction, topology, QA and IFC writer.
-- `ros/graph_based_slam/test/test_bim_export.py` — **78 tests**, all pure-numpy except
+- `ros/graph_based_slam/test/test_bim_export.py` — **82 tests**, all pure-numpy except
   4 IFC-writer tests (`pytest.importorskip('ifcopenshell')`).
 - Run: `python3 -m pytest ros/graph_based_slam/test/test_bim_export.py -q`
 - Export suite plus the regression-gate tests currently **102 passed**.
@@ -120,6 +120,11 @@ IFC (lazy `ifcopenshell` 0.8.5):
    `--min-fill 0.4` (`patch_fill`), and `regularize_walls` keeps walls over 15° off the grid.
    See `docs/evidence/bim-check-cras-2026-12-17.md`. Turn both off with `--max-tilt 0
    --min-fill 0` for a map that is not gravity-aligned.
+8. **A solid centred on its scanned face** puts the scan half a wall inside the element.
+   `place_solids` (CLI `--faces`, on in `--indoor`) gives each plane `solid_offset`,
+   `solid_thickness` and `solid_side`: extruded `min_thickness` away from the room, two faces
+   with an empty gap between them meeting in the middle, or centred when both sides hold
+   points. Only `write_ifc` reads them (`solid_corners`); metrics and topology use the plane.
 
 ## Data + how the real maps were made
 

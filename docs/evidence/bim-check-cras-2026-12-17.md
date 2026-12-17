@@ -127,19 +127,30 @@ and slices leaning up to 5° (the slab pass allowed 32°). `--indoor` now:
 | before: `--indoor --max-planes 20 --corner-snap 0.5` | 31 | 154 | 20 / 61 | 65 / 66 / 65 % | 14.7 cm | 20 / 47 / 69 % |
 | after: the same | 43 | 22 | 20 / 61 | 65 / 53 / 58 % | 4.9 cm | 15 / 50 / 84 % |
 | after: 60 planes | 48 | 29 | 25 / 61 | 56 / 57 / 57 % | 6.8 cm | 16 / 50 / 84 % |
+| and the scanned faces on the solids (`--faces`) | 43 | 12 | 20 / 61 | 75 / 66 / 70 % | 3.1 cm | 55 / 65 / 84 % |
 
 The walls are now 0.21 to 0.52 m thick, the slabs are the floor and two ceiling heights, and
 10 doors, 10 windows and 4 rooms are found (before: 3, 2, 0). Against the scan no element is
-unsupported. What is left:
+unsupported.
 
-- each wall's solid is centred on the scanned face, so the scan lies half a wall (10 to 15 cm)
-  inside it: points median 10 cm from the model, surface F at 5 cm 15 %;
+Each solid was then still centred on its scanned face, so the scan lay half a wall (10 to 15 cm)
+inside it: points median 10 cm from the model, surface F at 5 cm 15 %. `--faces` (on in
+`--indoor`) puts the scanned surface on a face of the solid: extruded 15 cm away from the room
+(the side with twice the points 0.3 to 1.5 m off it), or, for two parallel faces 6 to 60 cm
+apart with almost no point between them, each to their middle; a wall with points on both sides
+(both faces in one RANSAC band) stays centred. On CRAS 12 walls and the 3 slabs got a side, 2
+walls paired, 8 stayed centred. Against the scan: points median 10.0 → 2.4 cm, within 5 cm
+17.7 → 61.2 %, wall coverage 24 → 46 %. A thickness from the inliers' spread instead of 15 cm
+lost 5 points of F at 20 cm.
+
+What is left:
+
 - a wall's second stretch on the same plane, beyond a gap, comes back as a second wall inside
   the first (one clash at 99.7 %); walls overlap at T junctions (up to 40 %);
 - walls under about 6 m² (600 points at 10 cm) are not found: 20 to 25 of the 61.
 
 These are not verified on the HILTI maps the regression profile names (`exp01`, `exp07`), which
-were not available here; `--max-tilt 0 --min-fill 0` turns the new gates off.
+were not available here; `--max-tilt 0 --min-fill 0 --no-faces` turns the new steps off.
 
 ## Faults the run found in the checker, and fixed
 

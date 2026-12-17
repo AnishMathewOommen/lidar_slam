@@ -503,6 +503,69 @@ def test_extract_building_with_tilt_and_fill_keeps_the_room_not_the_desks():
 
 
 # --------------------------------------------------------------------------- #
+# solids on the scanned faces
+# --------------------------------------------------------------------------- #
+def _plane_from(points, kind):
+    normal, d = be.refit_plane(points)
+    corners, size, thickness = be.oriented_rectangle(points, normal)
+    return {'kind': kind, 'normal': normal, 'd': d, 'corners': corners, 'size': size,
+            'thickness': thickness, 'centroid': points.mean(0)}
+
+
+def _solid_span(plane, axis):
+    corners, thickness = be.solid_corners(plane)
+    n = plane['normal'] / np.linalg.norm(plane['normal'])
+    centre = float(corners.mean(0)[axis])
+    half = abs(float(n[axis])) * thickness / 2
+    return centre - half, centre + half
+
+
+def test_solids_put_the_scanned_surface_on_a_face_away_from_the_room():
+    pts = _cluttered_room()
+    floor = _plane_from(pts[np.abs(pts[:, 2]) < 0.05], 'horizontal')
+    ceiling = _plane_from(pts[np.abs(pts[:, 2] - 2.8) < 0.05], 'horizontal')
+    wall = _plane_from(pts[np.abs(pts[:, 0]) < 0.05], 'vertical')
+    placed = be.place_solids([floor, ceiling, wall], pts, min_thickness=0.15)
+    lo, hi = _solid_span(placed[0], 2)
+    assert hi == pytest.approx(0.0, abs=0.01) and lo == pytest.approx(-0.15, abs=0.01)
+    lo, hi = _solid_span(placed[1], 2)
+    assert lo == pytest.approx(2.8, abs=0.01) and hi == pytest.approx(2.95, abs=0.01)
+    lo, hi = _solid_span(placed[2], 0)
+    assert hi == pytest.approx(0.0, abs=0.01) and lo == pytest.approx(-0.15, abs=0.01)
+    assert placed[2]['normal'] is wall['normal']          # the plane is unchanged
+
+
+def test_a_wall_scanned_from_both_sides_stays_centred():
+    pts = _cluttered_room()
+    wall = _plane_from(pts[np.abs(pts[:, 0]) < 0.05], 'vertical')
+    mirrored = pts * [-1, 1, 1]                           # a room on the other side too
+    placed = be.place_solids([wall], np.vstack([pts, mirrored]))
+    assert placed[0]['solid_side'] == 'centred' and placed[0]['solid_offset'] == 0.0
+
+
+def test_two_faces_of_one_wall_meet_in_its_middle():
+    # Two rooms on either side of a 0.2 m wall: x < 0 and x > 0.2.
+    pts = _cluttered_room()
+    left = pts[pts[:, 0] < 9.0] * [-1, 1, 1]
+    right = pts[pts[:, 0] > 0.0] + [0.2, 0, 0]
+    both = np.vstack([left, right])
+    face_l = _plane_from(left[np.abs(left[:, 0]) < 0.05], 'vertical')
+    face_r = _plane_from(right[np.abs(right[:, 0] - 0.2) < 0.05], 'vertical')
+    placed = be.place_solids([face_l, face_r], both)
+    assert [p['solid_side'] for p in placed] == ['paired', 'paired']
+    spans = sorted(_solid_span(p, 0) for p in placed)
+    assert spans[0] == pytest.approx((0.0, 0.1), abs=0.01)
+    assert spans[1] == pytest.approx((0.1, 0.2), abs=0.01)
+
+
+def test_faces_cli_default():
+    parse = be._build_arg_parser().parse_args
+    assert be._apply_cli_defaults(parse(['scan.ply', '--indoor'])).faces is True
+    assert be._apply_cli_defaults(parse(['scan.ply'])).faces is False
+    assert be._apply_cli_defaults(parse(['scan.ply', '--indoor', '--no-faces'])).faces is False
+
+
+# --------------------------------------------------------------------------- #
 # room reconstruction (IfcSpace)
 # --------------------------------------------------------------------------- #
 def _wall_plane(x0, y0, x1, y1, h=3.0):

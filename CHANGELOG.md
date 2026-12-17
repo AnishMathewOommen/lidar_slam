@@ -537,8 +537,12 @@
   slabs and plumb walls (`--max-tilt 5`; the map must be gravity-aligned) and drops patches that
   fill less than 40 % of their rectangle (`--min-fill 0.4`); regularization leaves a wall more
   than 15° off the grid as observed. Against the as-built model: clashes 154 → 22, wall
-  distance median 14.7 → 4.9 cm, surface F-score at 20 cm 69 → 84 %. `--max-tilt 0 --min-fill
-  0` turns the gates off; not yet checked on the HILTI regression maps.
+  distance median 14.7 → 4.9 cm, surface F-score at 20 cm 69 → 84 %. Each solid was also
+  centred on its scanned surface, half a wall off it; `--faces` (on in `--indoor`) puts the
+  surface on a face of the solid, extruded away from the room, or meeting the wall's other face
+  in its middle. Then: wall F-score 58 → 70 %, wall distance 3.1 cm, surface F-score at 5 cm
+  15 → 55 %, points median 10 → 2.4 cm from the model. `--max-tilt 0 --min-fill 0 --no-faces`
+  turns the new steps off; not yet checked on the HILTI regression maps.
 - `lidarslam-map doctor|run|start`: a bag whose LiDAR is a Livox `CustomMsg` (`xfer_format` 1)
   was reported as having no range input, although the core engine reads that message. It now gets
   the MID360/Livox preset on the core engine (`--engine core`), as a Livox PointCloud2 does.
