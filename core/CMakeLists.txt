@@ -4,10 +4,11 @@
 #   cmake -S core -B build-core -DCMAKE_BUILD_TYPE=Release
 #   cmake --build build-core -j && ctest --test-dir build-core
 #
-# The ROS 2 packages (graph_based_slam, rko_lio's ROS wrapper, ...) are unchanged and remain the
-# ROS option. This directory carries COLCON_IGNORE so a colcon workspace does not pick it up.
+# The backend's sources, headers and unit tests live here (src/graph_based_slam, include,
+# test/gtest); the ROS 2 package ros/graph_based_slam builds them as well and adds the ROS adapters.
+# This directory carries COLCON_IGNORE so a colcon workspace does not pick it up.
 # Target definitions mirror ros/graph_based_slam/CMakeLists.txt; test_lidarslam_core_build.py keeps
-# the two in step (same core sources, every ROS-free gtest registered here).
+# the two in step (same core sources, every core gtest built by both).
 cmake_minimum_required(VERSION 3.22)
 project(lidarslam_core LANGUAGES C CXX)
 
@@ -18,7 +19,12 @@ option(LIDARSLAM_CORE_BUILD_PYTHON "Build the lidarslam._core Python module" OFF
 option(LIDARSLAM_CORE_ENABLE_3D_BBS "Build the optional 3D-BBS loop verifier" ON)
 
 get_filename_component(LIDARSLAM_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
-set(GBS_ROOT "${LIDARSLAM_REPO_ROOT}/ros/graph_based_slam")
+# The ROS-free backend lives here; ros/graph_based_slam builds the same sources (through the same
+# variable names) and adds the ROS 2 adapters.
+set(LIDARSLAM_CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+set(GBS_CORE_INCLUDE "${LIDARSLAM_CORE_DIR}/include")
+set(GBS_CORE_SRC "${LIDARSLAM_CORE_DIR}/src/graph_based_slam")
+set(GBS_CORE_TEST "${LIDARSLAM_CORE_DIR}/test/gtest")
 set(NDT_OMP_ROOT "${LIDARSLAM_REPO_ROOT}/Thirdparty/ndt_omp_ros2")
 set(BBS3D_ROOT "${LIDARSLAM_REPO_ROOT}/Thirdparty/3d_bbs")
 set(RKO_LIO_ROOT "${LIDARSLAM_REPO_ROOT}/Thirdparty/rko_lio")
@@ -105,60 +111,60 @@ if(LIDARSLAM_CORE_ENABLE_3D_BBS AND EXISTS "${BBS3D_ROOT}/bbs3d/include/cpu_bbs3
 endif()
 
 add_library(graph_based_slam_small_gicp STATIC
-  ${GBS_ROOT}/third_party/small_gicp/src/small_gicp/registration/registration.cpp
-  ${GBS_ROOT}/third_party/small_gicp/src/small_gicp/registration/registration_helper.cpp)
+  ${LIDARSLAM_CORE_DIR}/third_party/small_gicp/src/small_gicp/registration/registration.cpp
+  ${LIDARSLAM_CORE_DIR}/third_party/small_gicp/src/small_gicp/registration/registration_helper.cpp)
 set_target_properties(graph_based_slam_small_gicp PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(graph_based_slam_small_gicp PUBLIC cxx_std_17)
 target_include_directories(graph_based_slam_small_gicp SYSTEM PUBLIC
-  ${GBS_ROOT}/third_party/small_gicp/include ${EIGEN3_INCLUDE_DIR})
+  ${LIDARSLAM_CORE_DIR}/third_party/small_gicp/include ${EIGEN3_INCLUDE_DIR})
 target_link_libraries(graph_based_slam_small_gicp PUBLIC OpenMP::OpenMP_CXX)
 add_library(small_gicp::small_gicp ALIAS graph_based_slam_small_gicp)
 
-add_library(graph_slam_application STATIC ${GBS_ROOT}/src/graph_slam_application.cpp)
+add_library(graph_slam_application STATIC ${GBS_CORE_SRC}/graph_slam_application.cpp)
 set_target_properties(graph_slam_application PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(graph_slam_application PUBLIC
-  ${GBS_ROOT}/include ${EIGEN3_INCLUDE_DIR} ${PCL_INCLUDE_DIRS})
+  ${GBS_CORE_INCLUDE} ${EIGEN3_INCLUDE_DIR} ${PCL_INCLUDE_DIRS})
 target_link_libraries(graph_slam_application
   ndt_omp lidarslam_plugin_interfaces ${PCL_LIBRARIES}
   g2o::core g2o::types_slam3d g2o::solver_eigen g2o::stuff)
 target_compile_definitions(graph_slam_application PUBLIC GRAPH_BASED_SLAM_HAVE_SMALL_GICP)
 target_link_libraries(graph_slam_application small_gicp::small_gicp)
 
-add_library(graph_slam_map_point STATIC ${GBS_ROOT}/src/map_point.cpp)
+add_library(graph_slam_map_point STATIC ${GBS_CORE_SRC}/map_point.cpp)
 set_target_properties(graph_slam_map_point PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(graph_slam_map_point PRIVATE cxx_std_17)
 target_include_directories(graph_slam_map_point PUBLIC
-  ${GBS_ROOT}/include ${EIGEN3_INCLUDE_DIR} ${PCL_INCLUDE_DIRS})
+  ${GBS_CORE_INCLUDE} ${EIGEN3_INCLUDE_DIR} ${PCL_INCLUDE_DIRS})
 target_link_libraries(graph_slam_map_point ${PCL_LIBRARIES})
 
-add_library(graph_slam_io_adapters STATIC ${GBS_ROOT}/src/filesystem_io_ports.cpp)
+add_library(graph_slam_io_adapters STATIC ${GBS_CORE_SRC}/filesystem_io_ports.cpp)
 set_target_properties(graph_slam_io_adapters PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(graph_slam_io_adapters PRIVATE cxx_std_17)
 target_include_directories(graph_slam_io_adapters PUBLIC
-  ${GBS_ROOT}/include PRIVATE ${GBS_ROOT}/src ${PCL_INCLUDE_DIRS})
+  ${GBS_CORE_INCLUDE} PRIVATE ${GBS_CORE_SRC} ${PCL_INCLUDE_DIRS})
 target_link_libraries(graph_slam_io_adapters ${PCL_LIBRARIES})
 
 # LAS / PLY encoders for map_export_formats. Built without LASzip here, so the wheels bundle no
 # LGPL library; laz is reported as unavailable.
-add_library(graph_slam_map_file_formats STATIC ${GBS_ROOT}/src/map_file_formats.cpp)
+add_library(graph_slam_map_file_formats STATIC ${GBS_CORE_SRC}/map_file_formats.cpp)
 set_target_properties(graph_slam_map_file_formats PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(graph_slam_map_file_formats PRIVATE cxx_std_17)
-target_include_directories(graph_slam_map_file_formats PUBLIC ${GBS_ROOT}/include)
+target_include_directories(graph_slam_map_file_formats PUBLIC ${GBS_CORE_INCLUDE})
 
-add_library(graph_slam_map_export STATIC ${GBS_ROOT}/src/map_export.cpp)
+add_library(graph_slam_map_export STATIC ${GBS_CORE_SRC}/map_export.cpp)
 set_target_properties(graph_slam_map_export PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(graph_slam_map_export PUBLIC cxx_std_17)
 target_include_directories(graph_slam_map_export PUBLIC
-  ${GBS_ROOT}/include ${EIGEN3_INCLUDE_DIR} ${PCL_INCLUDE_DIRS})
+  ${GBS_CORE_INCLUDE} ${EIGEN3_INCLUDE_DIR} ${PCL_INCLUDE_DIRS})
 target_link_libraries(
   graph_slam_map_export graph_slam_map_point graph_slam_map_file_formats ${PCL_LIBRARIES})
 
 # Submap clouds kept compressed with zstd when it is found (libzstd-dev).
-add_library(graph_slam_cloud_compression STATIC ${GBS_ROOT}/src/cloud_compression.cpp)
+add_library(graph_slam_cloud_compression STATIC ${GBS_CORE_SRC}/cloud_compression.cpp)
 set_target_properties(graph_slam_cloud_compression PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(graph_slam_cloud_compression PRIVATE cxx_std_17)
 target_include_directories(graph_slam_cloud_compression PUBLIC
-  ${GBS_ROOT}/include ${EIGEN3_INCLUDE_DIR} ${PCL_INCLUDE_DIRS})
+  ${GBS_CORE_INCLUDE} ${EIGEN3_INCLUDE_DIR} ${PCL_INCLUDE_DIRS})
 if(NOT TARGET zstd::zstd AND NOT TARGET zstd::libzstd_shared)
   find_path(ZSTD_INCLUDE_DIR zstd.h)
   find_library(ZSTD_LIBRARY zstd)
@@ -195,14 +201,14 @@ target_link_libraries(lidarslam_registration_loader PUBLIC lidarslam_plugin_inte
 
 # The offline backend (graph_slam_offline_runner's stages, graph_based_slam/offline_pipeline.hpp).
 add_library(graph_slam_offline_pipeline STATIC
-  ${GBS_ROOT}/src/offline_pipeline.cpp
-  ${GBS_ROOT}/src/map_store.cpp
-  ${GBS_ROOT}/src/three_d_bbs_loop_verifier.cpp)
+  ${GBS_CORE_SRC}/offline_pipeline.cpp
+  ${GBS_CORE_SRC}/map_store.cpp
+  ${GBS_CORE_SRC}/three_d_bbs_loop_verifier.cpp)
 set_target_properties(graph_slam_offline_pipeline PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(graph_slam_offline_pipeline PUBLIC cxx_std_17)
 target_include_directories(graph_slam_offline_pipeline PUBLIC
-  ${GBS_ROOT}/include ${LIDARSLAM_REPO_ROOT}/ros/lidarslam_default_plugins/include
-  ${EIGEN3_INCLUDE_DIR} ${PCL_INCLUDE_DIRS} PRIVATE ${GBS_ROOT}/src)
+  ${GBS_CORE_INCLUDE} ${LIDARSLAM_REPO_ROOT}/ros/lidarslam_default_plugins/include
+  ${EIGEN3_INCLUDE_DIR} ${PCL_INCLUDE_DIRS} PRIVATE ${GBS_CORE_SRC})
 if(GBS_HAVE_3D_BBS)
   target_compile_definitions(graph_slam_offline_pipeline PRIVATE GRAPH_BASED_SLAM_HAVE_3D_BBS)
   target_link_libraries(graph_slam_offline_pipeline graph_based_slam_3d_bbs_vendor)
@@ -212,13 +218,13 @@ target_link_libraries(graph_slam_offline_pipeline
   graph_slam_map_export graph_slam_map_point lidarslam_registration_loader ndt_omp lidarslam_plugin_interfaces ${PCL_LIBRARIES}
   g2o::core g2o::types_slam3d g2o::solver_eigen g2o::stuff)
 
-# The multi-session join (graph_slam_multisession_join's work, ros/graph_based_slam/
+# The multi-session join (graph_slam_multisession_join's work, graph_based_slam/
 # multisession_join_tool.hpp).
-add_library(graph_slam_multisession_join_tool STATIC ${GBS_ROOT}/src/multisession_join_tool.cpp)
+add_library(graph_slam_multisession_join_tool STATIC ${GBS_CORE_SRC}/multisession_join_tool.cpp)
 set_target_properties(graph_slam_multisession_join_tool PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(graph_slam_multisession_join_tool PUBLIC cxx_std_17)
 target_include_directories(graph_slam_multisession_join_tool PUBLIC
-  ${GBS_ROOT}/include ${EIGEN3_INCLUDE_DIR} ${PCL_INCLUDE_DIRS})
+  ${GBS_CORE_INCLUDE} ${EIGEN3_INCLUDE_DIR} ${PCL_INCLUDE_DIRS})
 target_link_libraries(graph_slam_multisession_join_tool
   graph_slam_application small_gicp::small_gicp ${PCL_LIBRARIES}
   g2o::core g2o::types_slam3d g2o::solver_eigen g2o::stuff)
@@ -245,7 +251,7 @@ if(LIDARSLAM_CORE_BUILD_FRONTEND)
   add_custom_target(lidarslam_core_frontend ALL DEPENDS rko_lio.core rko_lio.driver)
 endif()
 
-# --- Unit tests: every gtest of graph_based_slam that needs no ROS message or client library.
+# --- Unit tests (test/gtest): every backend gtest that needs no ROS message or client library.
 if(LIDARSLAM_CORE_BUILD_TESTS AND LIDARSLAM_CORE_BUILD_BACKEND)
   enable_testing()
   find_package(GTest REQUIRED)
@@ -270,14 +276,14 @@ if(LIDARSLAM_CORE_BUILD_TESTS AND LIDARSLAM_CORE_BUILD_BACKEND)
   # graph_slam_application calls ThreeDBBSLoopVerifier, whose source each consumer compiles. The
   # ROS tests compile it without GRAPH_BASED_SLAM_HAVE_3D_BBS (the verifier reports itself
   # unavailable); the tests here link the same build of it.
-  add_library(graph_slam_test_loop_verifier STATIC ${GBS_ROOT}/src/three_d_bbs_loop_verifier.cpp)
+  add_library(graph_slam_test_loop_verifier STATIC ${GBS_CORE_SRC}/three_d_bbs_loop_verifier.cpp)
   target_include_directories(graph_slam_test_loop_verifier PUBLIC
-    ${GBS_ROOT}/include ${EIGEN3_INCLUDE_DIR} ${PCL_INCLUDE_DIRS})
+    ${GBS_CORE_INCLUDE} ${EIGEN3_INCLUDE_DIR} ${PCL_INCLUDE_DIRS})
   target_link_libraries(graph_slam_test_loop_verifier ${PCL_LIBRARIES})
   foreach(_test IN LISTS LIDARSLAM_CORE_GTESTS)
-    add_executable(${_test} ${GBS_ROOT}/test/${_test}.cpp)
+    add_executable(${_test} ${GBS_CORE_TEST}/${_test}.cpp)
     target_compile_features(${_test} PRIVATE cxx_std_17)
-    target_include_directories(${_test} PRIVATE ${GBS_ROOT}/include ${GBS_ROOT}/src ${RKO_LIO_ROOT}
+    target_include_directories(${_test} PRIVATE ${GBS_CORE_INCLUDE} ${GBS_CORE_SRC} ${RKO_LIO_ROOT}
       ${EIGEN3_INCLUDE_DIR} ${PCL_INCLUDE_DIRS})
     target_link_libraries(${_test} GTest::gtest_main graph_slam_application
       graph_slam_test_loop_verifier graph_slam_io_adapters graph_slam_map_point

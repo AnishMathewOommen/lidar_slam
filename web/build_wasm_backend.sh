@@ -41,7 +41,7 @@ mkdir -p "${OUT_DIR}"
 G2O="${INCLUDE_DIR}/.g2o-20230806"
 PCL="${INCLUDE_DIR}/.pcl-1.14.0"
 LZ4="${INCLUDE_DIR}/.lz4-1.9.4"
-GBS="${REPO_ROOT}/ros/graph_based_slam"
+CORE="${REPO_ROOT}/core"
 NDT="${REPO_ROOT}/Thirdparty/ndt_omp_ros2"
 OBJ_DIR="$(mktemp -d)"
 trap 'rm -rf "${OBJ_DIR}"' EXIT
@@ -70,13 +70,13 @@ COMMON=(-O3 -fexceptions "${THREAD_FLAGS[@]}" -DNDEBUG -I"${REPO_ROOT}/web/wasm_
         -I"${INCLUDE_DIR}")
 BACKEND_FLAGS=(-std=c++17 "${COMMON[@]}" -include "${REPO_ROOT}/web/omp_shim/omp.h"
                -I"${REPO_ROOT}/web/omp_shim" -DG2O_USE_VENDORED_CERES
-               -I"${GBS}/include" -I"${GBS}/third_party/small_gicp/include"
+               -I"${CORE}/include" -I"${CORE}/third_party/small_gicp/include"
                -I"${REPO_ROOT}/ros/lidarslam_plugin_interfaces/include" -I"${NDT}/include")
 
 BACKEND_SOURCES=(
-  "${GBS}/src/graph_slam_application.cpp"
-  "${GBS}/src/three_d_bbs_loop_verifier.cpp"
-  "${GBS}/third_party/small_gicp/src/small_gicp/registration/registration.cpp"
+  "${CORE}/src/graph_based_slam/graph_slam_application.cpp"
+  "${CORE}/src/graph_based_slam/three_d_bbs_loop_verifier.cpp"
+  "${CORE}/third_party/small_gicp/src/small_gicp/registration/registration.cpp"
   "${NDT}/src/pclomp/ndt_omp.cpp"
   "${NDT}/src/pclomp/gicp_omp.cpp"
   "${NDT}/src/pclomp/voxel_grid_covariance_omp.cpp"

@@ -14,7 +14,7 @@ GrandTour and its limits are in `bench_report/REPORT.md` chapter 38 and
 ## Build
 
 Built in every build of `graph_based_slam`: it uses the small_gicp copy vendored in
-`ros/graph_based_slam/third_party/small_gicp` (the same one as `registration_method: SMALL_GICP`).
+`core/third_party/small_gicp` (the same one as `registration_method: SMALL_GICP`).
 
 ## In the product
 

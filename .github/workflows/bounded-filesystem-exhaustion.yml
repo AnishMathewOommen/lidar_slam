@@ -10,6 +10,7 @@ on:
       - Thirdparty/ndt_omp_ros2/**
       - Thirdparty/rko_lio/**
       - configs/**
+      - core/**
       - docs/schemas/bounded-filesystem-exhaustion-v1.schema.json
       - ros/graph_based_slam/**
       - ros/lidarslam/**

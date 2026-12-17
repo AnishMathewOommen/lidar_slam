@@ -458,10 +458,10 @@ The graph component reads `registration_method`, `ndt_resolution`, and
 [`graph_based_slam_component.cpp:69-81`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/graph_based_slam/src/graph_based_slam_component.cpp#L69).
 For `NDT`, startup now builds the canonical `backend_loop` request and resolves
 the same-translation-unit host adapter through
-[`backend_registration_preflight.hpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/graph_based_slam/include/graph_based_slam/backend_registration_preflight.hpp).
+[`backend_registration_preflight.hpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/core/include/graph_based_slam/backend_registration_preflight.hpp).
 The only remaining PCL factory is the explicitly named
 `makeLegacyGicpRegistration()` compatibility bridge in
-[`registration_factory.hpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/graph_based_slam/include/graph_based_slam/registration_factory.hpp):
+[`registration_factory.hpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/core/include/graph_based_slam/registration_factory.hpp):
 
 | Method | Current construction/settings |
 | --- | --- |
@@ -478,10 +478,10 @@ remain a separate role profile even when both roles use the same plugin class.
 
 `BackendCore::searchLoopForSubmap()` is intentionally already close to the
 desired injection boundary. Its current PCL contract is visible in
-[`backend_core.hpp:441-446`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/graph_based_slam/include/graph_based_slam/backend_core.hpp#L441)
+[`backend_core.hpp:441-446`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/core/include/graph_based_slam/backend_core.hpp#L441)
 the caller supplies the registration object, voxel grid, raw cloud provider,
 and 3D-BBS verifier. Within
-[`backend_core.hpp:526-826`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/graph_based_slam/include/graph_based_slam/backend_core.hpp#L526),
+[`backend_core.hpp:526-826`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/core/include/graph_based_slam/backend_core.hpp#L526),
 the core:
 
 - builds filtered source and target aggregates;
@@ -817,7 +817,7 @@ GICP legacy branch constructs a PCL object and wraps it in
 | `small_gicp_odom_node` | A separate stateful scan-to-incremental-voxel-map node directly constructs `small_gicp::Registration<ICPFactor,...>` or `Registration<GICPFactor,...>` at [`small_gicp_odom_node.cpp:126-140`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/scanmatcher/src/small_gicp_odom_node.cpp#L126). Its `use_gicp=false` means ICP, not the legacy `registration_method`. | Keep as a separate frontend/odometry implementation in Phase 1. A future `FrontendPlugin` may wrap it; do not claim that it implements this scan-to-map `RegistrationPlugin`. |
 | `map_ndt_residual_report` | Analysis-only executable constructs `pclomp::NormalDistributionsTransform<PointXYZ, PointXYZ>` at [`map_ndt_residual_report_main.cpp:295-345`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/graph_based_slam/src/map_ndt_residual_report_main.cpp#L295). It fixes one thread and `DIRECT7`, takes CLI resolution/source voxel/max-correspondence/max-iterations, and uses NDT for residual reporting and optional pose regularization. | It is not a live estimator or loop verifier. Keep its analysis semantics in Phase 1; a generic replay/diagnostic adapter can be considered after the registration contract is stable. |
 | `ndt_localization_target` | Builds tangent-sampled target geometry only; despite its name it does not construct or run a registration object. | Out of this API's scope. |
-| tests | [`test_registration_determinism.cpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/graph_based_slam/test/test_registration_determinism.cpp) constructs NDT directly; [`test_backend_core.cpp:385-405`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/graph_based_slam/test/test_backend_core.cpp#L385) uses a direct NDT characterization harness. | Keep these as the pre-migration oracle, then add plugin-adapter equivalents before deleting direct construction. |
+| tests | [`test_registration_determinism.cpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/core/test/gtest/test_registration_determinism.cpp) constructs NDT directly; [`test_backend_core.cpp:385-405`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/graph_based_slam/test/test_backend_core.cpp#L385) uses a direct NDT characterization harness. | Keep these as the pre-migration oracle, then add plugin-adapter equivalents before deleting direct construction. |
 
 The offline frontend's use of the live component is useful for behavioral
 coverage but does not satisfy the loader ownership rule by itself. Phase 1
@@ -1820,7 +1820,7 @@ characterization only.
 
 ### Fixture R1: standalone NDT determinism
 
-Source: [`test_registration_determinism.cpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/graph_based_slam/test/test_registration_determinism.cpp).
+Source: [`test_registration_determinism.cpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/core/test/gtest/test_registration_determinism.cpp).
 
 - Generate the structured cloud with `std::mt19937(42)` and jitter
   `[-0.02, 0.02]`.
