@@ -36,6 +36,7 @@ REPO = Path(__file__).resolve().parents[2]
 GOOD = DATA / 'l_building.ifc'
 FAULTY = DATA / 'l_building_faulty.ifc'
 MM = DATA / 'hand_written_mm.ifc'
+UNPLACED = DATA / 'unplaced_face_set.ifc'
 
 
 def _area(tris: np.ndarray) -> float:
@@ -112,6 +113,18 @@ def test_own_ifc_storeys_spaces_openings() -> None:
                         abs_tol=1e-6)
 
 
+def test_an_element_without_a_placement_is_in_the_world_frame() -> None:
+    # bim_export.py writes its elements so: the placement is optional in IFC.
+    r = ifc_read.read_ifc_file(UNPLACED)
+    (wall,) = r['elements']
+    assert (wall['type'], wall['name'], wall['storey']) == ('IFCWALL', 'Wall 1', 'Storey')
+    lo, hi = _box(wall['triangles'])
+    assert np.allclose([*lo, *hi], [1, 2, 0, 5, 2.2, 2.5])
+    assert math.isclose(_area(wall['triangles']), 2 * 10 + 2 * 0.8 + 2 * 0.5, abs_tol=1e-9)
+    m = bim_check.model_check(r)
+    assert m['elements'] == 1 and m['open_bodies'] == 0 and m['malformed_guids'] == 0
+
+
 @pytest.mark.skipif(shutil.which('node') is None or not (REPO / 'docs/demo/ifc_read.js').is_file(),
                     reason='needs Node.js and the browser app sources')
 def test_same_geometry_as_the_browser_reader(tmp_path: Path) -> None:
@@ -126,7 +139,7 @@ def test_same_geometry_as_the_browser_reader(tmp_path: Path) -> None:
         '    storey: e.storey, triangles: Array.from(e.triangles) }));\n'
         '}\n'
         'console.log(JSON.stringify(out));\n')
-    paths = [str(p) for p in (GOOD, FAULTY, MM)]
+    paths = [str(p) for p in (GOOD, FAULTY, MM, UNPLACED)]
     result = subprocess.run(['node', str(script), *paths], capture_output=True, text=True,
                             check=True)
     js = json.loads(result.stdout)
@@ -267,6 +280,75 @@ def test_faulty_model_on_its_own() -> None:
     assert m['fillings_without_opening'] == 1  # the door on no wall
 
 
+def _prism(polygon: list, z0: float, z1: float) -> np.ndarray:
+    """A closed prism over a simple polygon (its caps by ear clipping), as triangles."""
+    caps = ifc_read.triangulate(polygon)
+    tris = []
+    for i, j, k in caps:
+        tris.append([[*polygon[i], z0], [*polygon[k], z0], [*polygon[j], z0]])
+        tris.append([[*polygon[i], z1], [*polygon[j], z1], [*polygon[k], z1]])
+    for i, a in enumerate(polygon):
+        b = polygon[(i + 1) % len(polygon)]
+        tris.append([[*a, z0], [*b, z0], [*b, z1]])
+        tris.append([[*a, z0], [*b, z1], [*a, z1]])
+    return np.asarray(tris, float)
+
+
+def _model(*elements: tuple[str, np.ndarray]) -> dict:
+    return {'schema': 'IFC4', 'count': 0, 'unit': 1.0, 'storeys': [], 'spaces': [],
+            'openings': [], 'voids': {}, 'fills': {}, 'skipped': {}, 'guids': [],
+            'elements': [{'id': i, 'guid': f'g{i}', 'type': kind, 'name': f'{kind} {i}',
+                          'storey': 1, 'triangles': tris}
+                         for i, (kind, tris) in enumerate(elements)]}
+
+
+def test_clashes_follow_closed_bodies_not_their_hulls() -> None:
+    # An L-shaped slab and a column standing in its notch: the slab's hull holds the notch, its
+    # body does not. A second column inside the slab does clash.
+    slab = _prism([[0, 0], [6, 0], [6, 2], [2, 2], [2, 6], [0, 6]], 0.0, 0.3)
+    in_notch = _prism([[3, 3], [4, 3], [4, 4], [3, 4]], -0.5, 1.0)
+    inside = _prism([[0.5, 0.5], [1.0, 0.5], [1.0, 1.0], [0.5, 1.0]], 0.0, 0.3)
+    m = bim_check.model_check(_model(('IFCSLAB', slab), ('IFCCOLUMN', in_notch)))
+    assert m['clashes'] == 0 and m['joins'] == 0 and m['open_bodies'] == 0
+    m = bim_check.model_check(_model(('IFCSLAB', slab), ('IFCCOLUMN', inside)))
+    assert m['clashes'] == 1
+    assert m['clash_list'][0]['overlap_share'] == pytest.approx(1.0, abs=0.02)
+    assert m['clash_list'][0]['overlap_m3'] == pytest.approx(0.5 * 0.5 * 0.3, rel=0.02)
+
+
+def test_solids_touching_along_an_edge_are_closed() -> None:
+    # A window as a frame and a pane, two closed solids sharing edges (four triangles each),
+    # is closed; the pane alone as one open face is not.
+    frame = _prism([[0, 0], [1, 0], [1, 0.1], [0, 0.1]], 0.0, 1.0)
+    pane = _prism([[1, 0], [2, 0], [2, 0.1], [1, 0.1]], 0.0, 1.0)
+    assert bim_check.closed_body(np.concatenate([frame, pane]))
+    sheet = np.asarray([[[0, 0, 0], [1, 0, 0], [1, 0, 1]],
+                        [[0, 0, 0], [1, 0, 1], [0, 0, 1]]], float)
+    assert not bim_check.closed_body(np.concatenate([frame, sheet]))
+    m = bim_check.model_check(_model(('IFCWINDOW', np.concatenate([frame, sheet]))))
+    assert m['open_bodies'] == 1 and m['open_bodies_by_type'] == {'IFCWINDOW': 1}
+
+
+def test_body_volume_whichever_way_its_triangles_wind() -> None:
+    # bim_export.py winds a box's top as its bottom: the plain divergence sum then depends on
+    # where the origin is. An L slab and a box touching it along an edge: 0.75 + 0.2 m3.
+    slab = _prism([[0, 0], [1, 0], [1, 0.5], [0.5, 0.5], [0.5, 1], [0, 1]], 0.0, 1.0)
+    box = _prism([[1, 0.5], [1.5, 0.5], [1.5, 0.9], [1, 0.9]], 1.0, 2.0)
+    body = np.concatenate([slab, box])
+    flipped = body.copy()
+    flipped[::3] = flipped[::3][:, [0, 2, 1]]
+    for tris in (body, flipped, flipped + [40.0, -7.0, 3.0]):
+        assert bim_check.body_volume(tris) == pytest.approx(0.95)
+    a, b, c = flipped[:, 0], flipped[:, 1], flipped[:, 2]
+    assert abs(np.einsum('ij,ij->i', a, np.cross(b, c)).sum() / 6) != pytest.approx(0.95)
+
+
+def test_overlap_grid_stays_small_for_a_touching_contact() -> None:
+    # Two faces touching (an overlap a micrometre thick) once asked for tens of millions of cells.
+    n = bim_check._grid_shape(np.array([10.0, 10.0, 1e-6]), 40_000)
+    assert n[2] == 1 and 30_000 <= int(np.prod(n)) <= 50_000
+
+
 def test_guid_checks() -> None:
     text = GOOD.read_text(encoding='utf-8')
     first = ifc_read.read_ifc(text)['elements'][0]['guid']
@@ -286,13 +368,18 @@ def test_model_against_points(tmp_path: Path) -> None:
     assert good['unsupported_walls'] == 0 and good['walls']['coverage_mean'] > 0.95
     # The faulty model against the good building's points: wall 6 lies 15 cm in.
     bad = bim_check.check(FAULTY, points_path=tmp_path / 'p.npy')['against_points']
-    walls = [r for r in bad['element_list'] if r['type'] == 'IFCWALL']  # least covered first
+    walls = sorted((r for r in bad['element_list'] if r['type'] == 'IFCWALL'), key=lambda r: r['coverage'])
     worst = walls[0]
     assert worst['name'] == 'Wall 6' and 0.04 < worst['median_m'] < 0.1 and worst['coverage'] < 0.5
     assert all(r['coverage'] > 0.9 for r in walls[1:])
+    # Off the map, but there: within the presence radius it is all seen, so it is not made up.
+    assert worst['presence'] > 0.9 and bad['unsupported_walls'] == 0
     assert bad['explained_ratio'] < 0.99  # the points of the missing wall 7 (beyond its neighbours)
     # The door on no wall: nothing supports it.
     assert bad['by_type']['IFCDOOR']['unsupported'] == 1
+    # A presence radius no wider than the support one asks no more than the coverage does.
+    tight = bim_check.check(FAULTY, points_path=tmp_path / 'p.npy', presence=0.05)['against_points']
+    assert all(r['presence'] == r['coverage'] for r in tight['element_list'])
 
 
 def test_model_against_reference() -> None:

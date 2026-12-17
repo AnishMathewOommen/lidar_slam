@@ -52,6 +52,7 @@ def fit_plane_ransac(points: np.ndarray, *, threshold: float = 0.1,
                      iterations: int = 100, min_inliers: int = 50,
                      orient: Optional[str] = None, up=(0.0, 0.0, 1.0),
                      horiz_dot: float = 0.85, vert_dot: float = 0.35,
+                     upright: bool = False, neighbour_cell: float = 1.0,
                      seed: int = 0):
     """RANSAC-fit the dominant plane in ``points``.
 
@@ -65,6 +66,12 @@ def fit_plane_ransac(points: np.ndarray, *, threshold: float = 0.1,
     ``'horizontal'`` only ``|n . up| >= horiz_dot`` (slabs). This lets a
     vertical pass surface walls even when horizontal floors hold far more
     points (the RANSAC-by-count bias that hides walls in multi-storey scans).
+
+    ``upright`` (with ``orient``) hypothesizes exactly level or plumb planes: a
+    slab through one sampled point, a wall through a point and another from the
+    same ``neighbour_cell``-metre cell. Free triples almost never give a normal
+    within a few degrees of the axis, so a tight tilt limit needs this; the
+    least-squares refit may then lean within the limit.
     """
     pts = np.asarray(points, dtype=np.float64)
     n = len(pts)
@@ -86,32 +93,70 @@ def fit_plane_ransac(points: np.ndarray, *, threshold: float = 0.1,
     rng = np.random.default_rng(seed)
     best_mask = None
     best_count = 0
+    upright = upright and orient in ('horizontal', 'vertical')
+    if upright and orient == 'vertical':
+        # Points grouped by neighbour cell, to draw a second point near the first.
+        keys = np.floor(pts / neighbour_cell).astype(np.int64)
+        _, cell_of, cell_size = np.unique(keys, axis=0, return_inverse=True,
+                                          return_counts=True)
+        cell_of = cell_of.ravel()
+        by_cell = np.argsort(cell_of, kind='stable')
+        cell_start = np.concatenate([[0], np.cumsum(cell_size)[:-1]])
     for _ in range(iterations):
-        idx = rng.choice(n, size=3, replace=False)
-        p0, p1, p2 = pts[idx]
-        normal = np.cross(p1 - p0, p2 - p0)
-        norm = np.linalg.norm(normal)
-        if norm < 1e-9:
-            continue  # collinear sample
-        normal = normal / norm
-        if not _orient_ok(normal):
-            continue  # wrong orientation for this pass
+        if upright and orient == 'horizontal':
+            p0 = pts[rng.integers(n)]
+            normal = up
+        elif upright:
+            i0 = int(rng.integers(n))
+            c = cell_of[i0]
+            if cell_size[c] < 2:
+                continue
+            p0 = pts[i0]
+            p1 = pts[by_cell[cell_start[c] + rng.integers(cell_size[c])]]
+            run = (p1 - p0) - (p1 - p0).dot(up) * up
+            normal = np.cross(up, run)
+            norm = np.linalg.norm(normal)
+            if norm < 0.1 * neighbour_cell:
+                continue  # too close to tell a direction
+            normal = normal / norm
+        else:
+            idx = rng.choice(n, size=3, replace=False)
+            p0, p1, p2 = pts[idx]
+            normal = np.cross(p1 - p0, p2 - p0)
+            norm = np.linalg.norm(normal)
+            if norm < 1e-9:
+                continue  # collinear sample
+            normal = normal / norm
+            if not _orient_ok(normal):
+                continue  # wrong orientation for this pass
         dist = np.abs((pts - p0).dot(normal))
         mask = dist < threshold
         count = int(mask.sum())
         if count > best_count:
             best_count = count
             best_mask = mask
+            best_normal = normal
     if best_mask is None or best_count < min_inliers:
         return None
     # Refine the plane over all inliers, then re-select inliers once.
-    normal, d = refit_plane(pts[best_mask])
+    hypothesis = best_normal
+    within = _orient_ok if upright else (lambda _: True)
+    normal, d = _refit_within(pts[best_mask], hypothesis, within)
     dist = np.abs(pts.dot(normal) + d)
     mask = dist < threshold
     if int(mask.sum()) < min_inliers:
         return None
-    normal, d = refit_plane(pts[mask])
+    normal, d = _refit_within(pts[mask], hypothesis, within)
     return normal, d, mask
+
+
+def _refit_within(points: np.ndarray, hypothesis: np.ndarray, orient_ok) -> tuple[np.ndarray, float]:
+    """:func:`refit_plane`, or the hypothesis through the points' centroid when
+    the refit leans past the orientation limit."""
+    normal, d = refit_plane(points)
+    if orient_ok(normal):
+        return normal, d
+    return hypothesis, float(-hypothesis.dot(points.mean(axis=0)))
 
 
 def classify_plane(normal: np.ndarray, *, up=(0.0, 0.0, 1.0),
@@ -194,6 +239,125 @@ def box_from_rectangle(corners: np.ndarray, normal: np.ndarray,
         (3, 0, 4, 7),
     ]
     return vertices, faces
+
+
+def _rect_extent(plane: dict, u: np.ndarray, v: np.ndarray):
+    """The plane's rectangle as (u-range, v-range) in the basis ``u``, ``v``."""
+    c = np.asarray(plane['corners'], dtype=np.float64)
+    cu, cv = c.dot(u), c.dot(v)
+    return (cu.min(), cu.max()), (cv.min(), cv.max())
+
+
+def _room_side(plane: dict, pts: np.ndarray, look: tuple[float, float],
+               side_ratio: float) -> int:
+    """+1 when the room (the side with ``side_ratio`` times more points
+    ``look`` metres off the plane, within its rectangle) is along the normal,
+    -1 when it is against it, 0 when neither side wins."""
+    if plane['kind'] == 'other' or len(pts) == 0:
+        return 0
+    n = np.asarray(plane['normal'], dtype=np.float64)
+    n = n / (np.linalg.norm(n) + 1e-12)
+    u, v = plane_basis(n)
+    (ulo, uhi), (vlo, vhi) = _rect_extent(plane, u, v)
+    pu, pv = pts.dot(u), pts.dot(v)
+    within = (pu >= ulo) & (pu <= uhi) & (pv >= vlo) & (pv <= vhi)
+    off = pts[within].dot(n) - float(np.mean(np.asarray(plane['corners']).dot(n)))
+    front = int(((off >= look[0]) & (off <= look[1])).sum())
+    back = int(((off <= -look[0]) & (off >= -look[1])).sum())
+    if front >= side_ratio * max(back, 1):
+        return 1
+    if back >= side_ratio * max(front, 1):
+        return -1
+    return 0
+
+
+def place_solids(planes: list[dict], points: np.ndarray, *,
+                 min_thickness: float = 0.15, look: tuple[float, float] = (0.3, 1.5),
+                 side_ratio: float = 2.0, max_pair_gap: float = 0.6,
+                 min_pair_gap: float = 0.06, pair_overlap: float = 0.5,
+                 empty_ratio: float = 0.05) -> list[dict]:
+    """Put each element's scanned surface on a face of its solid.
+
+    A plane's solid was a box centred on the scanned surface, so the surface
+    lay half a thickness inside the element. Here each plane gets
+    ``solid_offset`` (the box centre's offset along its normal),
+    ``solid_thickness`` and ``solid_side``. The room is the side of a plane with
+    ``side_ratio`` times more points ``look`` metres off it, within its
+    rectangle (:func:`_room_side`).
+
+    - Two parallel planes ``min_pair_gap`` to ``max_pair_gap`` apart that
+      overlap (``pair_overlap`` of the shorter, both ways in the plane), with
+      almost no point between them (under ``empty_ratio`` of the points on the
+      faces there), are the two faces of one wall or slab: each solid runs from
+      its face to the midpoint (``paired``).
+    - Otherwise, with a room on one side, the solid is ``min_thickness``
+      thick (one scanned face says nothing of the thickness; its inliers'
+      spread is the RANSAC band), with the scanned surface as its face,
+      extruded away from the room (``behind`` or ``in front`` of the normal).
+    - With points on both sides (a thin wall whose two faces fell in one
+      RANSAC band) it stays ``centred``, ``max(thickness, min_thickness)``.
+
+    The plane itself (normal, d, corners, indices) is unchanged.
+    """
+    pts = np.asarray(points, dtype=np.float64)
+    out = [dict(p) for p in planes]
+    side = [_room_side(p, pts, look, side_ratio) for p in out]
+    for i, a in enumerate(out):
+        na = np.asarray(a['normal'], dtype=np.float64)
+        na = na / (np.linalg.norm(na) + 1e-12)
+        ua, va = plane_basis(na)
+        ea = _rect_extent(a, ua, va)
+        best = None
+        for j, b in enumerate(out):
+            if j == i or b['kind'] != a['kind'] or a['kind'] == 'other':
+                continue
+            nb = np.asarray(b['normal'], dtype=np.float64)
+            nb = nb / (np.linalg.norm(nb) + 1e-12)
+            if abs(float(na.dot(nb))) < np.cos(np.radians(3.0)):
+                continue
+            gap = float(np.mean(np.asarray(b['corners']).dot(na))
+                        - np.mean(np.asarray(a['corners']).dot(na)))
+            if not min_pair_gap <= abs(gap) <= max_pair_gap:
+                continue
+            eb = _rect_extent(b, ua, va)
+            if any(min(hi1, hi2) - max(lo1, lo2) < pair_overlap * min(hi1 - lo1, hi2 - lo2)
+                   for (lo1, hi1), (lo2, hi2) in zip(ea, eb)):
+                continue
+            # The wall's inside: within both rectangles, between the faces.
+            (ulo, uhi), (vlo, vhi) = [(max(x[0], y[0]), min(x[1], y[1]))
+                                      for x, y in zip(ea, eb)]
+            pu, pv = pts.dot(ua), pts.dot(va)
+            near = (pu >= ulo) & (pu <= uhi) & (pv >= vlo) & (pv <= vhi)
+            off = pts[near].dot(na) - float(np.mean(np.asarray(a['corners']).dot(na)))
+            off = off * np.sign(gap)
+            g, edge = abs(gap), 0.25 * abs(gap)
+            inside = int(((off > edge) & (off < g - edge)).sum())
+            faces = int((np.abs(off) <= edge).sum() + (np.abs(off - g) <= edge).sum())
+            if faces == 0 or inside > empty_ratio * faces:
+                continue
+            if best is None or abs(gap) < abs(best):
+                best = gap
+        if best is not None:
+            a['solid_thickness'] = abs(best) / 2.0
+            a['solid_offset'] = best / 4.0            # toward the other face
+            a['solid_side'] = 'paired'
+            continue
+        thickness = (max(float(a.get('thickness', 0.0)), min_thickness)
+                     if side[i] == 0 else min_thickness)
+        a['solid_thickness'] = thickness
+        a['solid_offset'] = -side[i] * thickness / 2.0
+        a['solid_side'] = {1: 'behind', -1: 'in front', 0: 'centred'}[side[i]]
+    return out
+
+
+def solid_corners(plane: dict) -> tuple[np.ndarray, float]:
+    """The plane's rectangle moved to its solid's mid-plane, and the solid's
+    thickness (:func:`place_solids`; a centred ``thickness`` box without it)."""
+    n = np.asarray(plane['normal'], dtype=np.float64)
+    n = n / (np.linalg.norm(n) + 1e-12)
+    shift = float(plane.get('solid_offset', 0.0))
+    thickness = float(plane.get('solid_thickness', plane['thickness']))
+    return np.asarray(plane['corners'], dtype=np.float64) + shift * n, thickness
 
 
 def extrude_polygon(corners: np.ndarray, height: float):
@@ -411,13 +575,43 @@ def largest_plane_patch(points: np.ndarray, normal: np.ndarray,
     return mask
 
 
+def patch_fill(points: np.ndarray, normal: np.ndarray, cell: float = 0.25) -> float:
+    """Share of the ``cell``-metre grid cells over a patch's in-plane bounding
+    rectangle that hold a point.
+
+    A scanned wall or floor fills most of its rectangle (less its openings); a
+    RANSAC slice through furniture or clutter is a sparse scatter over a large
+    rectangle, even when its points form one contiguous patch.
+    """
+    pts = np.asarray(points, dtype=np.float64)
+    if len(pts) == 0:
+        return 0.0
+    u, v = plane_basis(normal)
+    cu = np.floor(pts.dot(u) / cell).astype(np.int64)
+    cv = np.floor(pts.dot(v) / cell).astype(np.int64)
+    occupied = len(np.unique(np.stack([cu, cv], axis=1), axis=0))
+    return occupied / float((np.ptp(cu) + 1) * (np.ptp(cv) + 1))
+
+
+def tilt_dots(max_tilt_deg: Optional[float]) -> tuple[float, float]:
+    """``(horiz_dot, vert_dot)`` for :func:`fit_plane_ransac` from a tilt limit
+    in degrees (None: the permissive defaults, 32 deg for slabs, 20 for walls).
+    """
+    if max_tilt_deg is None:
+        return 0.85, 0.35
+    a = np.radians(float(max_tilt_deg))
+    return float(np.cos(a)), float(np.sin(a))
+
+
 def extract_planes(points: np.ndarray, *, colors: Optional[np.ndarray] = None,
                    threshold: float = 0.1, max_planes: int = 12,
                    min_inliers: int = 300, min_remaining: int = 500,
                    iterations: int = 120, patch_cell: float = 1.0,
                    min_patch: Optional[int] = None, find_openings: bool = False,
                    opening_cell: float = 0.15, opening_close: int = 0,
-                   orient: Optional[str] = None, seed: int = 0) -> list[dict]:
+                   orient: Optional[str] = None, max_tilt_deg: Optional[float] = None,
+                   min_fill: float = 0.0, fill_cell: float = 0.25,
+                   seed: int = 0) -> list[dict]:
     """Peel dominant planes out of ``points`` by sequential RANSAC.
 
     Each RANSAC fit is reduced to its largest contiguous patch
@@ -429,10 +623,17 @@ def extract_planes(points: np.ndarray, *, colors: Optional[np.ndarray] = None,
     ``corners``, ``size`` and ``thickness``, roughly largest-first. When
     ``colors`` (a matching ``(N,3)`` uint8 array) is given, each plane also gets
     a ``color`` = mean RGB of its inliers (uint8), carried into the IFC style.
+
+    With ``orient``, ``max_tilt_deg`` bounds how far a slab may lean from level
+    or a wall from plumb (a gravity-aligned map's are within a few degrees; the
+    default allows 32 and 20). A patch filling less than ``min_fill`` of its
+    rectangle (:func:`patch_fill`) is a slice through clutter, not a surface,
+    and is dropped as a spurious slice.
     """
     pts = np.asarray(points, dtype=np.float64)
     rgb = None if colors is None else np.asarray(colors)
     min_patch = min_inliers if min_patch is None else min_patch
+    horiz_dot, vert_dot = tilt_dots(max_tilt_deg)
     remaining = np.arange(len(pts))
     planes: list[dict] = []
     for _ in range(max_planes * 3):
@@ -442,14 +643,20 @@ def extract_planes(points: np.ndarray, *, colors: Optional[np.ndarray] = None,
             break
         res = fit_plane_ransac(pts[remaining], threshold=threshold,
                                iterations=iterations, min_inliers=min_inliers,
-                               orient=orient, seed=seed + len(planes))
+                               orient=orient, horiz_dot=horiz_dot,
+                               vert_dot=vert_dot,
+                               upright=max_tilt_deg is not None,
+                               seed=seed + len(planes))
         if res is None:
             break
         normal, d, mask = res
         inlier_pos = np.where(mask)[0]                 # positions into remaining
         global_idx = remaining[inlier_pos]
         patch = largest_plane_patch(pts[global_idx], normal, patch_cell)
-        if int(patch.sum()) >= min_patch:
+        surface = int(patch.sum()) >= min_patch and (
+            min_fill <= 0.0
+            or patch_fill(pts[global_idx[patch]], normal, fill_cell) >= min_fill)
+        if surface:
             patch_idx = global_idx[patch]
             inliers = pts[patch_idx]
             normal, d = refit_plane(inliers)           # tighten to the real patch
@@ -486,6 +693,7 @@ def extract_building(points: np.ndarray, *, colors: Optional[np.ndarray] = None,
                      wall_planes: int = 10, min_inliers: int = 300,
                      patch_cell: float = 0.5, find_openings: bool = False,
                      opening_cell: float = 0.15, opening_close: int = 0,
+                     max_tilt_deg: Optional[float] = None, min_fill: float = 0.0,
                      seed: int = 0) -> list[dict]:
     """Extract building elements with a separate horizontal and vertical pass.
 
@@ -499,7 +707,8 @@ def extract_building(points: np.ndarray, *, colors: Optional[np.ndarray] = None,
     rgb = None if colors is None else np.asarray(colors)
     floors = extract_planes(pts, colors=rgb, threshold=threshold,
                             max_planes=floor_planes, min_inliers=min_inliers,
-                            patch_cell=patch_cell, orient='horizontal', seed=seed)
+                            patch_cell=patch_cell, orient='horizontal',
+                            max_tilt_deg=max_tilt_deg, min_fill=min_fill, seed=seed)
     used = np.concatenate([f['indices'] for f in floors]) if floors \
         else np.array([], dtype=int)
     keep = np.ones(len(pts), dtype=bool)
@@ -512,7 +721,8 @@ def extract_building(points: np.ndarray, *, colors: Optional[np.ndarray] = None,
                            max_planes=wall_planes, min_inliers=min_inliers,
                            patch_cell=patch_cell, orient='vertical',
                            find_openings=find_openings, opening_cell=opening_cell,
-                           opening_close=opening_close, seed=seed + 1000)
+                           opening_close=opening_close, max_tilt_deg=max_tilt_deg,
+                           min_fill=min_fill, seed=seed + 1000)
     for w in walls:                          # remap local indices to the original
         w['indices'] = rem_idx[w['indices']]
     return floors + walls
@@ -548,11 +758,17 @@ def principal_axis(walls: list[dict], up=(0.0, 0.0, 1.0)) -> float:
 
 
 def regularize_walls(planes: list[dict], points: np.ndarray,
-                     up=(0.0, 0.0, 1.0), *, adaptive: bool = False) -> list[dict]:
+                     up=(0.0, 0.0, 1.0), *, adaptive: bool = False,
+                     max_snap_deg: float = 15.0) -> list[dict]:
     """Snap wall normals to the building's Manhattan grid (0/90 degrees to
     :func:`principal_axis`) and re-fit each wall's plane + rectangle to the
     snapped, perfectly-vertical normal. Slabs pass through untouched. Returns a
     new plane list; ``points`` supplies each wall's inliers (via ``indices``).
+
+    Without ``adaptive``, a wall more than ``max_snap_deg`` off the grid is a
+    wall at another angle, not a grid wall measured badly: it keeps its observed
+    plane (snapping a 22 degree wall turned its inliers' spread into a wall
+    metres thick). ``adaptive`` decides by the residuals instead.
     """
     pts = np.asarray(points, dtype=np.float64)
     up = np.asarray(up, dtype=np.float64)
@@ -588,7 +804,12 @@ def regularize_walls(planes: list[dict], points: np.ndarray,
 
         full_n, full_d, full_rmse = candidate(n_s)
         chosen_n, d_s, chosen_rmse, decision = full_n, full_d, full_rmse, 'Full snap'
-        if adaptive:
+        off_grid = float(np.degrees(np.arccos(np.clip(
+            abs(float(full_n.dot(n / (np.linalg.norm(n) + 1e-12)))), 0.0, 1.0))))
+        if not adaptive and off_grid > max_snap_deg:
+            chosen_n, d_s, chosen_rmse, decision = (
+                observed_n, observed_d, observed_rmse, 'Keep observed (off grid)')
+        elif adaptive:
             # Half-angle blend on the horizontal unit circle.
             blend = observed_n.copy(); blend[2] = 0.0
             blend /= np.linalg.norm(blend) + 1e-12
@@ -1751,8 +1972,13 @@ def write_ifc(planes: list[dict], path: str | Path, *,
 
     for i, pl in enumerate(planes):
         kind = pl['kind']
-        thickness = max(pl['thickness'], min_thickness)
-        verts, faces = box_from_rectangle(pl['corners'], pl['normal'], thickness)
+        if 'solid_offset' in pl:
+            solid, thickness = solid_corners(pl)
+            shift = solid.mean(axis=0) - np.asarray(pl['corners'], dtype=np.float64).mean(axis=0)
+        else:
+            solid, shift = pl['corners'], np.zeros(3)
+            thickness = max(pl['thickness'], min_thickness)
+        verts, faces = box_from_rectangle(solid, pl['normal'], thickness)
         element = run('root.create_entity', model,
                       ifc_class=_IFC_CLASS[kind],
                       name=_element_name(kind, pl['centroid'], i))
@@ -1857,6 +2083,7 @@ def write_ifc(planes: list[dict], path: str | Path, *,
         if color is not None:
             _apply_surface_colour(run, model, rep, color)
         for k, op in enumerate(pl.get('openings', [])):
+            op = dict(op, corners=np.asarray(op['corners'], dtype=np.float64) + shift)
             _add_opening(run, model, body, storey, element, pl['normal'],
                          thickness, op, f'{i}.{k}')
 
@@ -1959,11 +2186,12 @@ def extract_and_export(xyz: np.ndarray, path: str | Path, *,
                        min_thickness: float = 0.15,
                        find_openings: bool = False, opening_close: int = 0,
                        denoise_voxel: float = 0.0, denoise_min_count: int = 4,
-                       building: bool = False, regularize: bool = False,
+                       building: bool = False, max_tilt_deg: Optional[float] = None,
+                       min_fill: float = 0.0, regularize: bool = False,
                        adaptive_regularize: bool = False,
                        corner_snap: float = 0.5,
                        repair_walls: bool = False, repair_gap: float = 0.75,
-                       rooms: bool = False,
+                       rooms: bool = False, place_faces: bool = False,
                        room_close: int = 3) -> tuple[Path, list[dict]]:
     """Extract planes from ``xyz`` and write them to an IFC file.
 
@@ -1986,12 +2214,13 @@ def extract_and_export(xyz: np.ndarray, path: str | Path, *,
         planes = extract_building(xyz, colors=rgb, threshold=threshold,
                                   wall_planes=max_planes, min_inliers=min_inliers,
                                   find_openings=find_openings,
-                                  opening_close=opening_close)
+                                  opening_close=opening_close,
+                                  max_tilt_deg=max_tilt_deg, min_fill=min_fill)
     else:
         planes = extract_planes(xyz, colors=rgb, threshold=threshold,
                                 max_planes=max_planes, min_inliers=min_inliers,
                                 find_openings=find_openings,
-                                opening_close=opening_close)
+                                opening_close=opening_close, min_fill=min_fill)
     topology_cycles = []
     if regularize:
         planes = regularize_walls(planes, xyz, adaptive=adaptive_regularize)
@@ -2007,6 +2236,8 @@ def extract_and_export(xyz: np.ndarray, path: str | Path, *,
                        if topology_cycles else
                        reconstruct_rooms(planes, close_iter=room_close))
     room_list = assess_rooms(room_candidates, planes) if rooms else None
+    if place_faces:
+        planes = place_solids(planes, xyz, min_thickness=min_thickness)
     out = write_ifc(planes, path, min_thickness=min_thickness, rooms=room_list)
     return out, planes
 
@@ -2049,6 +2280,18 @@ def _build_arg_parser():
     p.add_argument('--building', action='store_true',
                    help='orientation-separated extraction (dedicated wall pass '
                         'so walls survive multi-storey floor-heavy scans)')
+    p.add_argument('--max-tilt', type=float, default=None,
+                   help='max lean [deg] of a slab from level or a wall from plumb in '
+                        'the --building passes (default: 32/20, indoor: 5; the map '
+                        'must be gravity-aligned; 0 turns it off)')
+    p.add_argument('--min-fill', type=float, default=None,
+                   help='min share of a plane\'s rectangle its points fill (0.25 m '
+                        'cells); sparser patches are clutter slices (default: 0, '
+                        'indoor: 0.4)')
+    p.add_argument('--faces', action=argparse.BooleanOptionalAction, default=None,
+                   help='put each scanned surface on a face of its solid, extruded '
+                        'away from the room (both faces of a wall: to their middle) '
+                        'instead of centring the solid on it (default: off, indoor: on)')
     p.add_argument('--regularize', action='store_true',
                    help='snap wall normals to the building Manhattan grid')
     p.add_argument('--adaptive-regularize', action='store_true',
@@ -2082,6 +2325,13 @@ def _apply_cli_defaults(args):
         else (0.15 if args.indoor else 0.0)
     args.opening_close = args.opening_close if args.opening_close is not None \
         else (1 if args.indoor else 0)
+    args.max_tilt = args.max_tilt if args.max_tilt is not None \
+        else (5.0 if args.indoor else None)
+    args.faces = args.faces if args.faces is not None else bool(args.indoor)
+    if args.max_tilt is not None and args.max_tilt <= 0.0:
+        args.max_tilt = None                 # 0: off, free-triple RANSAC
+    args.min_fill = args.min_fill if args.min_fill is not None \
+        else (0.4 if args.indoor else 0.0)
     if args.indoor:
         args.building = args.regularize = args.openings = args.rooms = True
     if args.adaptive_regularize:
@@ -2108,11 +2358,12 @@ def main(argv=None) -> int:
         find_openings=args.openings, opening_close=args.opening_close,
         denoise_voxel=args.denoise_voxel,
         denoise_min_count=args.denoise_min_count, building=args.building,
+        max_tilt_deg=args.max_tilt, min_fill=args.min_fill,
         regularize=args.regularize,
         adaptive_regularize=args.adaptive_regularize,
         corner_snap=args.corner_snap,
         repair_walls=args.repair_walls, repair_gap=args.repair_gap,
-        rooms=args.rooms)
+        rooms=args.rooms, place_faces=args.faces)
     kinds: dict[str, int] = {}
     for pl in planes:
         kinds[pl['kind']] = kinds.get(pl['kind'], 0) + 1

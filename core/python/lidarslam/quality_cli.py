@@ -73,6 +73,9 @@ def add_parsers(sub: Any) -> None:
                           f"default {d['reach']})")
     bim.add_argument('--support', type=float, default=d['support'],
                      help=f"a surface with a point this near is supported (m; default {d['support']})")
+    bim.add_argument('--presence', type=float, default=d['presence'],
+                     help='a surface with a point this near is there, if misplaced; an element with too '
+                          f"little of it was made up (m; default {d['presence']})")
     bim.add_argument('--clash', type=float, default=d['clash'],
                      help='elements sharing this share of the smaller one\'s volume clash (default '
                           f"{d['clash']})")
@@ -99,6 +102,7 @@ def main_args(args: Any) -> int:
         report = bim_check.check(args.ifc, points_path=args.points, reference_path=args.reference,
                                  points_transform=points_t, reference_transform=reference_t,
                                  tolerance=args.tolerance, reach=args.reach, support=args.support,
+                                 presence=args.presence,
                                  clash=args.clash, taus=args.taus, wall_taus=args.wall_taus,
                                  voxel=args.voxel)
     if args.profile:

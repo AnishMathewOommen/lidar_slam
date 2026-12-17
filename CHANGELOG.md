@@ -19,7 +19,8 @@
   precision, recall and F-score at 2, 5 and 10 cm, the surface no point supports) and against a
   reference mesh or cloud (Tanks and Temples). An IFC: on its own (GlobalIds, storeys, openings
   and their doors and windows, clashes, closed bodies, spaces and their areas), against the map's
-  points (distances per element, each element's coverage, elements no point supports) and against
+  points (distances per element; each element's coverage within 5 cm, is it where the map has it,
+  and presence within 20 cm, is it there at all; elements no point supports) and against
   a reference model (the ISPRS indoor benchmark's wall measures, walls found and missed, storey
   elevations, surface F-score). Reports as JSON and Markdown; `--profile` gates them (exit 1) in
   the format of `scripts/evaluate_bim_regression_gate.py`. The IFC is read without IfcOpenShell by
@@ -530,9 +531,24 @@
 
 ### Fixed
 
+- `tools/colored_map/bim_export.py --indoor` (and `bim_pipeline.py`): on a scanned office
+  (CRAS) its walls were RANSAC slices through furniture stood upright by regularization, 0.5 to
+  6 m thick, and four of its six slabs were desk tops. The preset now hypothesizes only level
+  slabs and plumb walls (`--max-tilt 5`; the map must be gravity-aligned) and drops patches that
+  fill less than 40 % of their rectangle (`--min-fill 0.4`); regularization leaves a wall more
+  than 15° off the grid as observed. Against the as-built model: clashes 154 → 22, wall
+  distance median 14.7 → 4.9 cm, surface F-score at 20 cm 69 → 84 %. Each solid was also
+  centred on its scanned surface, half a wall off it; `--faces` (on in `--indoor`) puts the
+  surface on a face of the solid, extruded away from the room, or meeting the wall's other face
+  in its middle. Then: wall F-score 58 → 70 %, wall distance 3.1 cm, surface F-score at 5 cm
+  15 → 55 %, points median 10 → 2.4 cm from the model. `--max-tilt 0 --min-fill 0 --no-faces`
+  turns the new steps off; not yet checked on the HILTI regression maps.
 - `lidarslam-map doctor|run|start`: a bag whose LiDAR is a Livox `CustomMsg` (`xfer_format` 1)
   was reported as having no range input, although the core engine reads that message. It now gets
   the MID360/Livox preset on the core engine (`--engine core`), as a Livox PointCloud2 does.
+- Browser app, IFC reader (`docs/demo/ifc_read.js`, and `lidarslam.ifc_read`): an element with no
+  `ObjectPlacement`, which IFC allows and `tools/colored_map/bim_export.py` writes, was dropped, so
+  a model made by `bim_export.py` read as having no elements. Its body is now in the world frame.
 
 ## 0.13.0 - 2026-11-18
 

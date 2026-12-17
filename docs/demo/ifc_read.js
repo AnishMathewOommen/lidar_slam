@@ -514,7 +514,8 @@ export function readIfc(text, { types = null } = {}) {
     if (NOT_ELEMENTS.has(e.type) || (types && !types.has(e.type))) continue;
     const a = e.args;
     const place = get(a[5]), shape = get(a[6]);
-    if (!place || place.type !== 'IFCLOCALPLACEMENT' || !shape || shape.type !== 'IFCPRODUCTDEFINITIONSHAPE') continue;
+    // No placement (it is optional) places the body in the world frame.
+    if ((place && place.type !== 'IFCLOCALPLACEMENT') || !shape || shape.type !== 'IFCPRODUCTDEFINITIONSHAPE') continue;
     const reps = (shape.args[2] || []).map(get).filter(Boolean);
     const body = reps.find((r) => String(r.args[1] || '').toUpperCase() === 'BODY') ||
       reps.find((r) => !['AXIS', 'BOX', 'FOOTPRINT', 'ANNOTATION', 'PROFILE'].includes(String(r.args[1] || '').toUpperCase()));

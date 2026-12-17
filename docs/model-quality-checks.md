@@ -36,8 +36,8 @@ geometry is numpy and scipy.
 
 | Part | What it says |
 |---|---|
-| `model` | Elements by type, storeys and their elevations, spaces with their floor area and height, geometry the reader does not handle; GlobalIds malformed or used twice; elements in no storey; openings voiding nothing, openings without a door or window, doors and windows in no opening; bodies that are not closed; clashes: elements whose convex hulls share at least `--clash` (5 %) of the smaller one's volume (a door or window in its own wall's opening does not count; walls meeting at a corner share about 1 % and are counted as joins); overlapping spaces. |
-| `against_points` | Each map point's distance to the nearest element (as the browser app's design check): the share within `--reach` (0.5 m; the rest is clutter, or a part the model misses), the share of those within `--tolerance` (5 cm), median, p95 and RMSE. Per element: its points' distances, and its **coverage**, the share of its largest faces with a point within `--support` (5 cm). A wall's coverage is that of its better side; an element whose coverage is under 10 % was not measured (made up, or a door that stood open). |
+| `model` | Elements by type, storeys and their elevations, spaces with their floor area and height, geometry the reader does not handle; GlobalIds malformed or used twice; elements in no storey; openings voiding nothing, openings without a door or window, doors and windows in no opening; bodies that are not closed (an edge some solid leaves open; an element made of several solids touching along edges, such as a window's frame and pane, is closed); clashes: elements whose bodies share at least `--clash` (5 %) of the smaller one's volume (a door or window in its own wall's opening does not count; walls meeting at a corner share about 1 % and are counted as joins; a closed body counts by its shape, an open one by its convex hull); overlapping spaces. |
+| `against_points` | Each map point's distance to the nearest element (as the browser app's design check): the share within `--reach` (0.5 m; the rest is clutter, or a part the model misses), the share of those within `--tolerance` (5 cm), median, p95 and RMSE. Per element: its points' distances, its **coverage**, the share of its largest faces with a point within `--support` (5 cm: is it where the map has it), and its **presence**, the same within `--presence` (20 cm: is it there at all). A wall's is that of its better side. An element whose presence is under 10 % was not measured (made up, or a door that stood open); one present but with a coverage under 10 % is there but drawn off the map (`misplaced_elements`), as in an as-built model a few centimetres off. |
 | `against_reference` | The ISPRS indoor modelling benchmark's wall measures: how far our walls' axes lie from the reference walls' bodies (sampled every 10 cm; within 10 and 20 cm), how much of the reference walls' axes ours cover (within half its thickness plus 20 cm), walls found and missed (half of the axis), storey elevations, spaces and their area, and the surfaces' precision, recall and F-score at 5, 10 and 20 cm. |
 
 On the browser app's own L-shaped test building measured badly (one wall missing, one 15 cm in,
@@ -74,7 +74,17 @@ Each broken rule is listed in the report (`gate.violations`) and at the top of t
   circles, faceted breps, face sets, mapped items, half-space cuts); swept disks, NURBS and
   other booleans are listed under `geometry_not_read`.
 - Openings are not cut out of their walls' bodies, so a wall's surface includes its doors.
-- Clashes are measured on convex hulls: an L-shaped slab overlaps more than it does.
+- An element whose body is not closed is measured by its convex hull in the clash check: an open
+  L-shaped slab overlaps more than it does. A closed body's volume does not depend on how its
+  triangles wind, but an element made of solids that overlap one another (a stair's steps on its
+  flight, a door's leaf in its frame) has no single volume: the clash check counts as inside it
+  what an odd number of its solids hold.
+- `against_points` takes minutes for millions of points against a large model (13 min for 5.1 M
+  points against 368 k triangles); thin the points to 2 to 5 cm first.
 - The mesh check does not look for self-intersecting triangles.
 - Nothing is aligned: a model and points in different frames show as a warning (few points near
-  the model), not as an error.
+  the model), not as an error. Align on the walls, not on all points: floor and ceiling points
+  dominate a fit to all of them and leave the walls turned (see the
+  [CRAS evidence](evidence/bim-check-cras-2026-12-17.md)).
+- An as-built model is often drawn a few centimetres off its walls: read `misplaced_elements` and
+  the walls' coverage as how far off it is, and gate on `unsupported_walls` (presence).
