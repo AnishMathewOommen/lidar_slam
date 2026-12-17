@@ -1084,6 +1084,9 @@ add_library(graph_based_slam_component SHARED
   ${GBS_CORE_SRC}/three_d_bbs_loop_verifier.cpp
 )
 target_compile_features(graph_based_slam_component PRIVATE cxx_std_17)
+# graph_slam_ros_adapter.cpp uses the filesystem ports' private header (filesystem_io_ports.hpp),
+# which lives next to their source in the core.
+target_include_directories(graph_based_slam_component PRIVATE ${GBS_CORE_SRC})
 
 target_compile_definitions(graph_based_slam_component PRIVATE "GS_GBS_BUILDING_DLL")
 if(GRAPH_BASED_SLAM_HAVE_3D_BBS)
