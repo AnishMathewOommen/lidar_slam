@@ -438,8 +438,12 @@ def test_regularize_keeps_a_wall_far_off_the_grid():
 # tilt limit and fill: a gravity-aligned room with clutter
 # --------------------------------------------------------------------------- #
 def _cluttered_room(seed=0):
-    """A 10 x 8 m room, 2.8 m high, scanned at 5 cm: floor, ceiling, four
-    walls, and desks (0.75 m tops, 1.2 x 0.6 m) scattered over the floor."""
+    """
+    Build a 10 x 8 m room, 2.8 m high, scanned at 5 cm.
+
+    Floor, ceiling, four walls, and desks (0.75 m tops, 1.2 x 0.6 m)
+    scattered over the floor.
+    """
     rng = np.random.default_rng(seed)
     s = 0.05
     x = np.arange(0, 10 + 1e-9, s)
