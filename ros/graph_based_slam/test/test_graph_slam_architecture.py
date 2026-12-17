@@ -36,24 +36,31 @@ import sys
 
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = PACKAGE_ROOT.parents[1]
 INCLUDE_ROOT = PACKAGE_ROOT / 'include'
 SOURCE_ROOT = PACKAGE_ROOT / 'src'
+# The ROS-free backend (GraphSlamApplication, the offline pipeline) lives in core/.
+CORE_ROOT = REPO_ROOT / 'core'
+CORE_INCLUDE_ROOT = CORE_ROOT / 'include'
+CORE_SOURCE_ROOT = CORE_ROOT / 'src' / 'graph_based_slam'
 APPLICATION_HEADER = (
-    INCLUDE_ROOT / 'graph_based_slam' / 'graph_slam_application.hpp'
+    CORE_INCLUDE_ROOT / 'graph_based_slam' / 'graph_slam_application.hpp'
 )
-APPLICATION_SOURCE = SOURCE_ROOT / 'graph_slam_application.cpp'
+APPLICATION_SOURCE = CORE_SOURCE_ROOT / 'graph_slam_application.cpp'
 COMPONENT_SOURCE = SOURCE_ROOT / 'graph_based_slam_component.cpp'
 LIVE_ADAPTER_SOURCE = SOURCE_ROOT / 'graph_slam_ros_adapter.cpp'
-OFFLINE_ADAPTER_SOURCE = SOURCE_ROOT / 'offline_pipeline.cpp'
+OFFLINE_ADAPTER_SOURCE = CORE_SOURCE_ROOT / 'offline_pipeline.cpp'
 OFFLINE_ROS_SHELL_SOURCE = SOURCE_ROOT / 'graph_slam_offline_runner.cpp'
 CMAKE = PACKAGE_ROOT / 'CMakeLists.txt'
 
 
 def _local_include(source: Path, include: str) -> Path | None:
     candidates = [source.parent / include, INCLUDE_ROOT / include,
-                  SOURCE_ROOT / include]
+                  SOURCE_ROOT / include, CORE_INCLUDE_ROOT / include,
+                  CORE_SOURCE_ROOT / include]
     for candidate in candidates:
-        if candidate.is_file() and PACKAGE_ROOT in candidate.resolve().parents:
+        parents = candidate.resolve().parents
+        if candidate.is_file() and (PACKAGE_ROOT in parents or CORE_ROOT in parents):
             return candidate.resolve()
     return None
 
@@ -104,7 +111,7 @@ def test_application_dependency_closure_has_no_external_io_or_ros():
         text = source.read_text(encoding='utf-8')
         if forbidden_includes.search(text) or forbidden_symbols.search(
                 _without_comments(text)):
-            violations.append(str(source.relative_to(PACKAGE_ROOT)))
+            violations.append(str(source.relative_to(REPO_ROOT)))
     assert violations == []
 
 
@@ -157,7 +164,7 @@ def test_offline_pipeline_has_no_ros_dependency():
 def test_parameter_reference_page_matches_the_config_sources():
     # docs/graph-slam-parameters.md is generated from graph_slam_config.{hpp,cpp}; a parameter
     # added, removed or re-defaulted without regenerating the page fails here.
-    script = SOURCE_ROOT.parents[2] / 'scripts' / 'generate_graph_slam_parameter_reference.py'
+    script = REPO_ROOT / 'scripts' / 'generate_graph_slam_parameter_reference.py'
     result = subprocess.run(
         [sys.executable, str(script), '--check'], capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stderr

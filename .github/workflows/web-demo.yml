@@ -8,10 +8,10 @@ on:
       - 'docs/sim/**'
       - 'Thirdparty/rko_lio'
       - 'Thirdparty/ndt_omp_ros2'
-      - 'ros/graph_based_slam/src/graph_slam_application.cpp'
-      - 'ros/graph_based_slam/src/three_d_bbs_loop_verifier.cpp'
-      - 'ros/graph_based_slam/include/**'
-      - 'ros/graph_based_slam/third_party/small_gicp/**'
+      - 'core/src/graph_based_slam/graph_slam_application.cpp'
+      - 'core/src/graph_based_slam/three_d_bbs_loop_verifier.cpp'
+      - 'core/include/graph_based_slam/**'
+      - 'core/third_party/small_gicp/**'
       - 'ros/lidarslam_plugin_interfaces/include/**'
       - 'core/third_party/velodyne_pointcloud/**'
       - '.github/workflows/web-demo.yml'
@@ -50,7 +50,7 @@ jobs:
             --expect-status action_required >/dev/null
           mkdir -p "${RUNNER_TEMP}/export"
           node web/map_export_check.mjs "${RUNNER_TEMP}/export"
-          g++ -std=c++17 -Iros/graph_based_slam/include web/autoware_tiles_check.cpp -o "${RUNNER_TEMP}/tiles"
+          g++ -std=c++17 -Icore/include web/autoware_tiles_check.cpp -o "${RUNNER_TEMP}/tiles"
           python3 web/map_export_verify.py "${RUNNER_TEMP}/export" --tiles "${RUNNER_TEMP}/tiles"
           node web/rosbag2_reader_check.js "${RUNNER_TEMP}/bags/test_gnss" --iterate --expect-status ready >/dev/null
           mkdir -p "${RUNNER_TEMP}/georef"
@@ -163,7 +163,7 @@ jobs:
         run: |
           mkdir -p "${RUNNER_TEMP}/quality"
           node web/map_quality_check.js "${RUNNER_TEMP}/wasm-node/slam_backend_node.js" "${RUNNER_TEMP}/quality"
-          g++ -std=c++17 -O2 -DMAP_QUALITY_WEB_MAIN -Iros/graph_based_slam/include \
+          g++ -std=c++17 -O2 -DMAP_QUALITY_WEB_MAIN -Icore/include \
             -I"${RUNNER_TEMP}/wasm-include" web/map_quality_web.cpp -o "${RUNNER_TEMP}/quality_native"
           "${RUNNER_TEMP}/quality_native" "${RUNNER_TEMP}/quality/points.f32" 0.1 > "${RUNNER_TEMP}/quality/native.yaml"
           diff "${RUNNER_TEMP}/quality/report.yaml" "${RUNNER_TEMP}/quality/native.yaml"

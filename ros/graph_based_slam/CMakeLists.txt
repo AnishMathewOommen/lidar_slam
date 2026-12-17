@@ -76,6 +76,16 @@ if(NOT g2o_FOUND)
   endif()
 endif()
 find_package(OpenMP)
+
+# The ROS-free backend lives in core/ (core-first layout): its headers (core/include), the library
+# sources this package builds from core/src/graph_based_slam, the vendored small_gicp and the unit
+# tests of that code (core/test/gtest). This package adds the ROS 2 adapters (component, node,
+# offline runner, config) and builds the same core sources the plain-CMake core build does.
+set(LIDARSLAM_CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../core")
+set(GBS_CORE_INCLUDE "${LIDARSLAM_CORE_DIR}/include")
+set(GBS_CORE_SRC "${LIDARSLAM_CORE_DIR}/src/graph_based_slam")
+set(GBS_CORE_TEST "${LIDARSLAM_CORE_DIR}/test/gtest")
+include_directories(include ${GBS_CORE_INCLUDE})
 find_package(zstd_vendor QUIET)
 find_package(zstd QUIET)
 
@@ -117,17 +127,17 @@ if(OPENMP_FOUND)
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OpenMP_CXX_FLAGS}")
 endif()
 
-# small_gicp (koide3/small_gicp, MIT) is vendored in third_party/small_gicp, so loop registration
-# with registration_method SMALL_GICP and the multi-session join are in every build (source, Docker
-# and the binary release alike). third_party/small_gicp/README.md records the upstream commit.
+# small_gicp (koide3/small_gicp, MIT) is vendored in core/third_party/small_gicp, so loop
+# registration with registration_method SMALL_GICP and the multi-session join are in every build
+# (source, Docker and the binary release alike). Its README.md records the upstream commit.
 add_library(graph_based_slam_small_gicp STATIC
-  third_party/small_gicp/src/small_gicp/registration/registration.cpp
-  third_party/small_gicp/src/small_gicp/registration/registration_helper.cpp
+  ${LIDARSLAM_CORE_DIR}/third_party/small_gicp/src/small_gicp/registration/registration.cpp
+  ${LIDARSLAM_CORE_DIR}/third_party/small_gicp/src/small_gicp/registration/registration_helper.cpp
 )
 set_target_properties(graph_based_slam_small_gicp PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(graph_based_slam_small_gicp PUBLIC cxx_std_17)
 target_include_directories(graph_based_slam_small_gicp SYSTEM PUBLIC
-  ${CMAKE_CURRENT_SOURCE_DIR}/third_party/small_gicp/include
+  ${LIDARSLAM_CORE_DIR}/third_party/small_gicp/include
   ${EIGEN3_INCLUDE_DIR}
 )
 if(OPENMP_FOUND)
@@ -141,7 +151,7 @@ add_library(small_gicp::small_gicp ALIAS graph_based_slam_small_gicp)
 find_path(LASZIP_INCLUDE_DIR laszip/laszip_api.h)
 find_library(LASZIP_LIBRARY NAMES laszip)
 add_library(graph_slam_map_file_formats STATIC
-  src/map_file_formats.cpp
+  ${GBS_CORE_SRC}/map_file_formats.cpp
 )
 set_target_properties(graph_slam_map_file_formats PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(graph_slam_map_file_formats PRIVATE cxx_std_17)
@@ -164,7 +174,7 @@ ament_target_dependencies(graph_slam_config rclcpp)
 target_link_libraries(graph_slam_config graph_slam_map_file_formats)
 
 add_library(graph_slam_application STATIC
-  src/graph_slam_application.cpp
+  ${GBS_CORE_SRC}/graph_slam_application.cpp
 )
 set_target_properties(graph_slam_application PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(
@@ -184,7 +194,7 @@ target_compile_definitions(graph_slam_application PUBLIC GRAPH_BASED_SLAM_HAVE_S
 target_link_libraries(graph_slam_application small_gicp::small_gicp)
 
 add_library(graph_slam_map_point STATIC
-  src/map_point.cpp
+  ${GBS_CORE_SRC}/map_point.cpp
 )
 set_target_properties(graph_slam_map_point PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(graph_slam_map_point PRIVATE cxx_std_17)
@@ -196,7 +206,7 @@ target_link_libraries(graph_slam_map_point ${PCL_LIBRARIES})
 # The Autoware map bundle (grid-divided PCDs, metadata, map.pcd, projector info), written through
 # a MapOutputPort by the live node's map_save and by the offline pipeline (map_export.hpp).
 add_library(graph_slam_map_export STATIC
-  src/map_export.cpp
+  ${GBS_CORE_SRC}/map_export.cpp
 )
 set_target_properties(graph_slam_map_export PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(graph_slam_map_export PUBLIC cxx_std_17)
@@ -208,7 +218,7 @@ target_link_libraries(
 
 # The backend keeps packed submap clouds compressed with zstd when it is found (cloud_compression).
 add_library(graph_slam_cloud_compression STATIC
-  src/cloud_compression.cpp
+  ${GBS_CORE_SRC}/cloud_compression.cpp
 )
 set_target_properties(graph_slam_cloud_compression PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(graph_slam_cloud_compression PRIVATE cxx_std_17)
@@ -231,12 +241,12 @@ else()
 endif()
 
 add_library(graph_slam_io_adapters STATIC
-  src/filesystem_io_ports.cpp
+  ${GBS_CORE_SRC}/filesystem_io_ports.cpp
 )
 set_target_properties(graph_slam_io_adapters PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(graph_slam_io_adapters PRIVATE cxx_std_17)
 target_include_directories(
-  graph_slam_io_adapters PUBLIC include PRIVATE src ${PCL_INCLUDE_DIRS}
+  graph_slam_io_adapters PUBLIC include PRIVATE ${GBS_CORE_SRC} ${PCL_INCLUDE_DIRS}
 )
 target_link_libraries(graph_slam_io_adapters ${PCL_LIBRARIES})
 
@@ -282,21 +292,21 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_gnss_geometry
-    test/test_gnss_geometry.cpp
+    ${GBS_CORE_TEST}/test_gnss_geometry.cpp
   )
   if(TARGET test_gnss_geometry)
     target_include_directories(test_gnss_geometry PRIVATE include ${EIGEN3_INCLUDE_DIR})
   endif()
   ament_add_gtest(
     test_gnss_anchor_matching
-    test/test_gnss_anchor_matching.cpp
+    ${GBS_CORE_TEST}/test_gnss_anchor_matching.cpp
   )
   if(TARGET test_gnss_anchor_matching)
     target_include_directories(test_gnss_anchor_matching PRIVATE include ${EIGEN3_INCLUDE_DIR})
   endif()
   ament_add_gtest(
     test_gnss_anchor_store
-    test/test_gnss_anchor_store.cpp
+    ${GBS_CORE_TEST}/test_gnss_anchor_store.cpp
   )
   if(TARGET test_gnss_anchor_store)
     target_include_directories(test_gnss_anchor_store PRIVATE include ${EIGEN3_INCLUDE_DIR})
@@ -305,28 +315,28 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_gnss_origin_accumulator
-    test/test_gnss_origin_accumulator.cpp
+    ${GBS_CORE_TEST}/test_gnss_origin_accumulator.cpp
   )
   if(TARGET test_gnss_origin_accumulator)
     target_include_directories(test_gnss_origin_accumulator PRIVATE include ${EIGEN3_INCLUDE_DIR})
   endif()
   ament_add_gtest(
     test_adjacent_edge_auto_scale
-    test/test_adjacent_edge_auto_scale.cpp
+    ${GBS_CORE_TEST}/test_adjacent_edge_auto_scale.cpp
   )
   if(TARGET test_adjacent_edge_auto_scale)
     target_include_directories(test_adjacent_edge_auto_scale PRIVATE include ${EIGEN3_INCLUDE_DIR})
   endif()
   ament_add_gtest(
     test_scan_context
-    test/test_scan_context.cpp
+    ${GBS_CORE_TEST}/test_scan_context.cpp
   )
   if(TARGET test_scan_context)
     target_include_directories(test_scan_context PRIVATE include ${EIGEN3_INCLUDE_DIR})
   endif()
   ament_add_gtest(
     test_solid_descriptor
-    test/test_solid_descriptor.cpp
+    ${GBS_CORE_TEST}/test_solid_descriptor.cpp
   )
   if(TARGET test_solid_descriptor)
     target_include_directories(test_solid_descriptor PRIVATE include ${EIGEN3_INCLUDE_DIR})
@@ -334,42 +344,42 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_submap_bev_descriptor
-    test/test_submap_bev_descriptor.cpp
+    ${GBS_CORE_TEST}/test_submap_bev_descriptor.cpp
   )
   if(TARGET test_submap_bev_descriptor)
     target_include_directories(test_submap_bev_descriptor PRIVATE include ${EIGEN3_INCLUDE_DIR})
   endif()
   ament_add_gtest(
     test_bev_mutual_visibility
-    test/test_bev_mutual_visibility.cpp
+    ${GBS_CORE_TEST}/test_bev_mutual_visibility.cpp
   )
   if(TARGET test_bev_mutual_visibility)
     target_include_directories(test_bev_mutual_visibility PRIVATE include ${EIGEN3_INCLUDE_DIR})
   endif()
   ament_add_gtest(
     test_loop_edge_robustifier
-    test/test_loop_edge_robustifier.cpp
+    ${GBS_CORE_TEST}/test_loop_edge_robustifier.cpp
   )
   if(TARGET test_loop_edge_robustifier)
     target_include_directories(test_loop_edge_robustifier PRIVATE include)
   endif()
   ament_add_gtest(
     test_loop_search_schedule
-    test/test_loop_search_schedule.cpp
+    ${GBS_CORE_TEST}/test_loop_search_schedule.cpp
   )
   if(TARGET test_loop_search_schedule)
     target_include_directories(test_loop_search_schedule PRIVATE include)
   endif()
   ament_add_gtest(
     test_serialized_work_drain
-    test/test_serialized_work_drain.cpp
+    ${GBS_CORE_TEST}/test_serialized_work_drain.cpp
   )
   if(TARGET test_serialized_work_drain)
     target_include_directories(test_serialized_work_drain PRIVATE include)
   endif()
   ament_add_gtest(
     test_background_work_drain
-    test/test_background_work_drain.cpp
+    ${GBS_CORE_TEST}/test_background_work_drain.cpp
   )
   if(TARGET test_background_work_drain)
     target_include_directories(test_background_work_drain PRIVATE include)
@@ -401,7 +411,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_triangle_descriptor
-    test/test_triangle_descriptor.cpp
+    ${GBS_CORE_TEST}/test_triangle_descriptor.cpp
   )
   if(TARGET test_triangle_descriptor)
     target_include_directories(test_triangle_descriptor PRIVATE include ${EIGEN3_INCLUDE_DIR})
@@ -409,7 +419,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_triangle_descriptor_database
-    test/test_triangle_descriptor_database.cpp
+    ${GBS_CORE_TEST}/test_triangle_descriptor_database.cpp
   )
   if(TARGET test_triangle_descriptor_database)
     target_include_directories(
@@ -419,21 +429,21 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_submap_creation
-    test/test_submap_creation.cpp
+    ${GBS_CORE_TEST}/test_submap_creation.cpp
   )
   if(TARGET test_submap_creation)
     target_include_directories(test_submap_creation PRIVATE include ${EIGEN3_INCLUDE_DIR})
   endif()
   ament_add_gtest(
     test_gnss_alignment
-    test/test_gnss_alignment.cpp
+    ${GBS_CORE_TEST}/test_gnss_alignment.cpp
   )
   if(TARGET test_gnss_alignment)
     target_include_directories(test_gnss_alignment PRIVATE include ${EIGEN3_INCLUDE_DIR})
   endif()
   ament_add_gtest(
     test_candidate_aggregator
-    test/test_candidate_aggregator.cpp
+    ${GBS_CORE_TEST}/test_candidate_aggregator.cpp
   )
   if(TARGET test_candidate_aggregator)
     target_include_directories(test_candidate_aggregator PRIVATE include ${EIGEN3_INCLUDE_DIR})
@@ -441,35 +451,35 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_loop_verifier
-    test/test_loop_verifier.cpp
+    ${GBS_CORE_TEST}/test_loop_verifier.cpp
   )
   if(TARGET test_loop_verifier)
     target_include_directories(test_loop_verifier PRIVATE include ${EIGEN3_INCLUDE_DIR})
   endif()
   ament_add_gtest(
     test_map_saver
-    test/test_map_saver.cpp
+    ${GBS_CORE_TEST}/test_map_saver.cpp
   )
   if(TARGET test_map_saver)
     target_include_directories(test_map_saver PRIVATE include)
   endif()
   ament_add_gtest(
     test_map_file_formats
-    test/test_map_file_formats.cpp
+    ${GBS_CORE_TEST}/test_map_file_formats.cpp
   )
   if(TARGET test_map_file_formats)
     target_link_libraries(test_map_file_formats graph_slam_map_file_formats)
   endif()
   ament_add_gtest(
     test_map_export
-    test/test_map_export.cpp
+    ${GBS_CORE_TEST}/test_map_export.cpp
   )
   if(TARGET test_map_export)
     target_link_libraries(test_map_export graph_slam_map_export)
   endif()
   ament_add_gtest(
     test_voxel_grid_overflow
-    test/test_voxel_grid_overflow.cpp
+    ${GBS_CORE_TEST}/test_voxel_grid_overflow.cpp
   )
   if(TARGET test_voxel_grid_overflow)
     target_include_directories(test_voxel_grid_overflow PRIVATE include ${EIGEN3_INCLUDE_DIR})
@@ -477,7 +487,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_map_point
-    test/test_map_point.cpp
+    ${GBS_CORE_TEST}/test_map_point.cpp
   )
   if(TARGET test_map_point)
     target_link_libraries(test_map_point graph_slam_map_point)
@@ -485,7 +495,7 @@ if(BUILD_TESTING)
   ament_add_gtest(
     test_backend_core
     test/test_backend_core.cpp
-    src/three_d_bbs_loop_verifier.cpp
+    ${GBS_CORE_SRC}/three_d_bbs_loop_verifier.cpp
   )
   if(TARGET test_backend_core)
     target_include_directories(test_backend_core PRIVATE include ${EIGEN3_INCLUDE_DIR})
@@ -498,8 +508,8 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_graph_slam_application
-    test/test_graph_slam_application.cpp
-    src/three_d_bbs_loop_verifier.cpp
+    ${GBS_CORE_TEST}/test_graph_slam_application.cpp
+    ${GBS_CORE_SRC}/three_d_bbs_loop_verifier.cpp
   )
   if(TARGET test_graph_slam_application)
     target_include_directories(
@@ -515,11 +525,11 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_external_io_ports
-    test/test_external_io_ports.cpp
+    ${GBS_CORE_TEST}/test_external_io_ports.cpp
   )
   if(TARGET test_external_io_ports)
     target_include_directories(
-      test_external_io_ports PRIVATE include src ${PCL_INCLUDE_DIRS}
+      test_external_io_ports PRIVATE include ${GBS_CORE_SRC} ${PCL_INCLUDE_DIRS}
     )
     target_compile_features(test_external_io_ports PRIVATE cxx_std_17)
     target_link_libraries(
@@ -541,7 +551,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_pose_graph_optimization
-    test/test_pose_graph_optimization.cpp
+    ${GBS_CORE_TEST}/test_pose_graph_optimization.cpp
   )
   if(TARGET test_pose_graph_optimization)
     target_include_directories(
@@ -557,35 +567,35 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_se3_lie
-    test/test_se3_lie.cpp
+    ${GBS_CORE_TEST}/test_se3_lie.cpp
   )
   if(TARGET test_se3_lie)
     target_include_directories(test_se3_lie PRIVATE include ${EIGEN3_INCLUDE_DIR})
   endif()
   ament_add_gtest(
     test_point_cluster
-    test/test_point_cluster.cpp
+    ${GBS_CORE_TEST}/test_point_cluster.cpp
   )
   if(TARGET test_point_cluster)
     target_include_directories(test_point_cluster PRIVATE include ${EIGEN3_INCLUDE_DIR})
   endif()
   ament_add_gtest(
     test_scatter_eigen_cost
-    test/test_scatter_eigen_cost.cpp
+    ${GBS_CORE_TEST}/test_scatter_eigen_cost.cpp
   )
   if(TARGET test_scatter_eigen_cost)
     target_include_directories(test_scatter_eigen_cost PRIVATE include ${EIGEN3_INCLUDE_DIR})
   endif()
   ament_add_gtest(
     test_plane_ba
-    test/test_plane_ba.cpp
+    ${GBS_CORE_TEST}/test_plane_ba.cpp
   )
   if(TARGET test_plane_ba)
     target_include_directories(test_plane_ba PRIVATE include ${EIGEN3_INCLUDE_DIR})
   endif()
   ament_add_gtest(
     test_synthetic_degeneracy_fixtures
-    test/test_synthetic_degeneracy_fixtures.cpp
+    ${GBS_CORE_TEST}/test_synthetic_degeneracy_fixtures.cpp
   )
   if(TARGET test_synthetic_degeneracy_fixtures)
     target_include_directories(
@@ -594,7 +604,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_localizability_analysis
-    test/test_localizability_analysis.cpp
+    ${GBS_CORE_TEST}/test_localizability_analysis.cpp
   )
   if(TARGET test_localizability_analysis)
     target_include_directories(
@@ -603,7 +613,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_degeneracy_aware_solve
-    test/test_degeneracy_aware_solve.cpp
+    ${GBS_CORE_TEST}/test_degeneracy_aware_solve.cpp
   )
   if(TARGET test_degeneracy_aware_solve)
     target_include_directories(
@@ -612,7 +622,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_persistent_weak_direction
-    test/test_persistent_weak_direction.cpp
+    ${GBS_CORE_TEST}/test_persistent_weak_direction.cpp
   )
   if(TARGET test_persistent_weak_direction)
     target_include_directories(
@@ -621,7 +631,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_rko_multiscan_observability
-    test/test_rko_multiscan_observability.cpp
+    ${GBS_CORE_TEST}/test_rko_multiscan_observability.cpp
   )
   if(TARGET test_rko_multiscan_observability)
     target_include_directories(
@@ -630,7 +640,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_selective_visual_fusion
-    test/test_selective_visual_fusion.cpp
+    ${GBS_CORE_TEST}/test_selective_visual_fusion.cpp
   )
   if(TARGET test_selective_visual_fusion)
     target_include_directories(
@@ -639,7 +649,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_radar_ego_velocity
-    test/test_radar_ego_velocity.cpp
+    ${GBS_CORE_TEST}/test_radar_ego_velocity.cpp
   )
   if(TARGET test_radar_ego_velocity)
     target_include_directories(
@@ -650,7 +660,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_radar_continuous_fusion
-    test/test_radar_continuous_fusion.cpp
+    ${GBS_CORE_TEST}/test_radar_continuous_fusion.cpp
   )
   if(TARGET test_radar_continuous_fusion)
     target_include_directories(
@@ -662,7 +672,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_intensity_profile
-    test/test_intensity_profile.cpp
+    ${GBS_CORE_TEST}/test_intensity_profile.cpp
   )
   if(TARGET test_intensity_profile)
     target_include_directories(
@@ -674,7 +684,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_odometry_covariance_localizability
-    test/test_odometry_covariance_localizability.cpp
+    ${GBS_CORE_TEST}/test_odometry_covariance_localizability.cpp
   )
   if(TARGET test_odometry_covariance_localizability)
     target_include_directories(
@@ -683,14 +693,14 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_active_exploration
-    test/test_active_exploration.cpp
+    ${GBS_CORE_TEST}/test_active_exploration.cpp
   )
   if(TARGET test_active_exploration)
     target_include_directories(test_active_exploration PRIVATE include ${EIGEN3_INCLUDE_DIR})
   endif()
   ament_add_gtest(
     test_pose_graph_uncertainty
-    test/test_pose_graph_uncertainty.cpp
+    ${GBS_CORE_TEST}/test_pose_graph_uncertainty.cpp
   )
   if(TARGET test_pose_graph_uncertainty)
     target_include_directories(
@@ -699,7 +709,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_pose_graph_uncertainty_g2o
-    test/test_pose_graph_uncertainty_g2o.cpp
+    ${GBS_CORE_TEST}/test_pose_graph_uncertainty_g2o.cpp
   )
   if(TARGET test_pose_graph_uncertainty_g2o)
     target_include_directories(
@@ -715,7 +725,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_degeneracy_diagnostics_csv
-    test/test_degeneracy_diagnostics_csv.cpp
+    ${GBS_CORE_TEST}/test_degeneracy_diagnostics_csv.cpp
   )
   if(TARGET test_degeneracy_diagnostics_csv)
     target_include_directories(
@@ -724,7 +734,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_degeneracy_report_summary
-    test/test_degeneracy_report_summary.cpp
+    ${GBS_CORE_TEST}/test_degeneracy_report_summary.cpp
   )
   if(TARGET test_degeneracy_report_summary)
     target_include_directories(
@@ -733,21 +743,21 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_map_refiner
-    test/test_map_refiner.cpp
+    ${GBS_CORE_TEST}/test_map_refiner.cpp
   )
   if(TARGET test_map_refiner)
     target_include_directories(test_map_refiner PRIVATE include ${EIGEN3_INCLUDE_DIR})
   endif()
   ament_add_gtest(
     test_hba_pyramid
-    test/test_hba_pyramid.cpp
+    ${GBS_CORE_TEST}/test_hba_pyramid.cpp
   )
   if(TARGET test_hba_pyramid)
     target_include_directories(test_hba_pyramid PRIVATE include ${EIGEN3_INCLUDE_DIR})
   endif()
   ament_add_gtest(
     test_plane_feature_association
-    test/test_plane_feature_association.cpp
+    ${GBS_CORE_TEST}/test_plane_feature_association.cpp
   )
   if(TARGET test_plane_feature_association)
     target_include_directories(
@@ -756,7 +766,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_adaptive_voxel_plane_extractor
-    test/test_adaptive_voxel_plane_extractor.cpp
+    ${GBS_CORE_TEST}/test_adaptive_voxel_plane_extractor.cpp
   )
   if(TARGET test_adaptive_voxel_plane_extractor)
     target_include_directories(
@@ -765,7 +775,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_map_quality_metrics
-    test/test_map_quality_metrics.cpp
+    ${GBS_CORE_TEST}/test_map_quality_metrics.cpp
   )
   if(TARGET test_map_quality_metrics)
     target_include_directories(
@@ -774,7 +784,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_registration_determinism
-    test/test_registration_determinism.cpp
+    ${GBS_CORE_TEST}/test_registration_determinism.cpp
   )
   if(TARGET test_registration_determinism)
     target_include_directories(
@@ -785,7 +795,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_dynamic_object_filter
-    test/test_dynamic_object_filter.cpp
+    ${GBS_CORE_TEST}/test_dynamic_object_filter.cpp
   )
   if(TARGET test_dynamic_object_filter)
     target_include_directories(
@@ -794,7 +804,7 @@ if(BUILD_TESTING)
   endif()
   ament_add_gtest(
     test_planar_map_filter
-    test/test_planar_map_filter.cpp
+    ${GBS_CORE_TEST}/test_planar_map_filter.cpp
   )
   if(TARGET test_planar_map_filter)
     target_include_directories(
@@ -1071,9 +1081,12 @@ add_library(graph_based_slam_component SHARED
   src/graph_based_slam_component.cpp
   src/graph_slam_ros_adapter.cpp
   src/graph_slam_composition.cpp
-  src/three_d_bbs_loop_verifier.cpp
+  ${GBS_CORE_SRC}/three_d_bbs_loop_verifier.cpp
 )
 target_compile_features(graph_based_slam_component PRIVATE cxx_std_17)
+# graph_slam_ros_adapter.cpp uses the filesystem ports' private header (filesystem_io_ports.hpp),
+# which lives next to their source in the core.
+target_include_directories(graph_based_slam_component PRIVATE ${GBS_CORE_SRC})
 
 target_compile_definitions(graph_based_slam_component PRIVATE "GS_GBS_BUILDING_DLL")
 if(GRAPH_BASED_SLAM_HAVE_3D_BBS)
@@ -1172,13 +1185,13 @@ ament_target_dependencies(graph_based_slam_node
 # The offline backend without ROS (offline_pipeline.hpp); graph_slam_offline_runner is its ROS 2
 # shell (parameters, rosbag2 input, logging) and lidarslam_core builds the same sources.
 add_library(graph_slam_offline_pipeline STATIC
-  src/offline_pipeline.cpp
-  src/map_store.cpp
-  src/three_d_bbs_loop_verifier.cpp
+  ${GBS_CORE_SRC}/offline_pipeline.cpp
+  ${GBS_CORE_SRC}/map_store.cpp
+  ${GBS_CORE_SRC}/three_d_bbs_loop_verifier.cpp
 )
 target_compile_features(graph_slam_offline_pipeline PUBLIC cxx_std_17)
 target_include_directories(graph_slam_offline_pipeline PUBLIC
-  include ${EIGEN3_INCLUDE_DIR} ${PCL_INCLUDE_DIRS} PRIVATE src)
+  include ${EIGEN3_INCLUDE_DIR} ${PCL_INCLUDE_DIRS} PRIVATE ${GBS_CORE_SRC})
 
 if(GRAPH_BASED_SLAM_HAVE_3D_BBS)
   target_compile_definitions(graph_slam_offline_pipeline PRIVATE GRAPH_BASED_SLAM_HAVE_3D_BBS)
@@ -1218,7 +1231,7 @@ target_link_libraries(graph_slam_offline_runner graph_slam_offline_pipeline)
 # multisession_join_tool.cpp, which the Python package (lidarslam_core) builds too.
 add_executable(graph_slam_multisession_join
   src/graph_slam_multisession_join.cpp
-  src/multisession_join_tool.cpp)
+  ${GBS_CORE_SRC}/multisession_join_tool.cpp)
 target_compile_features(graph_slam_multisession_join PRIVATE cxx_std_17)
 target_include_directories(graph_slam_multisession_join PRIVATE include ${PCL_INCLUDE_DIRS})
 ament_target_dependencies(graph_slam_multisession_join
@@ -1240,7 +1253,7 @@ include_directories(
 )
 
 if(BUILD_TESTING)
-  ament_add_gtest(test_multisession_join test/test_multisession_join.cpp TIMEOUT 300)
+  ament_add_gtest(test_multisession_join ${GBS_CORE_TEST}/test_multisession_join.cpp TIMEOUT 300)
   if(TARGET test_multisession_join)
     target_compile_features(test_multisession_join PRIVATE cxx_std_17)
     target_include_directories(test_multisession_join PRIVATE include ${EIGEN3_INCLUDE_DIR})
@@ -1272,6 +1285,11 @@ ament_export_libraries(graph_based_slam_component)
 install(
   DIRECTORY "include/"
   DESTINATION include
+)
+# The core headers install into the same include/graph_based_slam tree as before the move.
+install(
+  DIRECTORY "${GBS_CORE_INCLUDE}/graph_based_slam/"
+  DESTINATION include/graph_based_slam
 )
 
 install(

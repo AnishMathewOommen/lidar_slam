@@ -61,7 +61,7 @@ python3 web/make_test_bag.py docs/demo/clip_mid360_60s.lswc2.gz /tmp/bags --gnss
 node web/rosbag2_reader_check.js /tmp/bags/test_sqlite3.zip --iterate --expect-status ready
 node web/rosbag2_reader_check.js /tmp/bags/test_no_point_time --expect-status action_required
 node web/map_export_check.mjs /tmp/export
-g++ -std=c++17 -Iros/graph_based_slam/include web/autoware_tiles_check.cpp -o /tmp/tiles
+g++ -std=c++17 -Icore/include web/autoware_tiles_check.cpp -o /tmp/tiles
 python3 web/map_export_verify.py /tmp/export --tiles /tmp/tiles
 node web/georef_check.mjs /tmp/bags/test_gnss web/demo_reference.tum /tmp/georef
 python3 web/georef_verify.py /tmp/georef --tiles /tmp/tiles

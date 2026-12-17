@@ -68,6 +68,21 @@ web/  scripts/  tools/  configs/  docs/  Thirdparty/
   Move those into `core/` and let `graph_based_slam` build against them, so the ROS package is
   the adapter and the core no longer reaches into it. `test_lidarslam_core_build.py`, which
   keeps the two builds in step, changes direction accordingly.
+  *Status (2026-12-17):* done on `claude/busy-cerf-43ooy5`. The 82 ROS-free headers moved to
+  `core/include/graph_based_slam/`, the 11 library sources both builds compile to
+  `core/src/graph_based_slam/`, small_gicp to `core/third_party/small_gicp`, and the 55 unit
+  tests both builds run to `core/test/gtest/`. `ros/graph_based_slam` keeps the three headers
+  that use ROS messages (`cloud_compression.hpp`, `graph_based_slam_component.h`,
+  `graph_state_store.hpp`), the ROS adapters, the CLI mains and the ROS-only tests; its
+  CMakeLists names the core through `../../core` with the same variables as `core/CMakeLists.txt`
+  (`GBS_CORE_SRC`, `GBS_CORE_INCLUDE`, `GBS_CORE_TEST`) and installs the core headers into the
+  same `include/graph_based_slam` tree as before. `core/CMakeLists.txt` no longer names
+  `ros/graph_based_slam`; it still reads the plugin interface, registration loader and default
+  plugin headers from `ros/lidarslam_*`, which a later step can move the same way. The sync test
+  now checks that the core gtests live in `core/` and that both builds run them, that no core
+  file includes a ROS header, and that only the ROS headers stay in the package. Open for the
+  binary release: bloom releases a package from its own directory, so `graph_based_slam` needs
+  the core as a package of its own (or a copy) first (`docs/rosdistro-release.md`).
 - **M1c, the product files belong to the Python package.** The wheel installs the product
   scripts and schemas from the ROS package `lidarslam/` (`product-runtime-files.txt`,
   `product-schema-files.txt`) and `scripts/`. Make the Python package the owner of that list,

@@ -456,8 +456,12 @@ and workflow are described in [Distribution and installed CLI](distribution.md#r
 - `git archive` drops submodules, so the upstream tarball bloom imports
   contains no `Thirdparty/` sources. Do not move release-relevant code into
   `Thirdparty/`.
-- `graph_based_slam` vendors small_gicp (MIT) in
-  `ros/graph_based_slam/third_party/small_gicp`, inside the package directory, so
-  the upstream tarball carries it and `SMALL_GICP` loop registration is in
-  the binary package. Its `package.xml` lists the MIT license with that
-  file; there is no `small_gicp` rosdep key to resolve.
+- Since the core-first layout (M1b), `graph_based_slam` builds the ROS-free
+  backend from `core/` (`core/src/graph_based_slam`, `core/include`, and the
+  small_gicp (MIT) copy vendored in `core/third_party/small_gicp`) through
+  `../../core`, outside the package directory. bloom releases each package
+  from its own directory, so before the first bloom release the core needs a
+  `package.xml` of its own (an ament/plain-CMake package that
+  `graph_based_slam` depends on) or a copy inside the package; this is an open
+  item of the release procedure. small_gicp has no rosdep key to resolve; the
+  `package.xml` that ships it lists its MIT license.
