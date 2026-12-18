@@ -71,7 +71,7 @@ API const float* quality_values() { return g_values.data(); }
 #ifdef MAP_QUALITY_WEB_MAIN
 // Native build for web/map_quality_check.js: the same code on the same points, so the WebAssembly
 // report can be compared byte for byte.
-//   g++ -std=c++17 -O2 -DMAP_QUALITY_WEB_MAIN -Igraph_based_slam/include -I<eigen> \
+//   g++ -std=c++17 -O2 -DMAP_QUALITY_WEB_MAIN -Icore/include -I<eigen> \
 //     web/map_quality_web.cpp -o map_quality_native
 //   ./map_quality_native points.f32 DOWNSAMPLE > report.yaml
 #include <fstream>

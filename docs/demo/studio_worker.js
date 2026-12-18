@@ -24,13 +24,27 @@
 //         baseZ, thickness (per square), csv, svg}                   the volume (volume.js)
 //   in:  {tool: 'second', points}                                   keep another map to compare
 //   in:  {tool: 'getSecond'}  out: {points}                          a copy of it (a project saves it)
+//   in:  {tool: 'designOpen', text}                                 read a design's IFC (ifc_read.js) and keep it
+//   out: {elements, types: {IFC type: count}, skipped: {type: count}}
+//   in:  {tool: 'design', revision, same, transform | null, placed, tolerance, reach, title}
+//   out: {T (the saved frame to the design's), inliers, rms, distance (per map point, m; NaN: not part of
+//        the design), summary, csv, designXyz (its triangles, map frame), centres (per element, map frame)}
+//   in:  {tool: 'designSummary', tolerance, title} / {tool: 'designPly', tolerance}  of the last comparison
 //   in:  {tool: 'diff', revision, threshold, transform | null, placed, title}
 //   out: {T, inliers, rms, yaw, counts, removedXyz, addedXyz, objects {removed, added} (map frame),
 //         ply, csv, objectsCsv (saved frame)}                         (map_diff.js)
 //   in:  {tool: 'las', points (as saved; transferred), placed (the saved frame) | null}
 //   out: {bytes (LAS 1.2, each point classed), counts, trees}         (classify.js, poles.js)
 //   in:  {tool: 'poles', revision, placed, title}
-//   out: {items: [{kind, x, y, z (map frame), height, width}], csv (saved frame)}   poles and trees (poles.js)
+//   out: {items: [{kind, x, y, z (map frame), height, width, dbh, dbhArc, lean, leanAzimuth,
+//         crownBase, crownDiameter, crownArea, crownVolume}], csv (saved frame)}
+//                                            poles and trees, and their sizes (poles.js, tree_structure.js)
+//   in:  {tool: 'objects', revision}
+//   out: {of: Int32Array (each map point's piece, or -1), pieces: [{x, y, ground, top (above it), points}]}
+//                                                                 the map's pieces (segments.js)
+//   in:  {tool: 'objectsLearn', revision, labels: [[piece, kind], ...], model | null, placed, title}
+//   out: {kinds: [{kind, chance, named}] (each piece), model, csv}   learnt from the names, or with
+//         the model given when no two kinds are named (boosting.js)
 //   in:  {tool: 'merge', points (this map as saved, map frame; transferred), transform, threshold}
 //   out: {points (merged, map frame), fromSecond}                     the two maps as one (map_diff.js)
 //   or {error} for any.
@@ -41,8 +55,13 @@ import { horizontalSlice, sectionDxf, sectionSvg, thinCells, verticalSection } f
 import { changeObjects, compareMaps, compose, diffCsv, diffPly, mergeMaps, objectsCsv, transformCloud } from './map_diff.js';
 import { measureVolume, thicknessRange, volumeCsv, volumeSvg } from './volume.js';
 import { classifyPoints } from './classify.js';
-import { classTrees, findPoles, polesCsv } from './poles.js';
+import { classTrees, findPoles, growCrowns, polesCsv } from './poles.js';
+import { measureAll } from './tree_structure.js';
+import { FEATURES, piecesCsv, segmentObjects } from './segments.js';
+import { predictBoosting, trainBoosting } from './boosting.js';
 import { encodeLas } from './map_export.js';
+import { readIfc } from './ifc_read.js';
+import { compareDesign, designCsv, designPly, designSummary } from './design_diff.js';
 import { aboutLocalOrigin, unplacePoint } from './georef.js';
 import { contourInterval, contours, contoursDxf, contoursSvg, hillshade, terrainAsc, terrainGrid } from './terrain.js';
 
@@ -151,6 +170,59 @@ function diff(data) {
   };
 }
 
+// The design opened (its elements, ifc_read.js) and the last comparison of the map with it.
+let design = null;
+function designOpen(data) {
+  const r = readIfc(data.text);
+  if (!r.elements.length) throw new Error('no element with a body in this IFC');
+  design = { elements: r.elements, last: null };
+  const types = {};
+  for (const e of r.elements) types[e.type] = (types[e.type] || 0) + 1;
+  return { elements: r.elements.length, types, skipped: r.skipped };
+}
+const placedT = (placed) => (placed ? {
+  R: [Math.cos(placed.yaw), -Math.sin(placed.yaw), 0, Math.sin(placed.yaw), Math.cos(placed.yaw), 0, 0, 0, 1],
+  t: [placed.tx, placed.ty, placed.tz || 0],
+} : null);
+function inverseT(T) {
+  const R = T.R, Rt = [R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]];
+  return { R: Rt, t: [0, 1, 2].map((r) => -(Rt[3 * r] * T.t[0] + Rt[3 * r + 1] * T.t[1] + Rt[3 * r + 2] * T.t[2])) };
+}
+function designCompare(data) {
+  const map = keptMap(data.revision);
+  if (!design) throw new Error('open a design (IFC) first');
+  // In the saved frame (georeferenced or not), then onto the design's.
+  const P = placedT(data.placed);
+  const saved = P ? transformCloud(P, map.points) : map.points;
+  const identity = { R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
+  const r = compareDesign(saved, design.elements, { tolerance: data.tolerance, reach: data.reach, transform: data.same ? identity : data.transform || null });
+  if (!r) throw new Error('too few walls to align the map to the design');
+  design.last = { saved, distance: r.distance, element: r.element };
+  // The design in the map's frame, to draw over it; each element's middle, to look at.
+  const back = inverseT(P ? compose(r.T, P) : r.T);
+  let n = 0;
+  for (const e of design.elements) n += e.triangles.length;
+  const designXyz = new Float32Array(n), centres = [];
+  let o = 0;
+  for (const e of design.elements) {
+    const t = e.triangles;
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let k = 0; k < t.length; k += 3) {
+      const x = t[k], y = t[k + 1], z = t[k + 2];
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+      designXyz[o++] = back.R[0] * x + back.R[1] * y + back.R[2] * z + back.t[0];
+      designXyz[o++] = back.R[3] * x + back.R[4] * y + back.R[5] * z + back.t[1];
+      designXyz[o++] = back.R[6] * x + back.R[7] * y + back.R[8] * z + back.t[2];
+    }
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
+    centres.push([back.R[0] * cx + back.R[1] * cy + back.R[2] * cz + back.t[0], back.R[3] * cx + back.R[4] * cy + back.R[5] * cz + back.t[1],
+      back.R[6] * cx + back.R[7] * cy + back.R[8] * cz + back.t[2], Math.hypot(x1 - x0, y1 - y0, z1 - z0)]);
+  }
+  const distance = r.distance.slice();
+  return { T: r.T, inliers: r.inliers, rms: r.rms, distance, summary: r.summary, centres, designXyz,
+    csv: designCsv(r.summary, { title: data.title, reach: data.reach }) };
+}
+
 function volume(data) {
   const map = keptMap(data.revision);
   const v = measureVolume(map.points, map.points.length / 3, data.polygon, { base: data.base, height: data.height, placed: data.placed });
@@ -180,12 +252,19 @@ function mapFrame(points, placed) {
   return out;
 }
 
-// Poles and trees, found about a local origin (a far opened map) and moved back; the CSV in the
-// saved frame.
+// Poles and trees, found about a local origin (a far opened map) and moved back, with their sizes
+// (each one's points: the stem, and a tree's crown grown about it, the ground and walls left out);
+// the CSV in the saved frame.
 function poles(data) {
   const map = keptMap(data.revision);
   const { points, ox, oy } = aboutLocalOrigin(map.points);
-  const items = findPoles(points).items.map((it) => ({ ...it, x: it.x + ox, y: it.y + oy }));
+  const classified = classifyPoints(points);
+  const found = findPoles(points, { classified, members: true }).items;
+  const sizes = measureAll(points, found, growCrowns(points, classified, found), classified);
+  const items = found.map(({ members, ...it }, k) => {
+    const { stemX, stemY, dbhRms, ...size } = sizes[k];
+    return { ...it, ...size, x: it.x + ox, y: it.y + oy };
+  });
   return { items, csv: polesCsv(items, { T: data.placed, frame: data.placed ? 'saved (georeferenced)' : 'map', title: data.title || '' }) };
 }
 
@@ -242,6 +321,47 @@ function planResult(building, street, ox, oy, data, background) {
   };
 }
 
+// The map's pieces, the trees and poles found first as pieces of their own; kept for learning.
+let objects = null;
+function findObjects(data) {
+  const map = keptMap(data.revision);
+  const { points, ox, oy } = aboutLocalOrigin(map.points);
+  const classified = classifyPoints(points);
+  const items = findPoles(points, { classified, members: true }).items;
+  const crowns = growCrowns(points, classified, items);
+  const { of, pieces } = segmentObjects(points, classified, { owned: items.map((it) => crowns.get(it)) });
+  objects = { revision: data.revision, pieces: pieces.map((p) => ({ ...p, x: p.x + ox, y: p.y + oy })) };
+  return {
+    of,
+    pieces: objects.pieces.map((p) => ({ x: p.x, y: p.y, ground: p.ground, top: p.top, points: p.points.length })),
+  };
+}
+// Each piece's kind: named by hand, or guessed by a model learnt from the names (or the model given,
+// when fewer than two kinds are named).
+function learnObjects(data) {
+  if (!objects || objects.revision !== data.revision) throw new Error('map changed: find the objects again');
+  const { pieces } = objects;
+  const labels = (data.labels || []).filter(([k]) => k >= 0 && k < pieces.length);
+  let model = null;
+  if (new Set(labels.map(([, kind]) => kind)).size >= 2) {
+    model = trainBoosting(labels.map(([k]) => [...pieces[k].features]), labels.map(([, kind]) => kind), { features: FEATURES });
+  } else if (data.model) {
+    model = data.model;
+    if (!Array.isArray(model.features) || model.features.join() !== FEATURES.join()) throw new Error('the model was made for other features');
+  } else {
+    throw new Error('name pieces of two kinds or more first');
+  }
+  const named = new Map(labels);
+  const kinds = pieces.map((p, k) => {
+    if (named.has(k)) return { kind: named.get(k), chance: 1, named: true };
+    const { kind, chance } = predictBoosting(model, p.features);
+    return { kind, chance, named: false };
+  });
+  const csv = piecesCsv(pieces.map((p) => ({ x: p.x, y: p.y, ground: p.ground, top: p.top, points: p.points.length })), kinds,
+    { T: data.placed, frame: data.placed ? 'saved (georeferenced)' : 'map', title: data.title || '' });
+  return { kinds, model, csv };
+}
+
 self.onmessage = async ({ data }) => {
   try {
     if (data.tool === 'plan') {
@@ -266,6 +386,19 @@ self.onmessage = async ({ data }) => {
       if (!secondMap) throw new Error('no map to compare');
       const points = secondMap.slice();
       self.postMessage({ points }, [points.buffer]);
+    } else if (data.tool === 'designOpen') {
+      self.postMessage(designOpen(data));
+    } else if (data.tool === 'design') {
+      const r = designCompare(data);
+      self.postMessage(r, [r.distance.buffer, r.designXyz.buffer]);
+    } else if (data.tool === 'designSummary') {
+      if (!design || !design.last) throw new Error('compare with the design first');
+      const summary = designSummary(design.last.distance, design.last.element, design.elements, data.tolerance);
+      self.postMessage({ summary, csv: designCsv(summary, { title: data.title, reach: data.reach }) });
+    } else if (data.tool === 'designPly') {
+      if (!design || !design.last) throw new Error('compare with the design first');
+      const ply = designPly(design.last.saved, design.last.distance, data.tolerance);
+      self.postMessage({ ply }, [ply.buffer]);
     } else if (data.tool === 'diff') {
       const r = diff(data);
       self.postMessage(r, [r.removedXyz.buffer, r.addedXyz.buffer, r.ply.buffer]);
@@ -280,6 +413,11 @@ self.onmessage = async ({ data }) => {
       self.postMessage({ bytes, counts, trees }, [bytes.buffer]);
     } else if (data.tool === 'poles') {
       self.postMessage(poles(data));
+    } else if (data.tool === 'objects') {
+      const r = findObjects(data);
+      self.postMessage(r, [r.of.buffer]);
+    } else if (data.tool === 'objectsLearn') {
+      self.postMessage(learnObjects(data));
     } else if (data.tool === 'merge') {
       if (!secondMap) throw new Error('open a map to compare');
       const r = mergeMaps(data.points, secondMap, data.transform, { threshold: data.threshold });

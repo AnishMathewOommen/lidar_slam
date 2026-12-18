@@ -2,7 +2,7 @@
 """Write docs/demo/velodyne_calibrations.json: the browser's Velodyne calibrations.
 
 For each model lidarslam.velodyne knows (VLP16, 32C, 32E, VLS128) the calibration YAML of
-lidarslam_core/third_party/velodyne_pointcloud/params with every scalar kept as written (as
+core/third_party/velodyne_pointcloud/params with every scalar kept as written (as
 lidarslam.velodyne.load_calibration reads it: the decoder converts the text as yaml-cpp does),
 as {"scalars": {...}, "lasers": [{...}]}, which web/velodyne_web.cpp velodyne_create takes.
 
@@ -17,9 +17,9 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-PARAMS = ROOT / 'lidarslam_core' / 'third_party' / 'velodyne_pointcloud' / 'params'
+PARAMS = ROOT / 'core' / 'third_party' / 'velodyne_pointcloud' / 'params'
 OUT = ROOT / 'docs' / 'demo' / 'velodyne_calibrations.json'
-# lidarslam_core/python/lidarslam/velodyne.py MODEL_CALIBRATIONS.
+# core/python/lidarslam/velodyne.py MODEL_CALIBRATIONS.
 MODELS = {'VLP16': 'VLP16db.yaml', '32C': 'VeloView-VLP-32C.yaml', '32E': '32db.yaml', 'VLS128': 'VLS128.yaml'}
 
 

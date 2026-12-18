@@ -1,0 +1,39 @@
+# SOTA v7 forest profile G25a (2026-11-30): an opt-in profile for forests, not the global configuration G (which
+# stays rko_lio_global_G22_2026-11-10.yaml). G22's keys plus the observability-gated keypoint voxel at tau 0.10: a
+# scan whose 2.25-voxel keypoints, placed with the initial guess, see local-map normals with
+# lambda_min / lambda_max of sum(n n^T) >= 0.10 takes its keypoints again at the 1.5 voxel.
+# Evidence: bench_report/data/phase1_global/adoption_memo_G25a_2026-11-30.txt. Forest holdout (FoMo's three reserved
+# red drives, preregistered): ATE 0.907 / 0.974 / 0.917 x G22. Long open roads (Odyssey Beltways): +7 to +9 %, in the
+# vertical; frontend wall time +19 to +34 %. Not checked on GrandTour, Koide or Oxford.
+# Needs Thirdparty/rko_lio 917a983 or later (rsasaki0109/rko_lio branch claude/intelligent-meitner-6b5xje; the
+# change is screen_g25/rko_lio_keypoint_observability.patch). An older build ignores the keypoint_observability_* keys
+# and runs G22.
+# Combine with the rig's own keys, as G22.
+/**:
+  ros__parameters:
+    deskew: true
+    voxel_size: 0.25
+    max_range: 100.0
+    min_range: 0.7
+    initialization_phase: true
+    double_downsample: true
+    enable_kidnap_relocalization: false
+    reset_on_registration_failure: false
+    relocalize_after_scan_gap: false
+    max_iterations: 50
+    convergence_criterion: 3.0e-05
+    icp_keypoint_voxel_multiplier: 2.25
+    publisher_queue_depth: 128
+    initialization_max_gyro_rad_s: 0.02
+    max_expected_jerk: 1000.0
+    close_scene_max_median_range: 12.0
+    close_scene_max_correspondence_distance: 0.25
+    close_scene_localizability_boost: 10.0
+    close_scene_localizability_normal_only: true
+    close_scene_min_inlier_fraction: 0.6
+    min_icp_keypoints: 100
+    keypoint_shortfall_voxel_multiplier: 1.0
+    local_map_compact_points: true
+    keypoint_observability_voxel_multiplier: 1.5
+    keypoint_observability_min_ratio: 0.10
+    keypoint_observability_min_normals: 100

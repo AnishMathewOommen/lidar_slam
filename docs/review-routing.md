@@ -93,7 +93,7 @@ python3 scripts/product_draft_review_ledger.py record \
   --outcome BLOCKED \
   --verification-status FAIL \
   --finding BLOCKER operator-ux-gap S3-map-lifecycle \
-    lidarslam/test/test_session_compare.py \
+    ros/lidarslam/test/test_session_compare.py \
     "Recovery choice does not preserve the copy-ready next command."
 ```
 

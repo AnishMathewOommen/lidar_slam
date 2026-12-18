@@ -134,7 +134,7 @@ REF_TUM="${OUTPUT_DIR}/kitti_seq${SEQUENCE}_gt_velo.tum"
 REF_META="${OUTPUT_DIR}/kitti_seq${SEQUENCE}_reference.json"
 LIDAR_TOPIC="/kitti/velodyne/points"
 IMU_TOPIC="/kitti/imu/sample"
-LIDARSLAM_PARAM="${REPO_ROOT}/lidarslam/param/lidarslam_kitti_velodyne.yaml"
+LIDARSLAM_PARAM="${REPO_ROOT}/ros/lidarslam/param/lidarslam_kitti_velodyne.yaml"
 
 PREPARE_ARGS=(
   --dataset "$DATASET"

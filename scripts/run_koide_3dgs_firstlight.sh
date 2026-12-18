@@ -35,7 +35,7 @@ rm -rf "${OUT_DIR}/lidarslam"
 bash scripts/compare_with_glim.sh \
   --bag "${BAG}" --skip-glim \
   --points-topic /livox/points --imu-topic /livox/imu --no-imu \
-  --no-graph-based-slam --param lidarslam/param/lidarslam_mid360_noimu.yaml \
+  --no-graph-based-slam --param ros/lidarslam/param/lidarslam_mid360_noimu.yaml \
   --robot-frame-id livox_frame --base-frame livox_frame --lidar-frame livox_frame \
   --out-dir "${OUT_DIR}"
 test -s "${TUM}" || { echo "ERROR: empty trajectory ${TUM}"; exit 1; }

@@ -1,5 +1,5 @@
 // Sensor presets for an uploaded bag: pick the LiDAR instead of writing the odometry's JSON. Each
-// preset is the RKO-LIO parameters of a file in lidarslam/param/ (web/sensor_presets_check.js keeps
+// preset is the RKO-LIO parameters of a file in ros/lidarslam/param/ (web/sensor_presets_check.js keeps
 // them equal), without the rig-specific extrinsics unless the preset is for that rig. guess() reads
 // the doctor's summary (frame ids, PointCloud2 field names, points per scan) and returns the preset
 // that most likely fits, with the reason.
@@ -12,7 +12,7 @@
 
 const SensorPresets = (() => {
   const IDENTITY = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0];
-  // The spinning-LiDAR settings of lidarslam/param/rko_lio_ntu_viral.yaml (an Ouster OS1-16),
+  // The spinning-LiDAR settings of ros/lidarslam/param/rko_lio_ntu_viral.yaml (an Ouster OS1-16),
   // without that rig's LiDAR-to-IMU extrinsic.
   const SPINNING = {
     deskew: true,
@@ -27,7 +27,7 @@ const SensorPresets = (() => {
   const PRESETS = [
     {
       id: 'livox_mid360',
-      source: 'lidarslam/param/rko_lio_mid360.yaml',
+      source: 'ros/lidarslam/param/rko_lio_mid360.yaml',
       params: {
         extrinsic_imu2base_quat_xyzw_xyz: IDENTITY,
         extrinsic_lidar2base_quat_xyzw_xyz: IDENTITY,
@@ -38,7 +38,7 @@ const SensorPresets = (() => {
     },
     {
       id: 'livox_mid360_outdoor',
-      source: 'lidarslam/param/rko_lio_mid360_handheld_outdoor.yaml',
+      source: 'ros/lidarslam/param/rko_lio_mid360_handheld_outdoor.yaml',
       params: {
         extrinsic_imu2base_quat_xyzw_xyz: IDENTITY,
         extrinsic_lidar2base_quat_xyzw_xyz: IDENTITY,
@@ -61,12 +61,12 @@ const SensorPresets = (() => {
     },
     {
       id: 'ouster',
-      source: 'lidarslam/param/rko_lio_ntu_viral.yaml',
+      source: 'ros/lidarslam/param/rko_lio_ntu_viral.yaml',
       params: { initialization_phase: true, ...SPINNING },
     },
     {
       id: 'ntu_viral',
-      source: 'lidarslam/param/rko_lio_ntu_viral.yaml',
+      source: 'ros/lidarslam/param/rko_lio_ntu_viral.yaml',
       params: {
         extrinsic_imu2base_quat_xyzw_xyz: IDENTITY,
         extrinsic_lidar2base_quat_xyzw_xyz: [0.0, 0.0, 0.0, 1.0, -0.05, 0.0, 0.055],
@@ -78,12 +78,12 @@ const SensorPresets = (() => {
     },
     {
       id: 'velodyne',
-      source: 'lidarslam/param/rko_lio_ntu_viral.yaml',
+      source: 'ros/lidarslam/param/rko_lio_ntu_viral.yaml',
       params: { initialization_phase: true, ...SPINNING },
     },
     {
       id: 'hesai',
-      source: 'lidarslam/param/rko_lio_ntu_viral.yaml',
+      source: 'ros/lidarslam/param/rko_lio_ntu_viral.yaml',
       params: { initialization_phase: true, ...SPINNING },
     },
     {

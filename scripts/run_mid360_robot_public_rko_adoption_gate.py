@@ -41,7 +41,7 @@ DEFAULT_BAG = (
     / 'rosbag2'
 )
 DEFAULT_BASE_RKO_PARAM = REPO_ROOT / 'configs' / 'mid360_robot' / 'rko_lio_mid360_no_deskew.yaml'
-DEFAULT_LIDARSLAM_PARAM = REPO_ROOT / 'lidarslam' / 'param' / 'lidarslam_mid360_rko_graph.yaml'
+DEFAULT_LIDARSLAM_PARAM = REPO_ROOT / 'ros' / 'lidarslam' / 'param' / 'lidarslam_mid360_rko_graph.yaml'
 
 
 def parse_args() -> argparse.Namespace:

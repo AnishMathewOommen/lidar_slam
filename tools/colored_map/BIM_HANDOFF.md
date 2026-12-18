@@ -39,9 +39,9 @@ off so it can be picked up cold.
 ## Files
 
 - `tools/colored_map/bim_export.py` — extraction, topology, QA and IFC writer.
-- `graph_based_slam/test/test_bim_export.py` — **72 tests**, all pure-numpy except
+- `ros/graph_based_slam/test/test_bim_export.py` — **82 tests**, all pure-numpy except
   4 IFC-writer tests (`pytest.importorskip('ifcopenshell')`).
-- Run: `python3 -m pytest graph_based_slam/test/test_bim_export.py -q`
+- Run: `python3 -m pytest ros/graph_based_slam/test/test_bim_export.py -q`
 - Export suite plus the regression-gate tests currently **102 passed**.
 
 ## Pipeline / public API
@@ -51,13 +51,16 @@ maps used here come out roughly z-up.
 
 Pure geometry (numpy only, all unit-tested):
 - `refit_plane(points) -> (normal, d)` — PCA plane.
-- `fit_plane_ransac(points, *, threshold, iterations, min_inliers, orient, up, horiz_dot, vert_dot, seed)`
+- `fit_plane_ransac(points, *, threshold, iterations, min_inliers, orient, up, horiz_dot, vert_dot, upright, seed)`
   → `(normal, d, mask)` | `None`. **`orient='vertical'|'horizontal'`** restricts the
   candidate normal orientation — this is how walls are found without per-point normals.
 - `classify_plane(normal) -> 'horizontal'|'vertical'|'other'` (|n·up| ≥0.85 / ≤0.35).
 - `plane_basis`, `oriented_rectangle`, `box_from_rectangle` — plane frame + rectangle + solid box.
 - `largest_plane_patch(points, normal, cell)` — largest 4-connected patch; kills the
   spurious "horizontal slice through 3-D clutter" planes that raw RANSAC-by-count loves.
+- `patch_fill(points, normal, cell)` — share of the patch's rectangle its points fill; a
+  slice through clutter is one contiguous but sparse patch. `tilt_dots(max_tilt_deg)` turns a
+  tilt limit into `horiz_dot`/`vert_dot`.
 - `voxel_density_filter(points, voxel, min_count)` — drop sparse floaters (SLAM denoise).
 - `_binary_dilate/_binary_erode/_binary_close(grid, iters)` — 2-D morphology.
 - `detect_openings(wall_inliers, normal, *, cell, min_width, min_height, door_min_height, fill_ratio, close_iter)`
@@ -109,6 +112,19 @@ IFC (lazy `ifcopenshell` 0.8.5):
    have open/unfinished walls, so real rooms barely form. Synthetic closed rooms work.
 5. `np.ptp(arr)` — `arr.ptp()` was removed in this numpy.
 6. Colours flow via `colors=`/`rgb=` and are carried through `thin_voxel`/`denoise` thinning.
+7. **Clutter slices pass as walls and slabs** when the orientation limits are loose (20° for
+   walls, 32° for slabs): on CRAS, a furnished office, walls came out as slices through desks,
+   stood upright by regularization into walls metres thick, and desk tops became slabs.
+   `--indoor` therefore sets `--max-tilt 5` (`upright` hypotheses in `fit_plane_ransac`: a
+   level slab through one point, a plumb wall through two points of one 1 m cell) and
+   `--min-fill 0.4` (`patch_fill`), and `regularize_walls` keeps walls over 15° off the grid.
+   See `docs/evidence/bim-check-cras-2026-12-17.md`. Turn both off with `--max-tilt 0
+   --min-fill 0` for a map that is not gravity-aligned.
+8. **A solid centred on its scanned face** puts the scan half a wall inside the element.
+   `place_solids` (CLI `--faces`, on in `--indoor`) gives each plane `solid_offset`,
+   `solid_thickness` and `solid_side`: extruded `min_thickness` away from the room, two faces
+   with an empty gap between them meeting in the middle, or centred when both sides hold
+   points. Only `write_ifc` reads them (`solid_corners`); metrics and topology use the plane.
 
 ## Data + how the real maps were made
 

@@ -3,8 +3,8 @@ set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SOURCE_ROOT=$(cd "${SCRIPT_DIR}/.." && pwd)
-if [[ -f "${SOURCE_ROOT}/lidarslam/package.xml" ]]; then
-  PACKAGE_SHARE="${SOURCE_ROOT}/lidarslam"
+if [[ -f "${SOURCE_ROOT}/ros/lidarslam/package.xml" ]]; then
+  PACKAGE_SHARE="${SOURCE_ROOT}/ros/lidarslam"
   WORK_ROOT="${SOURCE_ROOT}"
   WORKSPACE_SETUP=""
   if [[ -f "${SOURCE_ROOT}/install/setup.bash" ]]; then

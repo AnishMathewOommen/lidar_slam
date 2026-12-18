@@ -27,7 +27,7 @@ sys.dont_write_bytecode = True
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SOURCE_RUNTIME_MANIFEST = (
-    REPO_ROOT / 'lidarslam' / 'product-runtime-files.txt'
+    REPO_ROOT / 'ros' / 'lidarslam' / 'product-runtime-files.txt'
 )
 CLI_CONTRACT = REPO_ROOT / 'docs' / 'contracts' / 'cli-v1.json'
 OPTION_PATTERN = re.compile(

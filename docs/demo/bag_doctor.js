@@ -150,10 +150,16 @@ const BagDoctor = (() => {
     const lidarHz = rate(cloudStamps);
     const imuHz = rate(imuStamps);
     const perScan = Math.round(points / cloudStamps.length);
-    findings.push(finding(lidarHz && lidarHz >= 5 && lidarHz <= 30 ? 'pass' : 'warn', 'lidar_rate',
-      `LiDAR ${lidarHz ? lidarHz.toFixed(1) + ' Hz' : 'rate unknown'}, ${perScan.toLocaleString()} points per scan, frame "${firstCloud.frameId}".`,
-      lidarHz && lidarHz >= 5 && lidarHz <= 30 ? '' : 'RKO-LIO expects about 10 Hz scans; mapping may still work.',
-      { hz: lidarHz, points: perScan, frame: firstCloud.frameId }));
+    // Faster scans whose points count nanoseconds from the header (uint32 offset_time or t) are
+    // joined into 0.1 s ones before the odometry (scan_merge.js, slam_worker.js).
+    const joinable = !!(timeField && ['offset_time', 't'].includes(timeField.name) && timeField.datatype === 6);
+    const joined = lidarHz > 30 && joinable ? Math.round(lidarHz / 10) : 0;
+    const rateOk = lidarHz && lidarHz >= 5 && (lidarHz <= 30 || joined > 1);
+    findings.push(finding(rateOk ? 'pass' : 'warn', 'lidar_rate',
+      `LiDAR ${lidarHz ? lidarHz.toFixed(1) + ' Hz' : 'rate unknown'}, ${perScan.toLocaleString()} points per scan, frame "${firstCloud.frameId}".` +
+      (joined > 1 ? ` Joined ${joined} at a time into 0.1 s scans for the odometry.` : ''),
+      rateOk ? '' : 'RKO-LIO expects about 10 Hz scans; mapping may still work.',
+      { hz: lidarHz, points: perScan, frame: firstCloud.frameId, joined }));
     findings.push(finding(imuHz && imuHz >= 50 ? 'pass' : 'warn', 'imu_rate',
       `IMU ${imuHz ? imuHz.toFixed(0) + ' Hz' : 'rate unknown'}, frame "${firstImu.frameId}".`,
       imuHz && imuHz >= 50 ? '' : 'A slow IMU (< 50 Hz) weakens deskewing and odometry.',
@@ -205,7 +211,7 @@ const BagDoctor = (() => {
     if (firstCloud.frameId !== firstImu.frameId && !extrinsics) {
       findings.push(finding('warn', 'lidar_imu_frames',
         `The LiDAR ("${firstCloud.frameId}") and IMU ("${firstImu.frameId}") frames differ; the odometry assumes they coincide unless you give their extrinsics.`,
-        'Set extrinsic_lidar2base_quat_xyzw_xyz and extrinsic_imu2base_quat_xyzw_xyz under Advanced (as in lidarslam/param/rko_lio_*.yaml).',
+        'Set extrinsic_lidar2base_quat_xyzw_xyz and extrinsic_imu2base_quat_xyzw_xyz under Advanced (as in ros/lidarslam/param/rko_lio_*.yaml).',
         { lidar: firstCloud.frameId, imu: firstImu.frameId }));
     }
     Object.assign(summary, {

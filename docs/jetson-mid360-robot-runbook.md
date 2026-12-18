@@ -95,7 +95,7 @@ bash scripts/run_rko_lio_graph_autoware_dogfood.sh \
   --bag datasets/mid360_public_loops/outdoor_kidnap_raw/rosbag2 \
   --lidar-topic /livox/points \
   --imu-topic /livox/imu \
-  --lidarslam-param lidarslam/param/lidarslam_mid360_rko_graph.yaml \
+  --lidarslam-param ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml \
   --rko-param configs/mid360_robot/rko_lio_mid360_kidnap_tolerant.yaml \
   --base-frame base_link \
   --lidar-frame livox_frame \

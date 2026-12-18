@@ -17,6 +17,9 @@ device, in a worker thread. Nothing is uploaded.
   back to its start. The backend closes the loop there (green marker), the pose
   graph is optimized, and the map and trajectory move to the optimized poses.
 
+To see how scan matching, drift, loop closure and pose-graph optimization interact,
+without a recording, try the [interactive 2D SLAM simulator](slam-simulator.md).
+
 ## Your own rosbag2
 
 Under **Your rosbag2**, choose a ROS 2 bag: its `.zip`, its folder, or its
@@ -40,7 +43,7 @@ VLS-128, told apart by the packets, decoded as `velodyne_pointcloud` does).
 2. **SLAM.** The same odometry and backend as the demo, on the chosen topics.
    Pick the **LiDAR model** (Livox MID-360, Ouster, Velodyne, Hesai, the NTU
    VIRAL rig, or *Other*) instead of writing parameters: each preset is the
-   RKO-LIO settings of a `lidarslam/param/rko_lio_*.yaml` file, and the page
+   RKO-LIO settings of a `ros/lidarslam/param/rko_lio_*.yaml` file, and the page
    preselects it from the bag's frame ids and point fields. For an Ouster bag
    recorded with ouster-ros, the sensor's own calibration (`/ouster/metadata`)
    fills in where the LiDAR and the IMU sit, so nothing needs to be typed. Use fewer points
@@ -49,6 +52,17 @@ VLS-128, told apart by the packets, decoded as `velodyne_pointcloud` does).
    odometry and the loop-closure backend run in two workers at once, and the
    bag is read in 4 MB blocks: the whole 517 MB demo recording (a 1.4 GB
    `.db3`) maps in about 70 s on a 4-core machine.
+   A LiDAR set to scan faster than 30 times a second (a MID-360 at 50 or
+   100 Hz publishes a few thousand points a scan) is joined into 0.1 s scans
+   before the odometry, which is tuned for 10 Hz sweeps and drifts on short
+   ones, when its points count time from their scan's stamp (`offset_time`,
+   the Livox driver's, or `t`, Ouster's): the points' times are moved onto the
+   first scan's stamp (`docs/demo/scan_merge.js`, checked by
+   `node web/scan_merge_check.mjs`). The doctor says so. On `Office1` of the
+   [Elevator-LIO dataset](https://huggingface.co/datasets/xiaofan0100/Elevator-LIO-Dataset)
+   (CC BY 4.0; a MID-360 at 50 Hz, a 94 s walk through an office building's
+   lift lobby), the walk came out 448 m long and the map a smear before;
+   joined, 65 m and the building's walls.
    When the run ends, **What happened while mapping** lists what may have
    gone wrong, in plain words, each marked on the map (click to fly there):
    data gaps, position jumps, stretches where the scans could not tell how far
@@ -393,7 +407,10 @@ and the SVG, DXF, IFC (each an IfcOpeningElement in its wall, filled by an IfcDo
 and report follow; **Undo** takes back the last edit. After each
 edit the storey's rooms, doors and windows are found again in the walls as
 edited (the floors and points found before are reused, so it takes about a
-second), and the SVG, DXF, IFC, rooms CSV and report follow. The edits last
+second), and the SVG, DXF, IFC, rooms CSV and report follow; a click on the
+map in that second is not taken (it would be judged on the plan before the
+edit: a quick second click on a door removed it again, taking the next one
+along). The edits last
 until the map changes (a new plan is made then); a project (and the work kept
 in the browser) keeps them, in the map's frame, and the plan made after
 opening it has them again. `node web/floors_check.mjs`
@@ -542,7 +559,8 @@ in a fresh page.
 
 **Poles and trees** (in **Measure**) lists the lamp and utility poles, sign
 posts and trees standing in the map, tallest first, each with where it stands
-(the ground at its foot), how tall it is and how thick its stem (to 0.1 m).
+(the ground at its foot), how tall it is and how thick its stem (to 0.1 m),
+and its sizes (below).
 Stems are found in the band 0.5–2 m above the ground (walls of the site plan
 left out): a patch of points at most 0.7 m across, seen through most of the
 band, with almost nothing else around it. The height follows the points up
@@ -556,6 +574,91 @@ low branches, can be missed; posts closer than 1 m count as one; the kind is a
 guess from the shape. The logic is in `docs/demo/poles.js`, checked by
 `node web/poles_check.mjs` on a made-up street (a pole, a lamp post with an
 arm, a tree; a wall, a car, a person, a hedge and a fence that are not).
+
+Each one also gets its sizes, as a forester would take them (in the list and
+the CSV):
+
+- **Diameter at breast height (DBH).** A circle is fitted to the stem's points
+  0.2 m thick at 1.3 m above the ground: first the circle through three points
+  that most points lie near (so a twig or a sign beside the stem does not pull
+  it), then a least-squares fit to those points with the stragglers left out.
+  A map from a road holds only the near side of most trunks, so the diameter
+  is given wherever the points reach at least a quarter of the way round, and
+  the CSV says how far round they reached (`dbh_arc_deg`).
+- **Lean.** The same circle every 0.25 m from 0.5 m to 2.5 m, each looked for
+  close to the one below and about as thick; a line through their centres
+  gives the lean and the way it leans (`lean_toward_deg`, from east or +x
+  towards north). It is left out when there are fewer than four circles or
+  they do not lie on a line (a trunk and a post beside it).
+- **Height**: the highest of its points above the ground at its foot.
+- **Crown** (trees): the tree's points (grown about the stem as for the LAS
+  classes) from the lowest 0.5 m layer above 1 m that reaches 1 m beyond the
+  stem (`crown_base`); seen from above, the outline's area and its width (the
+  mean of its widths along its two main axes, shown in the list), and the
+  volume from adding each layer's outline.
+
+On made-up trees (`node web/tree_structure_check.mjs`) a trunk 36 cm across
+leaning 4°, seen from one side only, measures 36.0 cm and 4.0° the right way; a
+50 cm trunk under an egg-shaped crown 6 m wide and 94 m³ measures 50.0 cm, a
+crown 6.0 m wide and 98.5 m³; a 20 cm pole 20.0 cm; a trunk seen over 60° gets
+no diameter. On the demo map (the MID-360 clip from a car), 13 of the 114 found
+get a diameter, 5 a lean (1.8–3.2°) and 72 a crown: the sensor seldom sees a
+trunk a quarter of the way round from the road. There is no tape-measured
+truth for these trees, so these numbers are not checked against one. Trees
+whose crowns touch share them (all the crowns grow at once, so a shared crown
+is split about halfway between the stems), and a crown seen from one side is
+cut short there. The logic is in
+`docs/demo/tree_structure.js`; it takes about a second for 1.5 million points.
+
+## Objects by kind
+
+**Objects by kind** (in **Measure**) tells the map's objects apart: cars,
+trees, poles, people, bushes, signs, fences, parts of buildings, or anything
+else. Nothing is built in: you name a few of each kind and the page learns
+from them.
+
+1. **Find objects** cuts the map into pieces. Ground, walls and noise (as for
+   the LAS classes) are left out. The trees and poles found as in **Poles and
+   trees** each become one piece, so trees whose crowns touch, or a tree over
+   a parked car, are not one piece. The other points are joined into pieces
+   by touching 0.3 m cubes. The map shows each piece in grey.
+2. Pick a kind, press **Name by clicking**, and click objects of that kind on
+   the map. Clicking one again takes its name off. Name at least two kinds,
+   a few of each.
+3. **Learn and name the rest** trains a model on the named pieces and lets it
+   name the rest. The model is gradient-boosted decision trees: each round
+   adds, for each kind, a shallow tree fitted to how far the current guesses
+   are from the names, as XGBoost and LightGBM do. It reads 20 numbers about
+   each piece: its height above the ground, its length and width along its
+   own axis, whether its points lie along a line, on a plane or all round,
+   whether that line stands up, how its points are spread up its height, and
+   how full its box is.
+
+Named pieces show in their kind's colour. Guessed ones are fainter, the more
+so the less sure the model is. A wrong one can be named by hand and the model
+learnt again. **CSV** saves every piece: where it stands (in the saved frame
+when the map is georeferenced), its top, its points, its kind, whether that was
+named by hand, and the model's chance. **Save model** saves the model as JSON;
+**Open model** uses a saved model on another map, without naming anything
+there.
+
+On a made-up street (`node web/segments_check.mjs`) of 144 things of six kinds,
+of many sizes, turned every way, some seen from one side only, each thing is
+one piece. A model learnt from half of them names 70 of the other 71 right;
+one pole is taken for a sign. On a real map, how well it does depends on how
+many objects are named and how alike the kinds are. Objects that touch
+something not found as a tree or pole (a car under a hedge, people in a
+crowd) come out as one piece, and so do large stretches of vegetation. There
+is no labelled real map here to measure this against. The logic is in
+`docs/demo/segments.js` and `docs/demo/boosting.js`, both pure JavaScript and
+BSD-2-Clause.
+
+A project file (and the work kept in the browser) holds the names, each by
+where its object stands, and a model opened. When the project is opened again,
+the objects are found again, each name goes back on the object standing within
+0.5 m of where it was, and the rest are named again by the model learnt from
+them. If the map was edited, an object may have been cut differently, so a few
+names may not come back; the note says how many did.
 
 ## Ground and contours
 
@@ -624,6 +727,66 @@ when the map is georeferenced, thinned by the Save tab's voxel filter; open the
 file to go on working on the merged map. Checked in
 `node web/map_diff_check.mjs` (the container comes in, a map merged with itself
 adds nothing).
+
+## Against the design
+
+**Compare**, under **Against the design (IFC)**, opens the building's design as
+IFC (IFC2X3 or IFC4, as most BIM tools write it) and measures the map against it:
+
+1. **Reading the design** (`docs/demo/ifc_read.js`, in the studio worker): each
+   building element's body (walls, slabs, columns, doors, windows, coverings,
+   stairs, railings, ...: anything with a body but openings, spaces and the
+   site, building and storeys) as triangles in metres, its placements followed
+   down from the site. It reads extruded profiles (rectangles, circles,
+   polylines and composite curves of line segments, with voids), faceted breps
+   (faces with holes), triangulated and polygonal face sets, face-based surface
+   models and mapped items. A difference with a half space (a wall cut under a
+   roof) cuts the element by its plane, only within the bound of a bounded one;
+   any other boolean is drawn as its first operand. Geometry it does not read is
+   counted by type and left out.
+2. **Alignment**, unless **Already in the design's frame** is on (the map in its
+   saved frame taken as the design's). Inside a building the squares occupied
+   seen from above are its whole footprint, at any heading, so the map-to-map
+   search above does not hold there; the walls do. In each cloud (the map, and
+   points every 0.1 m over the design's surfaces) the 0.1 m columns spanning at
+   least 0.8 m of height are its walls; their main direction (the turn, within
+   90°, at which their projections on two square axes are sharpest) leaves four
+   headings; for each, the walls' projections on the design's axes, and the
+   heights of all the points, give the offsets; the candidates whose walls
+   overlap the design's best are refined by ICP, and the one most points agree
+   with is refined on the full map.
+3. **Distances**: each point's distance to the nearest surface of the design
+   (unsigned), through a 0.5 m grid of the triangles. A point farther than
+   0.5 m from every surface is not part of the design (furniture, people,
+   what stands outside) and grey; the rest is green within the tolerance
+   (5 cm), yellow to red up to three times it.
+
+The note gives the share of the map near the design, the share of that within
+the tolerance, the median and 90th percentile distance, and the alignment. The
+elements farthest from the design (the median distance of the points nearest
+each) are listed; a click flies the view to one. **Show the design** draws it
+faintly over the map. A new tolerance recolours and recounts without measuring
+again. **CSV** saves the totals and a row per element (GUID, type, name,
+storey, points, median and 90th percentile in cm, share within the tolerance),
+the farthest first; **Coloured PLY** the map in its saved frame with the
+colours and each point's distance. The report gets a section with the totals
+and the ten farthest elements.
+
+Checked against the ISPRS benchmark's buildings (the data is not in the
+repository: research use only): the reader's elements match ifcopenshell's
+(every element of TUB1, TUB2, UVigo and UoM, 69 to 202 of them; bounding boxes
+to the millimetre, surface areas to 1 % but for a cut wall's open cut). Each
+benchmark point cloud thinned to about a million points, turned by 0°, 93°,
+200° and 315° and moved by 13 m, was aligned back to within 0.05° and 3 cm
+every time (TUB1, TUB2 and UoM; about 5 to 8 s in Node). Aligned so, 82 %
+(TUB1), 69 % (TUB2) and 75 % (UoM) of the points near the design are within
+5 cm of it, medians 2.2, 3.4 and 2.3 cm (78 %, 68 % and 73 % in the clouds'
+own frames, which the designs share). The page does TUB2's
+1.1 million points in 11 s. `node web/design_check.mjs` checks the STEP reading,
+this demo's own IFC and a hand-written one in millimetres (a mapped item, a
+brep with a hole, a face set, both kinds of cut) at their place and size, and,
+on a made-up L-shaped building with a wall 3 cm off and a cupboard, the
+distances, the off wall first and the alignment back from 128°.
 
 ## Opening a saved map
 
@@ -714,7 +877,7 @@ the technical text (topic, field and type names) is under *Technical details*.
   made every 1.5 m of travel, each new submap runs the loop search, and the
   graph is optimized when a loop edge is added. The parameters
   (`backend_params.json`) are those of the MID-360 profile
-  `lidarslam/param/lidarslam_mid360_rko_graph.yaml`, plus place recognition.
+  `ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml`, plus place recognition.
 - Place recognition (on by default, a switch in the loop search settings):
   besides the submaps within the search radius of where the odometry puts the
   new one, ScanContext looks up every earlier submap by its descriptor and

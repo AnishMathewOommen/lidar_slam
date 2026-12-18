@@ -50,8 +50,8 @@ Pass frames explicitly when running a robot bag:
 
 ```bash
 ros2 launch lidarslam rko_lio_slam.launch.py \
-  main_param_dir:=lidarslam/param/lidarslam_mid360_rko_graph.yaml \
-  rko_param_file:=lidarslam/param/rko_lio_mid360.yaml \
+  main_param_dir:=ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml \
+  rko_param_file:=ros/lidarslam/param/rko_lio_mid360.yaml \
   bag_path:=/path/to/rosbag2 \
   lidar_topic:=/livox/lidar \
   imu_topic:=/livox/imu \

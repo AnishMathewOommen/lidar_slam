@@ -48,7 +48,7 @@ Options:
                                 Run count for the determinism gate (default: 3)
   --offline-determinism-params <yaml>
                                 Parameter file for the determinism gate
-                                (default: lidarslam/param/lidarslam_mid360_rko_graph.yaml)
+                                (default: ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml)
   --offline-determinism-reference-tum <tum>
                                 Optional reference trajectory; adds per-run APE
                                 to the determinism report (report only)
@@ -97,7 +97,7 @@ Options:
                                 Run count for the frontend gate (default: 3)
   --frontend-determinism-params <yaml>
                                 Parameter file for the frontend gate
-                                (default: lidarslam/param/lidarslam.yaml)
+                                (default: ros/lidarslam/param/lidarslam.yaml)
   --frontend-determinism-max-clouds <n>
                                 Cap processed clouds (0 = whole bag)
   --frontend-determinism-reference-tum <tum>

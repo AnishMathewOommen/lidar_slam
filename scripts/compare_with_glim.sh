@@ -1103,7 +1103,7 @@ fi
 
 if [[ -z "${PARAM_FILE}" && "${NO_IMU}" != "true" ]]; then
   if is_ntu_viral_tnp01_bag "${BAG_PATH}"; then
-    tuned_param="${REPO_ROOT}/lidarslam/param/lidarslam_ouster_aggressive_noimu.yaml"
+    tuned_param="${REPO_ROOT}/ros/lidarslam/param/lidarslam_ouster_aggressive_noimu.yaml"
     if [[ -f "${tuned_param}" ]]; then
       PARAM_FILE="${tuned_param}"
       LIDARSLAM_FORCE_NO_IMU="true"
@@ -1120,7 +1120,7 @@ if [[ -z "${PARAM_FILE}" && "${NO_IMU}" != "true" ]]; then
       echo "note: forcing lidarslam no-IMU + no-graph, and GLIM lidar-imu threads=1 via ${GLIM_DOCKER_IMAGE}"
     fi
   elif [[ "${BAG_PATH}" == *"/glim_mid360/"* || "${BAG_PATH}" == *"rosbag2_2024_04_16-14_17_01"* ]]; then
-    tuned_param="${REPO_ROOT}/lidarslam/param/lidarslam_mid360_noimu.yaml"
+    tuned_param="${REPO_ROOT}/ros/lidarslam/param/lidarslam_mid360_noimu.yaml"
     if [[ -f "${tuned_param}" ]]; then
       PARAM_FILE="${tuned_param}"
       USE_GRAPH_BASED_SLAM="false"
@@ -1128,7 +1128,7 @@ if [[ -z "${PARAM_FILE}" && "${NO_IMU}" != "true" ]]; then
       echo "note: disabling graph_based_slam for MID360 sample"
     fi
   elif [[ "${POINTS_TOPIC}" == *"livox"* ]]; then
-    tuned_param="${REPO_ROOT}/lidarslam/param/lidarslam_solid_state_imu_tight.yaml"
+    tuned_param="${REPO_ROOT}/ros/lidarslam/param/lidarslam_solid_state_imu_tight.yaml"
     if [[ -f "${tuned_param}" ]]; then
       PARAM_FILE="${tuned_param}"
       echo "note: using tuned Livox IMU params: ${PARAM_FILE}"

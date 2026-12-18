@@ -64,7 +64,7 @@ assert.deepEqual(items.map((it) => it.kind), ['tree', 'pole', 'pole'], 'tallest 
 // The CSV, in the map frame and moved into a saved frame (turned 90°, moved, raised).
 const csv = polesCsv(items, { title: 'test' }).trim().split('\n');
 assert.equal(csv[0], '# test');
-assert.equal(csv[2], 'id,kind,x,y,ground_z,height,stem_width');
+assert.ok(csv[2].startsWith('id,kind,x,y,ground_z,height,stem_width,dbh_cm,'), csv[2]);
 assert.equal(csv.length, 3 + items.length);
 const row = csv.find((l) => l.split(',')[1] === 'pole' && Math.abs(Number(l.split(',')[2]) + 10) < 0.5).split(',').map(Number);
 assert.ok(Math.abs(row[5] - 8) < 0.2);

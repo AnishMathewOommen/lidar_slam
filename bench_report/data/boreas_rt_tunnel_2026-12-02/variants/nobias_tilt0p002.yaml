@@ -1,0 +1,6 @@
+# development diagnostic (plan.txt): G22t without gyro bias tracking, tilt limit 0.002 deg per scan
+/**:
+  ros__parameters:
+    gyro_bias_time_constant_sec: 0.0
+    gyro_bias_start_sec: 0.0
+    max_tilt_correction_deg: 0.002

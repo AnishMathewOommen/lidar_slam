@@ -100,7 +100,7 @@ done
 # product scripts therefore take effect only after a rebuild; say so instead
 # of silently running the older installed copy.
 if [[ "${SOURCE_LAYOUT}" == true && "${CLI_PATH}" != "${SCRIPT_DIR}/lidarslam_cli.py" ]]; then
-  RUNTIME_MANIFEST="${REPO_ROOT}/lidarslam/product-runtime-files.txt"
+  RUNTIME_MANIFEST="${REPO_ROOT}/ros/lidarslam/product-runtime-files.txt"
   INSTALLED_SCRIPTS=$(dirname "${CLI_PATH}")
   STALE_SCRIPTS=()
   if [[ -f "${RUNTIME_MANIFEST}" ]]; then

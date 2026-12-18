@@ -9,7 +9,7 @@ set -euo pipefail
 # Usage:
 #   bash scripts/run_offline_determinism_check.sh \
 #     --bag output/backend_replay_x/backend_input \
-#     [--params lidarslam/param/lidarslam_mid360_rko_graph.yaml] \
+#     [--params ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml] \
 #     [--setup /path/to/workspace/install/setup.bash] \
 #     [--runs 3] [--output-dir output/offline_determinism_<timestamp>] \
 #     [--ros-domain-base 140] [--resume] \
@@ -41,7 +41,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 BAG=""
-PARAMS="${REPO_ROOT}/lidarslam/param/lidarslam_mid360_rko_graph.yaml"
+PARAMS="${REPO_ROOT}/ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml"
 SETUP_FILE="${REPO_ROOT}/../install/setup.bash"
 if [[ ! -f "${SETUP_FILE}" ]]; then
   SETUP_FILE="${REPO_ROOT}/install/setup.bash"

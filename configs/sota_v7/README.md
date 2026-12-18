@@ -7,6 +7,13 @@ acceleration unit), as the headers say.
   `bench_report/data/memory/compact_2026-11-10/decision_rule_M1.txt`): the G12 keys plus `local_map_compact_points`
   (the local map's points as 32-bit offsets from their voxel's corner, 22-37 % less peak memory). It needs
   `Thirdparty/rko_lio` a232df3 or later.
+- `rko_lio_forest_G25a_2026-11-30.yaml`: an opt-in profile for forests, not G (2026-11-30,
+  `bench_report/data/phase1_global/adoption_memo_G25a_2026-11-30.txt`): G22 plus the observability-gated keypoint
+  voxel at tau 0.10. On FoMo's three reserved forest drives (preregistered holdout) its ATE is 0.907 / 0.974 / 0.917
+  x G22; on long open roads (Odyssey Beltways) it is 7-9 % worse, in the vertical, and the frontend takes 19-34 %
+  longer. It needs `Thirdparty/rko_lio` 917a983 or later (the change of
+  `bench_report/data/phase1_global/screen_g25/rko_lio_keypoint_observability.patch`); an older build ignores the keys
+  and runs G22.
 - `rko_lio_global_G12_2026-10-26.yaml`: the Phase 1 global configuration G12 (`bench_report/REPORT.md` chapter 31.3),
   G until 2026-11-10.
 - `rig_tactical_gyro_2026-11-09.yaml`: a per-rig input of G since G21 (chapter 60.9,

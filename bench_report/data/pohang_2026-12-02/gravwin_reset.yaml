@@ -1,0 +1,6 @@
+# gravwin.yaml plus: start a new local map at the current pose when the registration fails (rko_lio
+# reset_on_registration_failure), so the odometry goes on after a LiDAR-blind stretch (plan.txt)
+/**:
+  ros__parameters:
+    gravity_window_alignment: true
+    reset_on_registration_failure: true

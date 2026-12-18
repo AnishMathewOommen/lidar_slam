@@ -61,56 +61,56 @@
     "provider_after": "ndt_omp",
     "patch": {
       "path": "packaging/ndt_omp/lidarslam-canonical-ndt-transition.patch",
-      "sha256": "acc8caa8f03464b307712032ce80a84e907d2b0ef1f88a6b6fb30436caafb3df",
+      "sha256": "0858287261f2511969be0880c9f7470d5c2e7f05a7cdeaab2c49e51ab907a49f",
       "paths": [
-        "graph_based_slam/CMakeLists.txt",
-        "graph_based_slam/package.xml",
-        "graph_based_slam/test/test_backend_core.cpp",
-        "graph_based_slam/test/test_backend_registration_preflight.cpp",
-        "lidarslam_default_plugins/CMakeLists.txt",
-        "lidarslam_default_plugins/include/lidarslam_default_plugins/ndt_omp_registration_impl.ipp",
-        "lidarslam_default_plugins/package.xml",
-        "lidarslam_default_plugins/test/test_ndt_omp_registration.cpp",
-        "scanmatcher/CMakeLists.txt",
-        "scanmatcher/package.xml"
+        "ros/graph_based_slam/CMakeLists.txt",
+        "ros/graph_based_slam/package.xml",
+        "ros/graph_based_slam/test/test_backend_core.cpp",
+        "ros/graph_based_slam/test/test_backend_registration_preflight.cpp",
+        "ros/lidarslam_default_plugins/CMakeLists.txt",
+        "ros/lidarslam_default_plugins/include/lidarslam_default_plugins/ndt_omp_registration_impl.ipp",
+        "ros/lidarslam_default_plugins/package.xml",
+        "ros/lidarslam_default_plugins/test/test_ndt_omp_registration.cpp",
+        "ros/scanmatcher/CMakeLists.txt",
+        "ros/scanmatcher/package.xml"
       ],
       "additions": 23,
       "deletions": 23
     },
     "consumer_replacements": [
       {
-        "path": "graph_based_slam/CMakeLists.txt",
+        "path": "ros/graph_based_slam/CMakeLists.txt",
         "before_count": 7,
         "after_count": 0
       },
       {
-        "path": "graph_based_slam/package.xml",
+        "path": "ros/graph_based_slam/package.xml",
         "before_count": 1,
         "after_count": 0
       },
       {
-        "path": "lidarslam_default_plugins/CMakeLists.txt",
+        "path": "ros/lidarslam_default_plugins/CMakeLists.txt",
         "before_count": 5,
         "after_count": 0
       },
       {
-        "path": "lidarslam_default_plugins/package.xml",
+        "path": "ros/lidarslam_default_plugins/package.xml",
         "before_count": 1,
         "after_count": 0
       },
       {
-        "path": "scanmatcher/CMakeLists.txt",
+        "path": "ros/scanmatcher/CMakeLists.txt",
         "before_count": 2,
         "after_count": 0
       },
       {
-        "path": "scanmatcher/package.xml",
+        "path": "ros/scanmatcher/package.xml",
         "before_count": 1,
         "after_count": 0
       }
     ],
     "spelling_correction": {
-      "path": "lidarslam_default_plugins/include/lidarslam_default_plugins/ndt_omp_registration_impl.ipp",
+      "path": "ros/lidarslam_default_plugins/include/lidarslam_default_plugins/ndt_omp_registration_impl.ipp",
       "before": "setOulierRatio",
       "after": "setOutlierRatio"
     }

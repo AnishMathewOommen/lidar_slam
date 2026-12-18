@@ -1,0 +1,7 @@
+# gravwin_reset_relevel.yaml plus dead_reckon_dropped_scans (rko_lio beac6a8)
+/**:
+  ros__parameters:
+    gravity_window_alignment: true
+    reset_on_registration_failure: true
+    relevel_on_reset: true
+    dead_reckon_dropped_scans: true

@@ -381,12 +381,12 @@ check every branch.
 
 ### Live scanmatcher frontend
 
-[`ScanMatcherComponent`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/scanmatcher/include/scanmatcher/scanmatcher_component.h)
+[`ScanMatcherComponent`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/scanmatcher/include/scanmatcher/scanmatcher_component.h)
 stores a single
 `boost::shared_ptr<pcl::Registration<pcl::PointXYZI, pcl::PointXYZI>>` in
 `registration_`. The constructor reads flat ROS parameters and constructs the
 object in
-[`scanmatcher_component.cpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/scanmatcher/src/scanmatcher_component.cpp#L121-L496):
+[`scanmatcher_component.cpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/scanmatcher/src/scanmatcher_component.cpp#L121-L496):
 
 | `registration_method` | Concrete object and current construction | Parameters actually used |
 | --- | --- | --- |
@@ -405,25 +405,25 @@ The registration object is used by these live call sites:
 
 1. `initializeMap()` sets the first transformed, map-voxelized cloud as the
    target at
-   [`scanmatcher_component.cpp:858`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/scanmatcher/src/scanmatcher_component.cpp#L858).
+   [`scanmatcher_component.cpp:858`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/scanmatcher/src/scanmatcher_component.cpp#L858).
 2. After an asynchronous map update, the target is refreshed at
-   [`:905-916`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/scanmatcher/src/scanmatcher_component.cpp#L905). NDT gets
+   [`:905-916`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/scanmatcher/src/scanmatcher_component.cpp#L905). NDT gets
    the full targeted cloud; every other method gets a second
    `vg_size_for_input` voxel-filtered target. This is a semantic difference,
    not just an optimization.
 3. Each accepted input scan is voxel-filtered with `vg_size_for_input`, set as
    the source at
-   [`:928-938`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/scanmatcher/src/scanmatcher_component.cpp#L928), and
-   aligned at [`:1063`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/scanmatcher/src/scanmatcher_component.cpp#L1063)
+   [`:928-938`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/scanmatcher/src/scanmatcher_component.cpp#L928), and
+   aligned at [`:1063`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/scanmatcher/src/scanmatcher_component.cpp#L1063)
    with the IMU/constant-velocity/odometry-derived initial transform.
 4. `getFinalTransformation()`, `hasConverged()`, and `getFitnessScore()` feed
    pose acceptance and map-update policy at
-   [`:1103-1174`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/scanmatcher/src/scanmatcher_component.cpp#L1103).
+   [`:1103-1174`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/scanmatcher/src/scanmatcher_component.cpp#L1103).
 5. Recovery target refresh repeats the NDT-versus-other target branch at
-   [`:1439-1450`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/scanmatcher/src/scanmatcher_component.cpp#L1439).
+   [`:1439-1450`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/scanmatcher/src/scanmatcher_component.cpp#L1439).
 
 The remaining NDT-only behavior is at
-[`scanmatcher_component.cpp:1010-1099`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/scanmatcher/src/scanmatcher_component.cpp#L1010):
+[`scanmatcher_component.cpp:1010-1099`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/scanmatcher/src/scanmatcher_component.cpp#L1010):
 
 - `imu_ndt_prior_enable` asks the concrete NDT object to receive an IMU-derived
   rotation prior (`setRotationPrior`) and clears it after alignment;
@@ -455,13 +455,13 @@ only by the legacy adapter and is not used in the new public API.
 
 The graph component reads `registration_method`, `ndt_resolution`, and
 `ndt_num_threads` at
-[`graph_based_slam_component.cpp:69-81`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/graph_based_slam/src/graph_based_slam_component.cpp#L69).
+[`graph_based_slam_component.cpp:69-81`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/graph_based_slam/src/graph_based_slam_component.cpp#L69).
 For `NDT`, startup now builds the canonical `backend_loop` request and resolves
 the same-translation-unit host adapter through
-[`backend_registration_preflight.hpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/graph_based_slam/include/graph_based_slam/backend_registration_preflight.hpp).
+[`backend_registration_preflight.hpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/core/include/graph_based_slam/backend_registration_preflight.hpp).
 The only remaining PCL factory is the explicitly named
 `makeLegacyGicpRegistration()` compatibility bridge in
-[`registration_factory.hpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/graph_based_slam/include/graph_based_slam/registration_factory.hpp):
+[`registration_factory.hpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/core/include/graph_based_slam/registration_factory.hpp):
 
 | Method | Current construction/settings |
 | --- | --- |
@@ -478,10 +478,10 @@ remain a separate role profile even when both roles use the same plugin class.
 
 `BackendCore::searchLoopForSubmap()` is intentionally already close to the
 desired injection boundary. Its current PCL contract is visible in
-[`backend_core.hpp:441-446`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/graph_based_slam/include/graph_based_slam/backend_core.hpp#L441)
+[`backend_core.hpp:441-446`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/core/include/graph_based_slam/backend_core.hpp#L441)
 the caller supplies the registration object, voxel grid, raw cloud provider,
 and 3D-BBS verifier. Within
-[`backend_core.hpp:526-826`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/graph_based_slam/include/graph_based_slam/backend_core.hpp#L526),
+[`backend_core.hpp:526-826`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/core/include/graph_based_slam/backend_core.hpp#L526),
 the core:
 
 - builds filtered source and target aggregates;
@@ -495,7 +495,7 @@ the core:
 - creates a loop proposal only after core gates pass.
 
 The live call site at
-[`graph_based_slam_component.cpp:1697-1704`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/graph_based_slam/src/graph_based_slam_component.cpp#L1697)
+[`graph_based_slam_component.cpp:1697-1704`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/graph_based_slam/src/graph_based_slam_component.cpp#L1697)
 passes the injected registration into this function. Registration is never
 constructed by `BackendCore`.
 
@@ -683,7 +683,7 @@ The candidate-2 event-driven query stride was measured with an explicit
 `loop_search_query_stride:=5` override on the pinned MID-360 backend-input bag,
 using `ndt_num_threads=0`, an unset OpenMP environment, Jazzy, and a dedicated
 ROS domain. The setting is now present only in
-`lidarslam/param/lidarslam_mid360_rko_graph.yaml`, whose scope is a MID-360
+`ros/lidarslam/param/lidarslam_mid360_rko_graph.yaml`, whose scope is a MID-360
 development profile; it is not a generic dataset-independent default.
 
 Receipt: `/tmp/lidarslam-m4b-mid360-stride5.JN9qW8` (execution identity
@@ -812,12 +812,12 @@ GICP legacy branch constructs a PCL object and wraps it in
 
 | Path | Registration ownership and call site | Phase 1 decision |
 | --- | --- | --- |
-| `scan_matcher_offline_runner` | Creates the real `ScanMatcherComponent` and feeds it one bag message at a time through intra-process ROS pub/sub. It has no separate registration construction. `async_map_update=false` and fixed thread count are required for the deterministic contract; see [`scan_matcher_offline_runner.cpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/scanmatcher/src/scan_matcher_offline_runner.cpp). | The runner shell resolves and loads the same plugin as live scanmatcher, then injects it into the component/core. It must not silently let the component load a different plugin. |
+| `scan_matcher_offline_runner` | Creates the real `ScanMatcherComponent` and feeds it one bag message at a time through intra-process ROS pub/sub. It has no separate registration construction. `async_map_update=false` and fixed thread count are required for the deterministic contract; see [`scan_matcher_offline_runner.cpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/scanmatcher/src/scan_matcher_offline_runner.cpp). | The runner shell resolves and loads the same plugin as live scanmatcher, then injects it into the component/core. It must not silently let the component load a different plugin. |
 | `graph_slam_offline_runner` | **M3b boundary:** reads `registration_method`, `ndt_resolution`, and `ndt_num_threads` at the existing parameter call sites. NDT resolves the canonical `backend_loop` host session before bag processing and injects only the typed plugin; GICP remains an explicit shell-owned legacy PCL bridge. | Implemented: machine-readable `registration_plugin_receipt.yaml` records class, API/license, capabilities, sorted typed parameters, role, and provenance. Full real-bag R4 replay remains a separate pending gate. |
-| `small_gicp_odom_node` | A separate stateful scan-to-incremental-voxel-map node directly constructs `small_gicp::Registration<ICPFactor,...>` or `Registration<GICPFactor,...>` at [`small_gicp_odom_node.cpp:126-140`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/scanmatcher/src/small_gicp_odom_node.cpp#L126). Its `use_gicp=false` means ICP, not the legacy `registration_method`. | Keep as a separate frontend/odometry implementation in Phase 1. A future `FrontendPlugin` may wrap it; do not claim that it implements this scan-to-map `RegistrationPlugin`. |
-| `map_ndt_residual_report` | Analysis-only executable constructs `pclomp::NormalDistributionsTransform<PointXYZ, PointXYZ>` at [`map_ndt_residual_report_main.cpp:295-345`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/graph_based_slam/src/map_ndt_residual_report_main.cpp#L295). It fixes one thread and `DIRECT7`, takes CLI resolution/source voxel/max-correspondence/max-iterations, and uses NDT for residual reporting and optional pose regularization. | It is not a live estimator or loop verifier. Keep its analysis semantics in Phase 1; a generic replay/diagnostic adapter can be considered after the registration contract is stable. |
+| `small_gicp_odom_node` | A separate stateful scan-to-incremental-voxel-map node directly constructs `small_gicp::Registration<ICPFactor,...>` or `Registration<GICPFactor,...>` at [`small_gicp_odom_node.cpp:126-140`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/scanmatcher/src/small_gicp_odom_node.cpp#L126). Its `use_gicp=false` means ICP, not the legacy `registration_method`. | Keep as a separate frontend/odometry implementation in Phase 1. A future `FrontendPlugin` may wrap it; do not claim that it implements this scan-to-map `RegistrationPlugin`. |
+| `map_ndt_residual_report` | Analysis-only executable constructs `pclomp::NormalDistributionsTransform<PointXYZ, PointXYZ>` at [`map_ndt_residual_report_main.cpp:295-345`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/graph_based_slam/src/map_ndt_residual_report_main.cpp#L295). It fixes one thread and `DIRECT7`, takes CLI resolution/source voxel/max-correspondence/max-iterations, and uses NDT for residual reporting and optional pose regularization. | It is not a live estimator or loop verifier. Keep its analysis semantics in Phase 1; a generic replay/diagnostic adapter can be considered after the registration contract is stable. |
 | `ndt_localization_target` | Builds tangent-sampled target geometry only; despite its name it does not construct or run a registration object. | Out of this API's scope. |
-| tests | [`test_registration_determinism.cpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/graph_based_slam/test/test_registration_determinism.cpp) constructs NDT directly; [`test_backend_core.cpp:385-405`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/graph_based_slam/test/test_backend_core.cpp#L385) uses a direct NDT characterization harness. | Keep these as the pre-migration oracle, then add plugin-adapter equivalents before deleting direct construction. |
+| tests | [`test_registration_determinism.cpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/core/test/gtest/test_registration_determinism.cpp) constructs NDT directly; [`test_backend_core.cpp:385-405`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/graph_based_slam/test/test_backend_core.cpp#L385) uses a direct NDT characterization harness. | Keep these as the pre-migration oracle, then add plugin-adapter equivalents before deleting direct construction. |
 
 The offline frontend's use of the live component is useful for behavioral
 coverage but does not satisfy the loader ownership rule by itself. Phase 1
@@ -832,7 +832,7 @@ path.
   `*_impl.hpp` headers directly.
 - `PCL` and Eigen are required by the existing registration and core code.
 - `fast_gicp` and `small_gicp` are CMake `QUIET` optional dependencies in
-  `scanmatcher/CMakeLists.txt`; their package.xml dependency entries are
+  `ros/scanmatcher/CMakeLists.txt`; their package.xml dependency entries are
   commented out. Missing packages compile out their method branches.
 - `OpenMP` is optional at CMake level. NDT/FAST/SMALL thread behavior must be
   recorded in capabilities and the run manifest, not inferred from the method
@@ -866,7 +866,7 @@ ROS-free frontend/backend core ── RegistrationPlugin reference
 ```
 
 The installed source of truth is
-[`lidarslam_plugin_interfaces/registration.hpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/develop/lidarslam_plugin_interfaces/include/lidarslam_plugin_interfaces/registration.hpp).
+[`lidarslam_plugin_interfaces/registration.hpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/develop/ros/lidarslam_plugin_interfaces/include/lidarslam_plugin_interfaces/registration.hpp).
 It must not include `rclcpp`, ROS messages, pluginlib, PCL registration
 classes, filesystem APIs, or wall-clock calls.
 
@@ -1523,7 +1523,7 @@ is a wiring/provenance test only, not a numerical equivalence or production
 promotion gate. The independent DSO replay No-Go below remains authoritative.
 
 The install-space smoke/injection tests and the following replay receipts were
-run with the same Jazzy workspace and `lidarslam/param/lidarslam.yaml` or
+run with the same Jazzy workspace and `ros/lidarslam/param/lidarslam.yaml` or
 `configs/hilti2022/lidarslam_competitive_v2.yaml` values. The ordinary pluginlib
 DSO run is useful as a wiring proof but is not an independent numerical proof:
 `LD_DEBUG=bindings` at `/tmp/lddebug-normal.agWweS`
@@ -1820,7 +1820,7 @@ characterization only.
 
 ### Fixture R1: standalone NDT determinism
 
-Source: [`test_registration_determinism.cpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/graph_based_slam/test/test_registration_determinism.cpp).
+Source: [`test_registration_determinism.cpp`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/core/test/gtest/test_registration_determinism.cpp).
 
 - Generate the structured cloud with `std::mt19937(42)` and jitter
   `[-0.02, 0.02]`.
@@ -1843,7 +1843,7 @@ correspondence override.
 
 ### Fixture R2: backend revisit and gate semantics
 
-Source: [`test_backend_core.cpp:318-575`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/graph_based_slam/test/test_backend_core.cpp#L318).
+Source: [`test_backend_core.cpp:318-575`](https://github.com/rsasaki0109/lidar_slam_ros2/blob/main/ros/graph_based_slam/test/test_backend_core.cpp#L318).
 
 - Generate the 20-by-20 structured intensity cloud with seed 42, jitter
   `[-0.05, 0.05]`, and the deterministic z pattern in `makeStructuredCloud()`.

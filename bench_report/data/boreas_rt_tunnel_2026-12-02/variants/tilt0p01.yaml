@@ -1,0 +1,4 @@
+# development diagnostic (plan.txt): G22t with a tighter per-scan tilt-correction limit
+/**:
+  ros__parameters:
+    max_tilt_correction_deg: 0.01

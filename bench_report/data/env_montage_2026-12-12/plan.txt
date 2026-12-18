@@ -1,0 +1,13 @@
+Environment montage (2026-12-12; illustration only, nothing scored or tuned).
+figures/env_montage.mp4 (bench_report/scripts/p15_env_montage.py, panels.json here): six environments in a 3 x 2 grid,
+each map built from that run's own odometry poses as the vehicle moves, track white, vehicle red, colour = height above
+the vehicle when first seen; each panel runs at its own speed so its window fills the 20-s video (x3 .. x15, shown).
+  Forest, summer   FoMo 2025-08-20/red_2025-08-20-10-42, G22 (fomo_dev runs), 20..180 s
+  Forest, winter   FoMo 2025-01-29/red_2025-01-30-09-58, G22, 40..280 s
+  City, snowfall   Boreas boreas-2021-01-26-11-22, G22 (phase A), 337..397 s (the snowfall montage window)
+  Road tunnel      Boreas-RT boreas-2024-12-04-14-38, G22t, 105..165 s (tunnel 122..151 s); ceiling cut at 2 m above
+  Silver mine      SubSurfaceGeoRobo 03_80m_other_sensor, G22t, 30..330 s; 0.08-m voxels; ceiling cut at 0.9 m
+  Canal at night   Pohang pohang05, G22 + gravwin, 150..390 s (map05.npz of p14_pohang_flythrough_gif.py)
+600 frames, 30 fps, 1808 x 838, H.264 written at CRF 28 (39 MB) and re-encoded at CRF 32: 16.7 MB.
+Licences: FoMo, Boreas, SubSurfaceGeoRobo CC BY 4.0; the canal panel comes from the Pohang Canal Dataset (CC BY-NC
+4.0), so the video as a whole carries CC BY-NC 4.0 (non-commercial, attribution), not the repository's BSD-2.

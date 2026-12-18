@@ -27,17 +27,22 @@ holds what it is built from:
 | `run_diagnostics_check.js` | the run report (`docs/demo/run_diagnostics.js`) on the WebAssembly odometry: the corridor and gap of `test_trouble` are found, healthy bags and the demo clip report nothing |
 | `velodyne_web.cpp`, `velodyne_check.js`, `make_velodyne_calibrations.py` | Velodyne packets (VelodyneScan) decoded in the odometry module by lidarslam_core's vendored velodyne_pointcloud; the check compares the WebAssembly clouds with the native build and maps `test_velodyne` against the reference trajectory; the calibrations JSON is generated from the YAML files |
 | `make_map_files.py`, `map_import_check.mjs` | saved maps the page opens (`docs/demo/map_import.js`): PCD ascii / binary / binary_compressed (LZF), PLY ascii / binary LE / BE, LAS 1.2 / 1.4, TUM, an Autoware map zip, and the page's own exports, read back exactly |
+| `sim_check.js` | the interactive 2D SLAM simulator (`docs/sim/sim_core.js`) on every world, headless: SLAM error far below the odometry's, no loop edge off the ground truth, and the pose-graph optimizer on a square |
 | `ouster_check.js` | an Ouster bag maps with the extrinsics read from its `/ouster/metadata` (and fails without them) |
 | `guide_check.py` | every recording-guide section the app links to exists in both `docs/recording-guide*.md` |
 | `voxel_thin_check.mjs` | the map's point budget (`docs/demo/voxel_thin.js`): the voxel set against a JS `Set`, one point per voxel within a block of frames and the revisit in the next block, a saved map thinned until it fits |
 | `report_pdf_check.mjs` | the report as PDF (`docs/demo/report_pdf.js`): layout in both languages (word / character wrapping, no line starting with 、。）, pages numbered, inside the margins), the OpenStreetMap link annotation, a valid PDF xref |
 | `report_check.mjs` | the shareable result report (`docs/demo/report.js`): all sections in both languages, bag text escaped, data-URL images only, no scripts |
-| `sensor_presets_check.js` | the sensor presets equal their `lidarslam/param/rko_lio_*.yaml` files; the sensor guess |
+| `sensor_presets_check.js` | the sensor presets equal their `ros/lidarslam/param/rko_lio_*.yaml` files; the sensor guess |
 | `gcp_check.mjs` | ground control points (`docs/demo/gcp.js`): CSV reading (X north or east), the fit (a turn, a move and a height shift) of a map moved hundreds of kilometres back to the millimetre, picking noise and a wrong pick in the residuals, the residual report; PCD / PLY in 64-bit floats and LAS keeping the millimetres in large coordinates |
 | `poles_check.mjs` | poles and trees (`docs/demo/poles.js`) on a made-up street: a pole, a lamp post with an arm and a tree found where they stand, as tall as they are and of the right kind; a wall, a car, a person, a hedge and a fence not; the CSV moved into the saved frame |
+| `tree_structure_check.mjs` | tree and pole sizes (`docs/demo/tree_structure.js`) on made-up trees: the diameter at breast height of a leaning trunk seen from one side only, its lean and the way it leans, a tree's height and crown (width, area, volume), a pole's diameter; no diameter for a trunk seen over too little of its round; the CSV columns |
 | `floors_check.mjs` | storeys (`docs/demo/floors.js`) of a made-up two-storey building beside a sloping street with a tree: two floors at their heights (not the street, the tree's shade, a table or a slab's underside); each storey's plan holds its own inner wall; all of them in one SVG, a DXF layer each and an IFC storey each; its rooms (`docs/demo/rooms.js`) parted by the inner wall through a door, at their areas, in the SVG, DXF, CSV and IFC (`IfcSpace`); its door and window (`docs/demo/openings.js`) on the plan and in the IFC (an `IfcOpeningElement` voiding the wall, an `IfcDoor` / `IfcWindow`); one storey gives no choice |
+| `design_check.mjs` | a design's IFC (`docs/demo/ifc_read.js`) and the map against it (`docs/demo/design_diff.js`): STEP strings and escapes; this demo's own IFC and a hand-written one in millimetres (a mapped item, a faceted brep with a hole, a triangulated face set, a wall cut by a half space and one only within a bounded half space's bound) at their place and size; on a made-up L-shaped building, a wall 3 cm off listed first, a cupboard not part of the design, the map aligned back from 128°; the CSV and coloured PLY |
 | `project_check.mjs` | the project zip (`docs/demo/project.js`): the map, a second map, the trajectory and the page's state read back exactly; other zips not taken for a project; a newer project refused |
 | `i18n_check.mjs` | every label and doctor finding of the page has English and Japanese text (`docs/demo/i18n.js`) |
+| `scan_merge_check.mjs` | fast LiDAR scans joined for the odometry (`docs/demo/scan_merge.js`): 50 Hz Livox clouds 5 at a time and 100 Hz 10 at a time, their points' times moved onto the first stamp in order with none lost; 10 and 20 Hz sweeps, float time fields and clouds after a gap pass as they are or end what is held |
+| `segments_check.mjs` | the map's pieces and the kinds learnt from named ones (`docs/demo/segments.js`, `docs/demo/boosting.js`) on a made-up street of 144 things of six kinds (cars, trees, poles, people, bushes, signs) of many sizes, turned every way, some seen from one side only: each thing one piece, two trees with touching crowns split by the trees found, a model learnt from half of them names the rest at least 90 % right, the same model every time and read back from JSON |
 | `studio_e2e.mjs` | the page end to end in Chromium (Playwright): the demo clip mapped by the multi-threaded WebAssembly build, then each tab of step 3 used (save PCD / LAS / TUM / Autoware / report; stray points found, deleted and undone; an area measured and its volume; the quality check; wall plan SVG / DXF / IFC, a slice, terrain and contours; the map compared with a turned, moved copy with a part cut away, and merged) and every file read back; no page or console error, every label in English. `node web/studio_e2e.mjs SITE_DIR [--out DIR]`, SITE_DIR holding `docs/demo` and the `--target web` modules |
 
 The page's own scripts under `docs/demo/`: `slam_worker.js` (the odometry module, feeding the
@@ -56,7 +61,7 @@ python3 web/make_test_bag.py docs/demo/clip_mid360_60s.lswc2.gz /tmp/bags --gnss
 node web/rosbag2_reader_check.js /tmp/bags/test_sqlite3.zip --iterate --expect-status ready
 node web/rosbag2_reader_check.js /tmp/bags/test_no_point_time --expect-status action_required
 node web/map_export_check.mjs /tmp/export
-g++ -std=c++17 -Igraph_based_slam/include web/autoware_tiles_check.cpp -o /tmp/tiles
+g++ -std=c++17 -Icore/include web/autoware_tiles_check.cpp -o /tmp/tiles
 python3 web/map_export_verify.py /tmp/export --tiles /tmp/tiles
 node web/georef_check.mjs /tmp/bags/test_gnss web/demo_reference.tum /tmp/georef
 python3 web/georef_verify.py /tmp/georef --tiles /tmp/tiles
@@ -152,9 +157,9 @@ search's reach; the page's place recognition (ScanContext, `use_scan_context` in
 `omp_shim`:
 
 ```bash
-G=graph_based_slam; B="-std=c++17 -O2 -DNDEBUG -include web/omp_shim/omp.h -Iweb/omp_shim \
+G=ros/graph_based_slam; B="-std=c++17 -O2 -DNDEBUG -include web/omp_shim/omp.h -Iweb/omp_shim \
   -DG2O_USE_VENDORED_CERES -I$G/include -I$G/third_party/small_gicp/include \
-  -Ilidarslam_plugin_interfaces/include -IThirdparty/ndt_omp_ros2/include \
+  -Iros/lidarslam_plugin_interfaces/include -IThirdparty/ndt_omp_ros2/include \
   -I/usr/include/pcl-1.14 -I/usr/include/eigen3 -I/tmp/wasm-include"
 for f in $G/src/graph_slam_application.cpp $G/src/three_d_bbs_loop_verifier.cpp \
     $G/third_party/small_gicp/src/small_gicp/registration/registration.cpp \

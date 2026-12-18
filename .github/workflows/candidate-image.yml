@@ -16,8 +16,8 @@ on:
       - docs/schemas/candidate-environment-readiness-v1.schema.json
       - docs/schemas/candidate-image-v1.schema.json
       - docs/schemas/candidate-image-set-v1.schema.json
-      - lidarslam/test/test_candidate_image_gate.py
-      - lidarslam/test/test_candidate_environment_readiness.py
+      - ros/lidarslam/test/test_candidate_image_gate.py
+      - ros/lidarslam/test/test_candidate_environment_readiness.py
   repository_dispatch:
     types:
       - e2-publish-candidate-image
@@ -59,8 +59,8 @@ jobs:
         shell: bash
         run: >-
           python3 -m pytest
-          lidarslam/test/test_candidate_environment_readiness.py
-          lidarslam/test/test_candidate_image_gate.py -q
+          ros/lidarslam/test/test_candidate_environment_readiness.py
+          ros/lidarslam/test/test_candidate_image_gate.py -q
 
   authorize:
     if: github.event_name == 'repository_dispatch'

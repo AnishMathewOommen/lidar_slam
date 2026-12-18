@@ -2,7 +2,7 @@ name: ros-free core
 
 # Builds the mapping core (backend + RKO-LIO frontend core) with plain CMake on a runner that has
 # no ROS 2 install, and runs its unit tests. ROS 2 stays one option; this job keeps the core usable
-# without it. See lidarslam_core/CMakeLists.txt.
+# without it. See core/CMakeLists.txt.
 
 on:
   push:
@@ -66,11 +66,11 @@ jobs:
         shell: bash
         run: |
           test ! -d /opt/ros
-          python3 -m pytest lidarslam_core/test/test_lidarslam_core_build.py -q
+          python3 -m pytest core/test/test_lidarslam_core_build.py -q
 
       - name: Configure
         shell: bash
-        run: cmake -S lidarslam_core -B build-core -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S core -B build-core -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
         shell: bash
@@ -84,9 +84,9 @@ jobs:
         shell: bash
         run: |
           python3 -m venv "${RUNNER_TEMP}/venv"
-          "${RUNNER_TEMP}/venv/bin/pip" install "./lidarslam_core[gsplat]" pytest
+          "${RUNNER_TEMP}/venv/bin/pip" install "./core[gsplat]" pytest
           cd "${RUNNER_TEMP}"
-          "${RUNNER_TEMP}/venv/bin/python" -m pytest -q -p no:cacheprovider "${GITHUB_WORKSPACE}/lidarslam_core/test"
+          "${RUNNER_TEMP}/venv/bin/python" -m pytest -q -p no:cacheprovider "${GITHUB_WORKSPACE}/core/test"
           "${RUNNER_TEMP}/venv/bin/python" -m lidarslam --help
           "${RUNNER_TEMP}/venv/bin/lidarslam-map" --version
           "${RUNNER_TEMP}/venv/bin/lidarslam-map" doctor --json

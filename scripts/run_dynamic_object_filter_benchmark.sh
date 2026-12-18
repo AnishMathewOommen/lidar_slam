@@ -13,7 +13,7 @@ Options:
   --bag PATH                           Input rosbag2 for the save-time comparison.
                                        Default: demo_data/autoware_leo_drive_isuzu/all-sensors-bag6_compressed
   --param FILE                         Base lidarslam parameter YAML.
-                                       Default: lidarslam/param/lidarslam.yaml
+                                       Default: ros/lidarslam/param/lidarslam.yaml
   --save-root DIR                      Output root directory.
                                        Default: output/dynamic_object_filter_benchmark_<timestamp>
   --rate FLOAT                         ros2 bag play rate passed to run_open_data_gnss_smoke.sh (default: 1.0)
@@ -80,7 +80,7 @@ PY
 }
 
 BAG_PATH="${REPO_ROOT}/demo_data/autoware_leo_drive_isuzu/all-sensors-bag6_compressed"
-PARAM_FILE="${REPO_ROOT}/lidarslam/param/lidarslam.yaml"
+PARAM_FILE="${REPO_ROOT}/ros/lidarslam/param/lidarslam.yaml"
 SAVE_ROOT=""
 RATE="1.0"
 DRAIN_SEC="15"

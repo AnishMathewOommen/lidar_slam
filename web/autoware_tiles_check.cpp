@@ -3,7 +3,7 @@
 // cell's file name and point count on stderr, so web/map_export_verify.py can compare the browser
 // demo's Autoware map (docs/demo/map_export.js autowareMapFiles) with the C++ one.
 //
-//   g++ -std=c++17 -Igraph_based_slam/include web/autoware_tiles_check.cpp -o tiles
+//   g++ -std=c++17 -Icore/include web/autoware_tiles_check.cpp -o tiles
 //   ./tiles points.f32 > metadata.yaml 2> cells.txt   (float32 x y z, non-finite points dropped)
 //   ./tiles --projector LAT LON > map_projector_info.yaml   (projectorInfoYaml with a GNSS origin)
 #include <algorithm>

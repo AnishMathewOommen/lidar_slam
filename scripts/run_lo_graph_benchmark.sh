@@ -11,7 +11,7 @@ Options:
   --reference-tum <file>         Reference trajectory (TUM)
   --reference-meta <file>        Reference JSON (lidar_to_prism_translation_m for ape_from_tum)
   --input-cloud <topic>          Remapped scanmatcher input (default: /points_raw)
-  --lidarslam-param <file>       LO YAML (default: lidarslam/param/lidarslam_lo.yaml)
+  --lidarslam-param <file>       LO YAML (default: ros/lidarslam/param/lidarslam_lo.yaml)
   --robot-frame <frame>          scanmatcher robot_frame_id (default: base_link)
   --lidar-frame <frame>          static_tf child when publish_static_tf (default: lidar)
   --publish-static-tf BOOL       (default: true)
@@ -44,7 +44,7 @@ if [[ ! -f "${WS_ROOT}/install/setup.bash" && -f "${REPO_ROOT}/../install/setup.
   WS_ROOT="$(cd "${REPO_ROOT}/.." && pwd)"
 fi
 
-DEFAULT_LIDARSLAM_PARAM="${REPO_ROOT}/lidarslam/param/lidarslam_lo.yaml"
+DEFAULT_LIDARSLAM_PARAM="${REPO_ROOT}/ros/lidarslam/param/lidarslam_lo.yaml"
 
 BAG_PATH=""
 REFERENCE_TUM=""

@@ -19,7 +19,7 @@ The package also exposes `require_installed_surface()` for clean-install
 smoke/claim tests.  Source-tree imports remain available for development and
 tests, but they are not evidence of an installed release.
 
-The runtime Python dependencies are declared by `graph_based_slam/package.xml`:
+The runtime Python dependencies are declared by `ros/graph_based_slam/package.xml`:
 Python 3 and PyYAML.  ROS package dependencies remain in that package's normal
 ament metadata.  A clean install must provide the package's own Python path;
 tests must not add the repository root to `PYTHONPATH` to make imports pass.

@@ -13,6 +13,29 @@
 
 ### Added
 
+- pip package: `python -m lidarslam check-mesh` and `check-bim` check what a map was made into. A
+  mesh: on its own (holes, non-manifold and inconsistently oriented edges, pieces, degenerate and
+  sliver triangles, watertight, volume), against the map's points (accuracy, completeness,
+  precision, recall and F-score at 2, 5 and 10 cm, the surface no point supports) and against a
+  reference mesh or cloud (Tanks and Temples). An IFC: on its own (GlobalIds, storeys, openings
+  and their doors and windows, clashes, closed bodies, spaces and their areas), against the map's
+  points (distances per element; each element's coverage within 5 cm, is it where the map has it,
+  and presence within 20 cm, is it there at all; elements no point supports) and against
+  a reference model (the ISPRS indoor benchmark's wall measures, walls found and missed, storey
+  elevations, surface F-score). Reports as JSON and Markdown; `--profile` gates them (exit 1) in
+  the format of `scripts/evaluate_bim_regression_gate.py`. The IFC is read without IfcOpenShell by
+  `lidarslam.ifc_read`, a port of the browser app's reader that the tests compare with it. See
+  docs/model-quality-checks.md.
+- Odometry (RKO-LIO fork): `lidar_timestamps.azimuth_spin` (`none` | `clockwise` |
+  `counterclockwise`, with `lidar_timestamps.scan_period_seconds` and
+  `lidar_timestamps.azimuth_at_header_deg`) gives each point of a spinning LiDAR's cloud a time
+  from its azimuth when the cloud has no time field, so it can be deskewed. On KITTI raw drives
+  0018 (sequence 05) and 0027 (07), LiDAR + IMU against OXTS, `deskew: true` with `clockwise`
+  lowered the KITTI drift from 0.85 % to 0.71 % and from 0.66 % to 0.47 % (APE 2.52 → 2.36 m and
+  0.48 → 0.47 m); upstream RKO-LIO 0.4.3 on the same recordings: 0.80 % and 0.62 %. The default
+  (`none`) changes nothing. With the per-point times, the first-point voxel sampler
+  (`centered_voxel_downsample: false`) did better: 1.80 m / 0.74 % and 0.37 m / 0.49 %, and each
+  of five runs (voxel 0.9–1.1 m) beat each of upstream's five on APE and drift.
 - pip package: `store assess` also checks where the session's structure settles on the map's
   across: per 20 m cell a translation-only ICP from where the session was placed; a cell more
   than 0.5 m off is `horizontal_off`, and a quarter of them makes the session `inspect`
@@ -508,9 +531,24 @@
 
 ### Fixed
 
+- `tools/colored_map/bim_export.py --indoor` (and `bim_pipeline.py`): on a scanned office
+  (CRAS) its walls were RANSAC slices through furniture stood upright by regularization, 0.5 to
+  6 m thick, and four of its six slabs were desk tops. The preset now hypothesizes only level
+  slabs and plumb walls (`--max-tilt 5`; the map must be gravity-aligned) and drops patches that
+  fill less than 40 % of their rectangle (`--min-fill 0.4`); regularization leaves a wall more
+  than 15° off the grid as observed. Against the as-built model: clashes 154 → 22, wall
+  distance median 14.7 → 4.9 cm, surface F-score at 20 cm 69 → 84 %. Each solid was also
+  centred on its scanned surface, half a wall off it; `--faces` (on in `--indoor`) puts the
+  surface on a face of the solid, extruded away from the room, or meeting the wall's other face
+  in its middle. Then: wall F-score 58 → 70 %, wall distance 3.1 cm, surface F-score at 5 cm
+  15 → 55 %, points median 10 → 2.4 cm from the model. `--max-tilt 0 --min-fill 0 --no-faces`
+  turns the new steps off; not yet checked on the HILTI regression maps.
 - `lidarslam-map doctor|run|start`: a bag whose LiDAR is a Livox `CustomMsg` (`xfer_format` 1)
   was reported as having no range input, although the core engine reads that message. It now gets
   the MID360/Livox preset on the core engine (`--engine core`), as a Livox PointCloud2 does.
+- Browser app, IFC reader (`docs/demo/ifc_read.js`, and `lidarslam.ifc_read`): an element with no
+  `ObjectPlacement`, which IFC allows and `tools/colored_map/bim_export.py` writes, was dropped, so
+  a model made by `bim_export.py` read as having no elements. Its body is now in the world frame.
 
 ## 0.13.0 - 2026-11-18
 

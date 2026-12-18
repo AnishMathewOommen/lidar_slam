@@ -172,5 +172,5 @@ The current tree was built with
 10/10, including the two new `test_offline_map_export` cases. The changed C++
 files passed `ament_copyright` and `ament_cpplint`. Final documentation checks
 are `python3 -m mkdocs build --strict` (exit 0),
-`python3 -m pytest graph_based_slam/test/test_docs_entrypoints.py -q` (6
+`python3 -m pytest ros/graph_based_slam/test/test_docs_entrypoints.py -q` (6
 passed), and `git diff --check` (pass).

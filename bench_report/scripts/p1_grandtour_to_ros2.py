@@ -191,12 +191,117 @@ def extrinsics(mission, prism, group='livox_imu', lidar_group='livox_points'):
     print('T_imu_prism_quat_xyzw_xyz: ' + str([round(v, 9) for v in as_list(T_imu_prism)]))
 
 
+class _RosbagsWriter:
+    """Without ROS 2 (no rclpy/rosbag2_py): the same MCAP bag written with the pure-Python rosbags package, through
+    an interface shaped like the subset of rosbag2_py and the message classes that convert() uses."""
+
+    def __init__(self, out):
+        from rosbags.rosbag2 import StoragePlugin, Writer
+        from rosbags.typesys import Stores, get_typestore
+        self.store = get_typestore(Stores.ROS2_JAZZY)
+        self.writer = Writer(out, version=9, storage_plugin=StoragePlugin.MCAP)
+        self.writer.open()
+        self.conn = {}
+
+    def create_topic(self, topic, kind):
+        self.conn[topic] = (self.writer.add_connection(topic, kind, typestore=self.store), kind)
+
+    def write(self, topic, msg, ns):
+        conn, kind = self.conn[topic]
+        self.writer.write(conn, ns, self.store.serialize_cdr(msg, kind))
+
+    def close(self):
+        self.writer.close()
+
+
+def _convert_rosbags(mission, out, groups, lidar_group, range_scale, time_field, consume, secondary_range_scale,
+                     secondary_max_range):
+    w = _RosbagsWriter(out)
+    T = w.store.types
+    Time, Header, V3 = T['builtin_interfaces/msg/Time'], T['std_msgs/msg/Header'], T['geometry_msgs/msg/Vector3']
+    cov, cov_imu = np.zeros(9), np.zeros(9)
+    cov_imu[0] = -1.0
+
+    def stamp(seconds):
+        sec = int(np.floor(seconds))
+        return Time(sec=sec, nanosec=int(round((seconds - sec) * 1e9)) % 1000000000)
+
+    lidar_groups = lidar_group.split('+')
+    lidar = zarr.open(f'{mission}/{lidar_groups[0]}', mode='r')
+    lidar_frame = dict(lidar.attrs).get('frame_id', lidar_groups[0])
+    if len(lidar_groups) == 2:
+        secondary = zarr.open(f'{mission}/{lidar_groups[1]}', mode='r')
+        Tps = np.linalg.inv(zarr_transform(dict(lidar.attrs))) @ zarr_transform(dict(secondary.attrs))
+        scans_iter = merged_scans(lidar, secondary, Tps, tuple(f'{mission}/{g}' if consume else None
+                                                               for g in lidar_groups),
+                                  secondary_range_scale, secondary_max_range)
+    else:
+        scans_iter = iter_scans(lidar, f'{mission}/{lidar_groups[0]}' if consume else None)
+    w.create_topic(lidar_topic(lidar_group), 'sensor_msgs/msg/PointCloud2')
+    for g in groups:
+        w.create_topic(imu_topic(g), 'sensor_msgs/msg/Imu')
+    imu_messages = []
+    imu_samples = 0
+    for group in groups:
+        imu = zarr.open(f'{mission}/{group}', mode='r')
+        imu_frame = dict(imu.attrs).get('frame_id', group)
+        imu_t, acc, gyro = imu['timestamp'][:], imu['lin_acc'][:], imu['ang_vel'][:]
+        imu_samples += len(imu_t)
+        for i in range(len(imu_t)):
+            msg = T['sensor_msgs/msg/Imu'](
+                header=Header(stamp=stamp(imu_t[i]), frame_id=imu_frame),
+                orientation=T['geometry_msgs/msg/Quaternion'](x=0.0, y=0.0, z=0.0, w=1.0), orientation_covariance=cov_imu,
+                angular_velocity=V3(x=float(gyro[i][0]), y=float(gyro[i][1]), z=float(gyro[i][2])),
+                angular_velocity_covariance=cov,
+                linear_acceleration=V3(x=float(acc[i][0]), y=float(acc[i][1]), z=float(acc[i][2])),
+                linear_acceleration_covariance=cov)
+            imu_messages.append((float(imu_t[i]), imu_topic(group), msg))
+    imu_messages.sort(key=lambda m: m[0])
+    PF = T['sensor_msgs/msg/PointField']
+    fields = [PF(name=n, offset=4 * k, datatype=7, count=1)
+              for k, n in enumerate(('x', 'y', 'z', 'intensity', time_field))]
+    scans = len(lidar['valid'])
+    kept = [0]
+
+    def cloud_messages():
+        window = []
+        for xyz, t, inten in scans_iter:
+            xyz = xyz * range_scale
+            t0 = float(t.min())
+            cloud = np.empty((len(t), 5), dtype=np.float32)
+            cloud[:, :3] = xyz
+            cloud[:, 3] = inten
+            cloud[:, 4] = (t - t0).astype(np.float32)
+            msg = T['sensor_msgs/msg/PointCloud2'](
+                header=Header(stamp=stamp(t0), frame_id=lidar_frame), height=1, width=len(t), fields=fields,
+                is_bigendian=False, point_step=20, row_step=20 * len(t),
+                data=np.frombuffer(cloud.tobytes(), np.uint8), is_dense=True)
+            window.append((float(t.max()), kept[0], lidar_topic(lidar_group), msg))
+            kept[0] += 1
+            if len(window) > 8:
+                window.sort(key=lambda m: (m[0], m[1]))
+                first = window.pop(0)
+                yield first[0], first[2], first[3]
+        window.sort(key=lambda m: (m[0], m[1]))
+        for t, _, topic, msg in window:
+            yield t, topic, msg
+
+    for t, topic, msg in heapq.merge(imu_messages, cloud_messages(), key=lambda m: m[0]):
+        w.write(topic, msg, int(round(t * 1e9)))
+    w.close()
+    print(f'done: {kept[0]} of {scans} scans, {imu_samples} imu samples')
+
+
 def convert(mission, out, groups=('livox_imu',), lidar_group='livox_points', range_scale=1.0, time_field='t',
             consume=False, secondary_range_scale=1.0, secondary_max_range=0.0):
-    import rclpy.serialization
-    import rosbag2_py
-    from builtin_interfaces.msg import Time
-    from sensor_msgs.msg import Imu, PointCloud2, PointField
+    try:
+        import rclpy.serialization
+        import rosbag2_py
+        from builtin_interfaces.msg import Time
+        from sensor_msgs.msg import Imu, PointCloud2, PointField
+    except ImportError:  # no ROS 2: the same bag through rosbags
+        return _convert_rosbags(mission, out, groups, lidar_group, range_scale, time_field, consume,
+                                secondary_range_scale, secondary_max_range)
 
     def stamp(seconds):
         sec = int(np.floor(seconds))

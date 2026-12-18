@@ -1,0 +1,5 @@
+# development diagnostic (plan.txt): G22t without gyro bias tracking
+/**:
+  ros__parameters:
+    gyro_bias_time_constant_sec: 0.0
+    gyro_bias_start_sec: 0.0

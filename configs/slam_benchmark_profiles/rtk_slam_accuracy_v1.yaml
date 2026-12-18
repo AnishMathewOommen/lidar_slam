@@ -6,7 +6,7 @@ rtk_slam_accuracy_suite:
     lidar_topic: /livox/points
     imu_topic: /livox/imu
     base_frame: os_sensor
-  lidarslam_param: lidarslam/param/lidarslam.yaml
+  lidarslam_param: ros/lidarslam/param/lidarslam.yaml
   runtime:
     quiescence_secs: 20
     offline_timeout_secs: 7200

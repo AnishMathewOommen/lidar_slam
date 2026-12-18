@@ -16,6 +16,7 @@
 //       stats: { scans, seconds, distance, points, submaps, loops, drift }, quality: { verdict, profile?, lines[] } | null,
 //       issues: [{ text, next, image }], overview (data URL) | null, origin: { latitude, longitude } | null,
 //       autoware: { lanes, width, speed } | null,
+//       design: { name, elements, points, near, within, tolerance, median, p90, aligned, worst: [{ kind, name, storey, median, p90 }] } | null,
 //       plan: { storeys, rooms: [{ storey, name, area }], doors, windows, image (data URL of the plan) } | null (the wall plan's rooms
 //         (rooms.js) and doors and windows (openings.js), when a plan was made of the map as it is),
 //       gcp: { name, applied, northFirst, controls, checks, control, check, yaw, scalePpm,
@@ -77,6 +78,8 @@ export function reportContent(data, t, lang = 'en') {
 
   if (data.plan) sections.push({ heading: t('rep_rooms'), blocks: planBlocks(data.plan, t, lang) });
 
+  if (data.design) sections.push({ heading: t('rep_design'), blocks: designBlocks(data.design, t) });
+
   if (data.autoware) {
     sections.push({ heading: t('rep_autoware'), blocks: [{ kind: 'text', text: t('rep_autoware_text', {
       lanes: data.autoware.lanes, width: data.autoware.width, speed: data.autoware.speed }) }] });
@@ -119,6 +122,23 @@ function planBlocks(p, t, lang) {
     if (rooms.length > MAX_ROOMS) blocks.push({ kind: 'note', text: t('rep_rooms_more', { n: rooms.length - MAX_ROOMS }) });
   }
   blocks.push({ kind: 'note', text: t('rep_rooms_note') });
+  return blocks;
+}
+
+// The design section: how much of the map is near the design and within the tolerance, the
+// distances, and the elements farthest from it.
+function designBlocks(d, t) {
+  const cm = (v) => (Number.isFinite(Number(v)) ? (100 * Number(v)).toFixed(1) : '–');
+  const pct = (a, b) => (100 * Number(a) / Math.max(1, Number(b))).toFixed(0);
+  const blocks = [{ kind: 'text', text: t('rep_design_text', { name: String(d.name), n: d.elements, near: pct(d.near, d.points),
+    within: pct(d.within, d.near), tol: cm(d.tolerance), median: cm(d.median), p90: cm(d.p90) }) }];
+  if (d.worst && d.worst.length) {
+    blocks.push({ kind: 'note', text: t('rep_design_worst') });
+    blocks.push({ kind: 'rows', small: true, rows: d.worst.map((e) => [
+      `${String(e.kind)} ${String(e.name)}${e.storey ? ` (${String(e.storey)})` : ''}`,
+      t('rep_design_value', { median: cm(e.median), p90: cm(e.p90) })]) });
+  }
+  blocks.push({ kind: 'note', text: t(d.aligned ? 'rep_design_note_aligned' : 'rep_design_note_same') });
   return blocks;
 }
 

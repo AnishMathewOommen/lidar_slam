@@ -1,0 +1,50 @@
+Screen for a candidate G24 = G22 + icp_keypoint_voxel_multiplier 1.5 (2026-11-28; written before any run with this key
+on the data below). Not a decision rule: a screen to see whether a rule is worth writing, as for G23
+(screen_g23/plan.txt).
+
+Why: on FoMo's four red development drives (forest, two winter and two summer;
+data/fomo_dev_2026-11-28/results.txt section 7) the key lowered G22's ATE on all four (-4 % to -14 %; winter
+geometric mean -11 %, summer -6 %). Chapter 66 saw the same key help two Odyssey drives in a rebase trial. It was
+found on FoMo, so FoMo is reported but is not a criterion.
+
+File: data/phase1_global/rko_lio_candidate_G24_2026-11-28.yaml. Build: rko_lio 74e6c27 through the pip package
+(lidarslam 0.13.0 of this branch; ros-free-core M3: byte-identical to the ROS offline node on exp14). G22 is run
+again beside G24 through the same pip path on every sequence, so that both sides share the harness; where an
+earlier G22 score exists (screen_g23/phase1.csv, the sealed H9 scores) it is printed beside it as a harness check.
+Runs, one each, frontend only, G22 and G24 with the family's rig file underneath (as p7_g16_phase1.sh):
+  1. exp04 (rig params/exp04_gyro002_jerk1000.yaml; HILTI control points, ape_from_tum.py --interpolate).
+  2. MapsHD's eight trials (rig params/mapshd_gyro002_jerk1000.yaml; front_score.py's APE).
+  3. Odyssey's seven drives (rig data/blind_v7_run2_2026-11-10/g_params_odyssey.yaml with its tactical-gyro keys;
+     p8_blind_score_h9.py's ATE).
+Reading, fixed now (the criteria of screen_g23): G24 goes on to a decision rule on all development data only if the
+MapsHD geometric mean of G24 / G22 is at most 1.02, exp04 is at most 1.05 x G22's, and the Odyssey geometric mean
+over the seven drives is below G22's. Otherwise G24 is dropped. Peak RSS and RTF are reported, not judged.
+If a family cannot be fetched or converted on this VM, the screen is incomplete and no verdict is written.
+
+Record
+  2026-11-28, run 1 (exp04; /home/user/screen/exp04, pip path, ATE m by ape_from_tum.py --interpolate):
+    G22 0.053487 (md5 d262b586: byte-identical to the ROS offline node's G22 in screen_g23/phase1.csv, the harness
+    check holds), G24 0.057369 (md5 d5a4362a): 1.0726 x G22's (limit 1.05): fails.
+    By the reading fixed above G24 does not go on to a decision rule. The limit is not moved.
+    Runs 2 and 3 (MapsHD, Odyssey) are still done, as information for the maintainer (as for G23): whether the key
+    helps only in open scenes is input for choosing the operating point from the scan (chapter 66, conclusion 3).
+  2026-11-28, run 2 (MapsHD, information only; mapshd.csv, front_score.py APE m, G22 / G24 / ratio):
+    calib1 0.0263 / 0.0223 / 0.851, calib2 0.0207 / 0.0205 / 0.988, flat 0.0148 / 0.0122 / 0.827,
+    corridor 0.0712 / 0.0695 / 0.976, urk 0.0548 / 0.0557 / 1.017, garage1 0.0442 / 0.0392 / 0.887,
+    garage2 0.0289 / 0.0283 / 0.977, garage3 0.0268 / 0.0249 / 0.931. Geometric mean of G24 / G22 0.930; worst +1.7 %.
+    Harness check: the eight G22 scores equal screen_g23's ROS-path scores to six digits (the rosbags port of the
+    MapsHD converter, mapshd_to_ros2_rosbags.py, feeds the same data).
+    So the key is not an open-scene effect: it helps MapsHD (mostly indoor) and FoMo, and hurts exp04 (+7.3 %).
+  2026-11-28, run 3 (Odyssey, information only; /home/user/screen/odyssey/odyssey.csv, p8_blind_score_h9 ATE m,
+    G22 / G24 / ratio), first four drives (the run hit the session's background time limit after Beltway3 and was
+    restarted for Beltway1, Beltway2, Marketplace3):
+    Tunnel2 1.53998 / 1.80159 / 1.170, UndergroundCarPark2 0.13143 / 0.12409 / 0.944,
+    UndergroundCarPark1 0.10611 / 0.10022 / 0.944, Beltway3 1.56059 / 1.68710 / 1.081.
+    Harness check: Tunnel2's G22 equals its sealed H9 score (1.5400).
+    Restarted run: Beltway1 1.66517 / 1.77465 / 1.066, Beltway2 1.48857 / 1.61951 / 1.088 (Marketplace3 pending).
+    Marketplace3 0.49821 / 0.48292 / 0.969. Seven-drive geometric mean G22 0.6345, G24 0.6563 (ratio 1.034): G24 would
+    also fail the Odyssey criterion.
+  Summary (information): G24 / G22 is below 1 on FoMo (4/4), MapsHD (7/8), the two car parks and Marketplace3, and
+  above 1 on exp04 (1.073), Tunnel2 (1.170) and the three Beltways (1.066-1.088): it helps where structure is dense
+  and near, and hurts in feature-poor or open-road scenes. G24 is dropped; G22 stays. An adaptive keypoint multiplier
+  (1.5 only where the scan is well conditioned) is a separate candidate needing its own preregistration.

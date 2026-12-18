@@ -37,7 +37,7 @@ mkdir -p "${OUT_DIR}"
 
 RKO="${REPO_ROOT}/Thirdparty/rko_lio"
 # Velodyne packets: lidarslam_core's vendored velodyne_pointcloud decoder (web/velodyne_web.cpp).
-VELODYNE="${REPO_ROOT}/lidarslam_core/third_party/velodyne_pointcloud"
+VELODYNE="${REPO_ROOT}/core/third_party/velodyne_pointcloud"
 SOURCES=(
   "${RKO}/rko_lio/core/lio.cpp"
   "${RKO}/rko_lio/core/bump_image_map.cpp"
@@ -48,6 +48,7 @@ SOURCES=(
   "${RKO}/rko_lio/core/voxel_down_sample.cpp"
   "${RKO}/rko_lio/core/process_timestamps.cpp"
   "${RKO}/rko_lio/core/preprocess_scan.cpp"
+  "${RKO}/rko_lio/core/point_to_plane_diagnostics.cpp"
   "${RKO}/rko_lio/driver/driver_config.cpp"
   "${RKO}/rko_lio/driver/offline_driver.cpp"
   "${RKO}/rko_lio/driver/point_cloud.cpp"

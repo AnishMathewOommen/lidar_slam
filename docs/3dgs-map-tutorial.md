@@ -46,7 +46,7 @@ LiDAR で SLAM を回し、TUM 軌跡（`world <- body`）を得る。Livox 系�
 ```bash
 bash scripts/compare_with_glim.sh --bag <bag> --skip-glim \
   --points-topic /livox/points --imu-topic /livox/imu --no-imu \
-  --no-graph-based-slam --param lidarslam/param/lidarslam_mid360_noimu.yaml \
+  --no-graph-based-slam --param ros/lidarslam/param/lidarslam_mid360_noimu.yaml \
   --robot-frame-id livox_frame --base-frame livox_frame --lidar-frame livox_frame \
   --out-dir <run>
 ```
@@ -184,7 +184,7 @@ python3 tools/gaussian_splatting/render_path.py \
   0.25 で 612x512、mp4 ~8MB）。
 - `--rotate {0,90,180,270}`: カメラが横倒しマウントの bag 用（koide は 90）。
 - GIF は README 埋め込み用に `--gif-fps` / `--gif-scale` で間引き縮小される。
-- リポジトリ内の成果物例: `lidarslam/images/map_flythrough_rtkslam.webp` / `.mp4`
+- リポジトリ内の成果物例: `ros/lidarslam/images/map_flythrough_rtkslam.webp` / `.mp4`
   （RTK-SLAM construction_seq1。カメラ画像を投影した実色の SLAM 点群地図+推定軌跡を、
   60m 周回全体を等速で進むサードパーソン追従カメラで描画。
   `build_lidar_init.py --color-transforms --color-robust --min-neighbors 8
@@ -199,7 +199,7 @@ python3 tools/gaussian_splatting/render_path.py \
   3DGS は学習視点クラスタから ~0.4m 離れると崩壊し俯瞰ではコンフェッティ状になるため
   「地図の中を移動する」絵は点群側で作る — 経緯と知見は
   `docs/research/3dgs-trajectory-flythrough-notes.md`）、
-  `lidarslam/images/3dgs_koide_flythrough.gif`（koide 近接シーン）。
+  `ros/lidarslam/images/3dgs_koide_flythrough.gif`（koide 近接シーン）。
   左右並べの photoreal 比較は `tools/gaussian_splatting/render_slam_3dgs_sidebyside.py` +
   `scripts/run_rtkslam_3dgs_flythrough.sh` で生成できる（README からは置き換え済み）。
 

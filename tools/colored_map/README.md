@@ -234,7 +234,7 @@ K4 採用構成の地図形状（4.9M 点）と posed images（260 view）を固
 
 ## README の着色フライスルー（RTK-SLAM Stadtgarten 2）
 
-`lidarslam/images/map_flythrough_stadtgarten.{webp,mp4}` は stadtgarten_seq2 の
+`ros/lidarslam/images/map_flythrough_stadtgarten.{webp,mp4}` は stadtgarten_seq2 の
 20–180 s（公園の約 110 m）から次の手順で作った。`refine_camera_poses.py` の held-out
 エピポーラ誤差は 1.09 → 0.34 px（640 view、448 ペア）。
 
@@ -244,7 +244,7 @@ K4 採用構成の地図形状（4.9M 点）と posed images（260 view）を固
 bash scripts/run_rko_lio_graph_benchmark.sh --bag <stadtgarten_seq2> \
   --lidar-topic /livox/points --imu-topic /livox/imu --base-frame os_sensor \
   --rko-param configs/mid360_robot/rko_lio_rtk_slam_mid360_stadtgarten_seq2.yaml \
-  --lidarslam-param lidarslam/param/lidarslam_rtk_gnss.yaml --bag-gnss --gt-blind \
+  --lidarslam-param ros/lidarslam/param/lidarslam_rtk_gnss.yaml --bag-gnss --gt-blind \
   --run-name sg2 --output-dir <out>   # -> <out>/traj_corrected.tum = <tum>
 #    GNSS 補正済みの軌跡（/modified_path）は /map_save で出るので --skip-map-save は
 #    付けない（付けると traj_corrected.tum は traj_raw.tum の複製になる）。
@@ -291,7 +291,7 @@ ffmpeg -i master.mp4 -vf "fps=15,scale=600:-2:flags=lanczos" -loop 0 \
 
 RKO-LIO が Livox の `offset_time` を読めるようになり、Stadtgarten 2 の RKO-LIO プリセットは
 deskew と静止時の重力初期化を有効にした（19 測量点への SE(3) ATE 0.296 m）。この軌跡に
-`lidarslam/param/lidarslam_rtk_gnss.yaml` の GNSS 補正を加えたもの（絶対誤差 0.100 m）で
+`ros/lidarslam/param/lidarslam_rtk_gnss.yaml` の GNSS 補正を加えたもの（絶対誤差 0.100 m）で
 同じ手順（動的物体除去なし）を回すと、姿勢補正前のエピポーラ誤差が 4.20 → 1.09 px、
 補正後が 0.66 → 0.33 px（記録姿勢に戻した view 61 → 4）、held-out 色誤差（RGB L2 平均）が
 47.6 → 45.1、coverage が 0.928 → 0.946 になった。カメラ時刻を較正ファイルの −0.0206 s に

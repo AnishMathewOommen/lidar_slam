@@ -1,0 +1,7 @@
+# gravwin_reset.yaml plus relevel_on_reset (rko_lio, this branch): a local reset re-levels roll and pitch from the
+# 20-s body-frame accelerometer mean, which holds through the LiDAR-blind sea (plan.txt)
+/**:
+  ros__parameters:
+    gravity_window_alignment: true
+    reset_on_registration_failure: true
+    relevel_on_reset: true

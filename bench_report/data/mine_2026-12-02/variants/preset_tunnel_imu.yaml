@@ -1,0 +1,26 @@
+/**:
+  ros__parameters:
+    kinematic_velocity_blend: true
+    kinematic_blend_icp_information_scale: 1.0
+    kinematic_blend_propagation_information_scale: 9.0
+    kinematic_blend_decay_time_sec: 100.0
+    kinematic_blend_anchor_agreement_mps: 0.05
+    kinematic_blend_max_icp_innovation_mps: 1.0
+    kinematic_blend_max_propagated_speed_mps: 2.1
+    kinematic_blend_max_activation_speed_mps: 2.5
+    kinematic_blend_speed_gate_min_scans: 3
+    kinematic_blend_speed_reenable_delay_sec: 60.0
+    kinematic_blend_min_speed: 0.3
+    kinematic_blend_min_accel_magnitude_variance: 0.03
+    kinematic_blend_inactivity_gate_min_scans: 5
+    kinematic_blend_max_yaw_rate_rad_s: 0.05
+    kinematic_blend_yaw_gate_min_scans: 10
+    kinematic_blend_range_scene_gate: true
+    kinematic_blend_scene_near_range_m: 3.0
+    kinematic_blend_scene_max_near_fraction: 0.5
+    kinematic_blend_scene_far_range_m: 10.0
+    kinematic_blend_scene_min_far_fraction: 0.05
+    kinematic_blend_scene_min_valid_points: 100
+    kinematic_blend_scene_reenable_delay_sec: 60.0
+    kinematic_blend_map_update_max_propagation_weight: 1.0
+    kinematic_blend_map_update_min_fraction: 1.0

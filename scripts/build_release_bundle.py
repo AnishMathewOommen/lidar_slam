@@ -147,11 +147,11 @@ PRODUCT_CONFIGS = (
     'configs/real_data_e2e/driving_slam_mid360_v1.json',
 )
 PRODUCT_MEDIA = (
-    'lidarslam/images/dynamic_object_filter_bag6_summary.svg',
-    'lidarslam/images/social_autoware_map_authoring.png',
-    'lidarslam/images/social_autoware_map_authoring_demo.mp4',
-    'lidarslam/images/social_autoware_map_authoring_demo.en.vtt',
-    'lidarslam/images/social_autoware_map_authoring_demo.manifest.json',
+    'ros/lidarslam/images/dynamic_object_filter_bag6_summary.svg',
+    'ros/lidarslam/images/social_autoware_map_authoring.png',
+    'ros/lidarslam/images/social_autoware_map_authoring_demo.mp4',
+    'ros/lidarslam/images/social_autoware_map_authoring_demo.en.vtt',
+    'ros/lidarslam/images/social_autoware_map_authoring_demo.manifest.json',
 )
 OPTIONAL_OUTPUTS = (
     'output/benchmark_summary.md',

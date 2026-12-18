@@ -168,18 +168,25 @@ export function findPoles(points, options = {}) {
   return { items: kept, ground };
 }
 
-// The list as CSV, in the saved frame when `T` ({yaw, tx, ty, tz}) is given.
+// The list as CSV, in the saved frame when `T` ({yaw, tx, ty, tz}) is given. With the sizes
+// (tree_structure.js) the stem's diameter at breast height (cm) and the degrees of round it was seen
+// over, the lean (degrees) and the way it leans (degrees from east, or +x, towards north), and a
+// tree's crown; a size not measured is empty.
 export function polesCsv(items, { T = null, frame = 'map', title = '' } = {}) {
-  const f = (v, d = 3) => (Math.round(v * 10 ** d) / 10 ** d).toFixed(d);
+  const f = (v, d = 3) => (v === null || v === undefined ? '' : (Math.round(v * 10 ** d) / 10 ** d).toFixed(d));
   const c = T ? Math.cos(T.yaw) : 1, s = T ? Math.sin(T.yaw) : 0;
   const rows = [];
   if (title) rows.push(`# ${title}`);
   rows.push(`# frame: ${frame}`);
-  rows.push('id,kind,x,y,ground_z,height,stem_width');
+  rows.push('id,kind,x,y,ground_z,height,stem_width,dbh_cm,dbh_arc_deg,lean_deg,lean_toward_deg,crown_base,crown_diameter,crown_area_m2,crown_volume_m3');
+  const deg = T ? (T.yaw * 180) / Math.PI : 0;
   items.forEach((it, k) => {
     const x = T ? c * it.x - s * it.y + T.tx : it.x, y = T ? s * it.x + c * it.y + T.ty : it.y;
     const z = it.z + (T ? T.tz || 0 : 0);
-    rows.push([k + 1, it.kind, f(x), f(y), f(z), f(it.height, 2), f(it.width, 2)].join(','));
+    const toward = it.lean === null || it.lean === undefined ? null : (((it.leanAzimuth + deg) % 360) + 360) % 360;
+    rows.push([k + 1, it.kind, f(x), f(y), f(z), f(it.height, 2), f(it.width, 2),
+      f(it.dbh === null || it.dbh === undefined ? null : 100 * it.dbh, 1), f(it.dbhArc, 0), f(it.lean, 1), f(toward, 0),
+      f(it.crownBase, 1), f(it.crownDiameter, 1), f(it.crownArea, 1), f(it.crownVolume, 0)].join(','));
   });
   return rows.join('\n') + '\n';
 }
@@ -189,14 +196,34 @@ export function polesCsv(items, { T = null, frame = 'map', title = '' } = {}) {
 // points (its stem and the column above it) are grown through the unclassified points touching
 // them (on `crownCell` cubes) in its crown: higher than `crownBase` of its height (not a fence, a
 // gate or a low roof beside the trunk) and out to `crownReach` of its height from the stem (at
-// least `crownRadius`), so a wide crown is taken whole; tallest first, a pole's points left out. Poles stay unclassified: LAS 1.2 has no class for them. Returns the trees
-// found.
+// least `crownRadius`), so a wide crown is taken whole; all the trees at once, so a crown two trees
+// share is split about halfway between them; a pole's points left out. Poles stay unclassified:
+// LAS 1.2 has no class for them. Returns the trees found.
 export const TREE_CLASS_DEFAULTS = { crownCell: 0.5, crownBase: 0.4, crownReach: 0.5, maxReach: 10 };
 export function classTrees(points, classified, options = {}) {
-  const o = { ...POLE_DEFAULTS, ...TREE_CLASS_DEFAULTS, ...options };
   const { items } = findPoles(points, { ...options, classified, members: true });
-  const { classes, counts, ground } = classified;
+  const { classes, counts } = classified;
   counts.vegetation = counts.vegetation || 0;
+  let trees = 0;
+  for (const [it, crown] of growCrowns(points, classified, items, options)) {
+    if (it.kind !== 'tree') continue;
+    trees++;
+    for (const p of crown) {
+      if (classes[p] !== LAS_CLASS.unclassified) continue;
+      classes[p] = LAS_CLASS.highVegetation;
+      counts.vegetation++;
+      counts.unclassified--;
+    }
+  }
+  return trees;
+}
+
+// Each tree's points: its stem and column (findPoles' members) grown through the unclassified points
+// touching them, as classTrees describes; a pole's members only, its cubes kept from the trees.
+// items: findPoles' with members. A Map item -> point indices, in the items' order.
+export function growCrowns(points, classified, items, options = {}) {
+  const o = { ...POLE_DEFAULTS, ...TREE_CLASS_DEFAULTS, ...options };
+  const { classes, ground } = classified;
   const count = Math.floor(points.length / 3);
   const key = (i, j, k) => (i * 4096 + j) * 4096 + k;
   const cubeOf = (p) => key(Math.floor(points[3 * p] / o.crownCell) + 2048, Math.floor(points[3 * p + 1] / o.crownCell) + 2048,
@@ -216,40 +243,37 @@ export function classTrees(points, classified, options = {}) {
   }
   const taken = new Set();
   for (const it of items) if (it.kind === 'pole') for (const p of it.members) taken.add(cubeOf(p));
-  let trees = 0;
-  const mark = (p) => {
-    if (classes[p] !== LAS_CLASS.unclassified) return;
-    classes[p] = LAS_CLASS.highVegetation;
-    counts.vegetation++;
-    counts.unclassified--;
-  };
-  for (const it of items) {
-    if (it.kind !== 'tree') continue;
-    trees++;
-    for (const p of it.members) mark(p);
-    const reach = Math.min(o.maxReach, Math.max(o.crownRadius, o.crownReach * it.height));
-    const queue = [];
+  // All the trees grow at once, a ring of cubes at a time (a cube both reach in the same ring goes
+  // to the taller), so a crown two trees share is split about halfway between them.
+  const crowns = items.map((it) => (it.kind === 'tree' ? new Set(it.members) : null));
+  const reaches = items.map((it) => Math.min(o.maxReach, Math.max(o.crownRadius, o.crownReach * it.height)));
+  const queue = [], whose = [];
+  items.forEach((it, t) => {
+    if (!crowns[t]) return;
     for (const p of it.members) {
       const k = cubeOf(p);
-      if (!taken.has(k)) { taken.add(k); queue.push(k); }
+      if (!taken.has(k)) { taken.add(k); queue.push(k); whose.push(t); }
     }
-    for (let q = 0; q < queue.length; q++) {
-      const k = queue[q];
-      for (const p of cubes.get(k) || []) mark(p);
-      const ci = Math.floor(k / 16777216), cj = Math.floor(k / 4096) % 4096, ck = k % 4096;
-      for (let di = -1; di <= 1; di++) {
-        for (let dj = -1; dj <= 1; dj++) {
-          for (let dk = -1; dk <= 1; dk++) {
-            const n = key(ci + di, cj + dj, ck + dk);
-            if (taken.has(n) || !cubes.has(n) || low.get(n) < o.crownBase * it.height) continue;
-            const cx = (ci + di - 2048 + 0.5) * o.crownCell, cy = (cj + dj - 2048 + 0.5) * o.crownCell;
-            if (Math.hypot(cx - it.x, cy - it.y) > reach) continue;
-            taken.add(n);
-            queue.push(n);
-          }
+  });
+  for (let q = 0; q < queue.length; q++) {
+    const k = queue[q], t = whose[q], it = items[t];
+    for (const p of cubes.get(k) || []) crowns[t].add(p);
+    const ci = Math.floor(k / 16777216), cj = Math.floor(k / 4096) % 4096, ck = k % 4096;
+    for (let di = -1; di <= 1; di++) {
+      for (let dj = -1; dj <= 1; dj++) {
+        for (let dk = -1; dk <= 1; dk++) {
+          const n = key(ci + di, cj + dj, ck + dk);
+          if (taken.has(n) || !cubes.has(n) || low.get(n) < o.crownBase * it.height) continue;
+          const cx = (ci + di - 2048 + 0.5) * o.crownCell, cy = (cj + dj - 2048 + 0.5) * o.crownCell;
+          if (Math.hypot(cx - it.x, cy - it.y) > reaches[t]) continue;
+          taken.add(n);
+          queue.push(n);
+          whose.push(t);
         }
       }
     }
   }
-  return trees;
+  const out = new Map();
+  items.forEach((it, t) => out.set(it, crowns[t] ? [...crowns[t]] : it.members.slice()));
+  return out;
 }

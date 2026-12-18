@@ -2,7 +2,7 @@ name: wheels
 
 # Prebuilt manylinux and macOS arm64 wheels of the lidarslam Python package (lidarslam_core), so
 # `pip install lidarslam-*.whl` needs no apt or Homebrew packages and no ROS 2. The C++ libraries
-# are built from Ubuntu 24.04's sources (lidarslam_core/wheel/build_deps.sh), cached between runs,
+# are built from Ubuntu 24.04's sources (core/wheel/build_deps.sh), cached between runs,
 # and bundled by auditwheel / delocate. The wheels are workflow artifacts
 # (lidarslam-wheels-x86_64, lidarslam-wheels-aarch64 and lidarslam-wheels-macos-arm64). A release
 # tag (v<VERSION>) publishes them to PyPI, and a manual run can publish them to TestPyPI; both
@@ -19,12 +19,12 @@ on:
     tags:
       - 'v*'
     paths:
-      - lidarslam_core/**
-      - graph_based_slam/**
-      - lidarslam_registration_loader/**
-      - lidarslam_plugin_interfaces/**
-      - lidarslam_default_plugins/**
-      - lidarslam/**
+      - core/**
+      - ros/graph_based_slam/**
+      - ros/lidarslam_registration_loader/**
+      - ros/lidarslam_plugin_interfaces/**
+      - ros/lidarslam_default_plugins/**
+      - ros/lidarslam/**
       - scripts/**
       - Thirdparty/**
       - .github/workflows/wheels.yml
@@ -33,12 +33,12 @@ on:
       - develop
       - main
     paths:
-      - lidarslam_core/**
-      - graph_based_slam/**
-      - lidarslam_registration_loader/**
-      - lidarslam_plugin_interfaces/**
-      - lidarslam_default_plugins/**
-      - lidarslam/**
+      - core/**
+      - ros/graph_based_slam/**
+      - ros/lidarslam_registration_loader/**
+      - ros/lidarslam_plugin_interfaces/**
+      - ros/lidarslam_default_plugins/**
+      - ros/lidarslam/**
       - scripts/**
       - Thirdparty/**
       - .github/workflows/wheels.yml
@@ -88,7 +88,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: .wheel-deps
-          key: wheel-deps-manylinux_2_28-${{ matrix.arch }}-${{ hashFiles('lidarslam_core/wheel/build_deps.sh') }}
+          key: wheel-deps-manylinux_2_28-${{ matrix.arch }}-${{ hashFiles('core/wheel/build_deps.sh') }}
 
       - name: Build wheels (cibuildwheel)
         shell: bash
@@ -100,7 +100,7 @@ jobs:
           mkdir -p .wheel-deps
           python3 -m venv "${RUNNER_TEMP}/cibw"
           "${RUNNER_TEMP}/cibw/bin/pip" install "cibuildwheel==${CIBUILDWHEEL_VERSION}"
-          "${RUNNER_TEMP}/cibw/bin/cibuildwheel" lidarslam_core --output-dir wheelhouse
+          "${RUNNER_TEMP}/cibw/bin/cibuildwheel" core --output-dir wheelhouse
           ls -l wheelhouse
 
       - name: Check whether the C++ dependencies were built
@@ -152,7 +152,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: .wheel-deps
-          key: wheel-deps-macos-15-arm64-${{ hashFiles('lidarslam_core/wheel/build_deps.sh') }}
+          key: wheel-deps-macos-15-arm64-${{ hashFiles('core/wheel/build_deps.sh') }}
 
       - name: Build wheels (cibuildwheel)
         shell: bash
@@ -160,7 +160,7 @@ jobs:
           mkdir -p .wheel-deps
           python3 -m venv "${RUNNER_TEMP}/cibw"
           "${RUNNER_TEMP}/cibw/bin/pip" install "cibuildwheel==${CIBUILDWHEEL_VERSION}"
-          "${RUNNER_TEMP}/cibw/bin/cibuildwheel" lidarslam_core --output-dir wheelhouse
+          "${RUNNER_TEMP}/cibw/bin/cibuildwheel" core --output-dir wheelhouse
           ls -l wheelhouse
 
       - name: Check whether the C++ dependencies were built
@@ -236,7 +236,7 @@ jobs:
           python3 -m venv "${RUNNER_TEMP}/venv"
           "${RUNNER_TEMP}/venv/bin/pip" install --only-binary=:all: --find-links wheelhouse "lidarslam[gsplat]" pytest
           cd "${RUNNER_TEMP}"
-          "${RUNNER_TEMP}/venv/bin/python" -m pytest -q -p no:cacheprovider "${GITHUB_WORKSPACE}/lidarslam_core/test"
+          "${RUNNER_TEMP}/venv/bin/python" -m pytest -q -p no:cacheprovider "${GITHUB_WORKSPACE}/core/test"
           "${RUNNER_TEMP}/venv/bin/lidarslam-map" --version
           "${RUNNER_TEMP}/venv/bin/lidarslam-map" doctor --json
           core=$("${RUNNER_TEMP}/venv/bin/python" -c "import lidarslam._core as c; print(c.__file__)")

@@ -1,0 +1,48 @@
+Decision rule: G25a as the global configuration G (fixed 2026-12-01, before any G25a run on the data below).
+
+G25a = configs/sota_v7/rko_lio_forest_G25a_2026-11-30.yaml (G22 + keypoint_observability_* at tau 0.10), rko_lio
+917a983, pip package lidarslam 0.13.0 of this branch. Today it is an opt-in forest profile (adoption_memo_G25a_2026-11-30.txt,
+option B). This rule decides option A: whether it replaces G22 as G for every rig.
+Known before this rule: the G25 screen (MapsHD 0.927, exp04 0.951, Odyssey 0.932 x G22), the FoMo forest holdout
+(0.932), and one G22 run on GrandTour heap-1 LS through this harness (ATE 0.0458 m, the same as the ROS build's G21c
+in decision_rule_M1.txt: the harness check). No G25a run on GrandTour or Koide has been made.
+
+Harness: p10_grandtour_pip.sh (Hugging Face zarr -> MCAP with p1_grandtour_to_ros2.py's rosbags writer; frontend
+only; trajectory moved to the prism; p1_grandtour_ate.py, ATE without reference spikes). Both configurations run on
+the same bag, one run each:
+  G22t  = G22 + rig_tactical_gyro_2026-11-09.yaml (G on the STIM320 rigs, as G21)
+  G25at = G25a + rig_tactical_gyro_2026-11-09.yaml
+Koide outdoor_hard (zenodo 10122133, MID-360 + its IMU): G22 and G25a with the rig keys of chapter 30.7, scored as
+p1_koide_run.sh (ape_from_tum.py, nearest pose within 0.05 s, SE(3)).
+
+Adopt G25a as G if all hold, checked in this order, stopping at the first that fails:
+  1. GrandTour LS rig (MID-360 with range scale 0.9985 + STIM320), the 8 missions of decision_rule_G14.txt (heap-1
+     arc-3 arc-4 arc-6 con-1 eig-2 snow-3 spx-1): mean ATE not above G22t's, and no mission worse than G22t by more
+     than 10 % and more than 2 mm at once.
+  2. GrandTour HS rig (Hesai XT-32 + STIM320), the 15 development missions (all of decision_rule_G14.txt's 16 but
+     snow-1): the same two conditions. snow-1 is run and reported only.
+  3. Koide outdoor_hard 02a / 02b / 01b / 01a: no sequence worse than G22 by more than 5 %, and 01a below 1.5 m.
+  4. Every G25a run faster than the data (odometry wall time below the trajectory's time span).
+Reported, not deciding: per-mission ratios, peak RSS, wall time, fraction of scans refined (obslog.txt).
+Not run, and so not part of this decision: Oxford Keble 05 (sealed), Boreas. An adoption is a development result:
+every family here has been used to design G before.
+If G25a is adopted: configs/sota_v7 gets rko_lio_global_G25a_<date>.yaml as G (a new file; G22's stays), README
+updated. If not: G25a stays the opt-in forest profile and G stays G22.
+
+Record
+  Each step is appended here before it is run.
+  2026-12-01, criterion 1 (LS, 8 missions): /home/user/g25a_gt.sh ls ...; rows in grandtour_g25a.csv.
+    Result (ATE without reference spikes, m; grandtour_g25a.csv, duplicate rows from a re-printed tail removed):
+                G22t     G25at    ratio
+      heap-1    0.0458   0.0459   1.002
+      arc-3     0.0275   0.0309   1.124  (+3.4 mm)
+      arc-4     0.0208   0.0167   0.803
+      arc-6     0.0174   0.0155   0.891
+      con-1     0.0817   0.0853   1.044  (+3.6 mm)
+      eig-2     0.0386   0.0353   0.915
+      snow-3    0.0259   0.0255   0.985
+      spx-1     0.0438   0.0379   0.865
+      mean      0.03769  0.03663  0.972
+    The mean passes; arc-3 is worse by more than 10 % and more than 2 mm at once. Criterion 1 fails: G25a is not
+    adopted as G. Criteria 2-4 were not run. G stays G22; G25a stays the opt-in forest profile.
+    Reported: G25a lowers the ATE on 5 of 8 LS missions (to -20 %); wall time +0 to +39 %; peak RSS within 5 %.

@@ -1,0 +1,9 @@
+d0.npz.xz, d+1.npz.xz, d-1.npz.xz: simulated LiDAR variants for lidar_slam's scripts/sim_variants
+(configs/sim_variants/kitti0018_e_v2.json).
+
+Derived from the KITTI raw dataset, 2011_09_30_drive_0018 (frames 1520-1899): LiDAR scans simulated from a Gaussian
+splat trained on its images and Velodyne scans (RobotNativeEngine example 165), with the recorded OXTS IMU.
+
+License: Creative Commons Attribution-NonCommercial-ShareAlike 3.0 (CC BY-NC-SA 3.0), as the KITTI raw data.
+Non-commercial use only. Please cite: A. Geiger, P. Lenz, C. Stiller and R. Urtasun, "Vision meets Robotics: The
+KITTI Dataset", International Journal of Robotics Research (IJRR), 2013.

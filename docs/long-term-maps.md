@@ -117,6 +117,8 @@ the same three sharing a store directory.
 
 ![What moved in fourteen months on NCLT](assets/images/long_term_displacement_nclt.gif)
 
+([MP4](assets/images/long_term_displacement_nclt.mp4), 1120x630)
+
 ```bash
 python -m lidarslam store displacement STORE --from 0003 --to 0017 --out displacement
 ```
