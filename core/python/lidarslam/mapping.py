@@ -143,14 +143,16 @@ class BackendInputWriter:
 
 def run(log_path: str | Path, odometry_params: dict[str, Any], backend_params: dict[str, Any],
         out_dir: str | Path, log: Callable[[str, str], None] | None = None,
-        backend_input: str | Path | None = None) -> dict[str, Any]:
+        backend_input: str | Path | None = None, *,
+        sensor_log_factory: Callable[..., Any] | None = None) -> dict[str, Any]:
     """Maps a sensor log: odometry, then the backend on its deskewed scans; returns a summary.
 
     ``odometry_params`` are the RKO-LIO node's, ``backend_params`` the ``graph_based_slam`` ones.
     As the ROS 2 launch file does, the backend takes ``extrinsic_lidar2base_quat_xyzw_xyz`` from
     the odometry parameters. Writes the backend's files and, unless ``offline_map_bundle`` is
     false, the Autoware map bundle to ``out_dir``, and the odometry trajectory (TUM) to
-    ``out_dir/odometry_tum.txt``.
+    ``out_dir/odometry_tum.txt``. A custom ``sensor_log_factory`` supplies a reader implementing
+    the SensorLog interface for prepared streams.
     """
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -194,7 +196,8 @@ def run(log_path: str | Path, odometry_params: dict[str, Any], backend_params: d
     passthrough = {}
     gnss_fixes = {'count': 0}
     if pipeline.uses_gnss:
-        with SensorLog(log_path) as sensor_log:
+        open_log = sensor_log_factory or SensorLog
+        with open_log(log_path) as sensor_log:
             types = {t.name: t.msgtype for t in sensor_log.topics()}
         if types.get(pipeline.gnss_topic) == NAV_SAT_FIX:
             def on_fix(record: Any) -> None:
@@ -206,7 +209,8 @@ def run(log_path: str | Path, odometry_params: dict[str, Any], backend_params: d
             passthrough[pipeline.gnss_topic] = on_fix
 
     try:
-        state = drive(log_path, odometry_params, on_output, passthrough)
+        state = drive(log_path, odometry_params, on_output, passthrough,
+                      sensor_log_factory=sensor_log_factory)
     finally:
         if recorder is not None:
             recorder.close()

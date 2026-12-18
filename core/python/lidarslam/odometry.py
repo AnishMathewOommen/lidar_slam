@@ -56,7 +56,8 @@ def make_driver(params: dict[str, Any], velodyne_packets: bool = False) -> Any:
 
 def drive(log_path: str | Path, params: dict[str, Any],
           on_output: Callable[[dict[str, Any], dict[str, Any]], None],
-          passthrough: dict[str, Callable[[Any], None]] | None = None) -> dict[str, Any]:
+          passthrough: dict[str, Callable[[Any], None]] | None = None, *,
+          sensor_log_factory: Callable[..., Any] | None = None) -> dict[str, Any]:
     """Runs the odometry over a log and hands each output to ``on_output(output, state)`` in order.
 
     ``state`` (also returned) holds the driver and counters: ``{'driver', 'imu_messages',
@@ -69,11 +70,12 @@ def drive(log_path: str | Path, params: dict[str, Any],
     velodyne_settings, params = velodyne.split_parameters(params)
     skip_to_time = float(params.pop('skip_to_time', 0.0) or 0.0)
     # An Ouster bag's own calibration, when the parameters give no extrinsics (lidarslam.ouster).
-    found = ouster.fill_parameters(params, log_path)
+    found = ouster.fill_parameters(params, log_path) if sensor_log_factory is None else None
     if found is not None:
         print(f'[lidarslam] LiDAR/IMU extrinsics from the Ouster metadata in the log: '
               f'lidar {found["lidar"]}, imu {found["imu"]} (about {found["base"]})', file=sys.stderr)
-    with SensorLog(log_path) as probe:
+    open_log = sensor_log_factory or SensorLog
+    with open_log(log_path) as probe:
         types = {t.name: t.msgtype for t in probe.topics()}
     driver = make_driver(params, types.get(params.get('lidar_topic')) == velodyne.VELODYNE_SCAN)
 
@@ -83,7 +85,7 @@ def drive(log_path: str | Path, params: dict[str, Any],
     if types.get(driver.lidar_topic) == velodyne.VELODYNE_SCAN:
         decoder = velodyne.Decoder.from_settings(velodyne_settings)
         result['velodyne_calibration'] = str(decoder.calibration_path)
-    with SensorLog(log_path, velodyne=decoder) as log:
+    with open_log(log_path, velodyne=decoder) as log:
         for topic, expected in ((driver.lidar_topic, POINT_CLOUD2), (driver.imu_topic, IMU)):
             if types.get(topic) != expected and not (
                     topic == driver.lidar_topic and (decoder is not None or types.get(topic) in LIDAR_TYPES)):
