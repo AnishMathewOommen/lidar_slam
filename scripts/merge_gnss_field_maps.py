@@ -92,6 +92,43 @@ def tile(folder, points, size):
     return len(metadata) - 2
 
 
+def low_surface(points):
+    """Select low returns in locally flat 1 m cells for overlap height checks."""
+    x, y = np.floor(points[:, :2]).astype(np.int64).T
+    keys = (x << 32) | (y & 0xffffffff)
+    order = np.lexsort((points[:, 2], keys))
+    keys, first, count = np.unique(keys[order], return_index=True, return_counts=True)
+    lower = points[order[first + (count - 1) // 5], 2]
+    upper = points[order[first + (count - 1) * 3 // 4], 2]
+    good = (count >= 8) & (upper - lower <= .45)
+    return keys[good], lower[good]
+
+
+def overlap_height(reference, candidate):
+    """Estimate a bounded height offset and check it on held-out spatial blocks."""
+    keys, ref_ids, ids = np.intersect1d(reference[0], candidate[0], assume_unique=True,
+                                       return_indices=True)
+    error = reference[1][ref_ids] - candidate[1][ids]
+    x, y = keys >> 32, keys.astype(np.int32).astype(np.int64)
+    block_x, block_y = x // 10, y // 10
+    hold = (block_x + block_y) % 2 == 0
+    blocks = (block_x << 32) | (block_y & 0xffffffff)
+    report = {'shared_flat_cells': len(keys), 'height_correction_m': 0.}
+    if min(np.count_nonzero(hold), np.count_nonzero(~hold)) < 80 or min(
+            len(np.unique(blocks[hold])), len(np.unique(blocks[~hold]))) < 3:
+        return {**report, 'status': 'insufficient_spatial_overlap'}
+    estimate = float(np.median(error[~hold]))
+    shift = float(np.clip(estimate, -.50, .50))
+    before = np.quantile(np.abs(error[hold]), [.5, .9]).tolist()
+    after = np.quantile(np.abs(error[hold] - shift), [.5, .9]).tolist()
+    result = {**report, 'unbounded_estimate_m': estimate, 'candidate_m': shift,
+              'held_out_abs_error_p50_p90_m_before': before,
+              'held_out_abs_error_p50_p90_m_after_candidate': after}
+    if before[0] - after[0] < .035 or after[1] > before[1] + .03:
+        return {**result, 'status': 'held_out_improvement_not_established'}
+    return {**result, 'status': 'applied', 'height_correction_m': shift}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--session', nargs=2, action='append', required=True,
@@ -100,6 +137,8 @@ def main():
     parser.add_argument('--out', type=Path, required=True, help='New output directory')
     parser.add_argument('--voxel-m', type=float, default=.20)
     parser.add_argument('--tile-m', type=int, default=20)
+    parser.add_argument('--level-overlap', action='store_true',
+                        help='Apply a small height correction only when validated on held-out overlap')
     args = parser.parse_args()
     if (len(args.session) < 2 or not 0 < args.voxel_m < float('inf')
             or args.tile_m <= 0 or args.out.exists()):
@@ -110,6 +149,7 @@ def main():
     anchor, datum = origins[0]
     scale = local_scale(anchor[1])
     clouds, transforms = [], []
+    reference = None
     for (folder, _), (origin, vertical_datum) in zip(sources, origins):
         if vertical_datum != datum:
             raise ValueError(f'{folder}: vertical datum differs from the first session')
@@ -117,9 +157,23 @@ def main():
         ratio = scale / local_scale(origin[1])
         offset = (origin - anchor) * scale
         points[:, :3] = points[:, :3] * ratio + offset
+        transform = {'source': str(folder), 'origin_lon_lat_alt_m': origin.tolist(),
+                     'xyz_scale': ratio.tolist(), 'xyz_offset_m': offset.tolist()}
+        if args.level_overlap:
+            surface = low_surface(points)
+            if reference is None:
+                reference = surface
+            else:
+                check = overlap_height(reference, surface)
+                shift = check['height_correction_m']
+                points[:, 2] += shift
+                transform['overlap_height'] = check
+                transform['xyz_offset_m'][2] += shift
+                spare = ~np.isin(surface[0], reference[0], assume_unique=True)
+                reference = (np.concatenate((reference[0], surface[0][spare])),
+                             np.concatenate((reference[1], surface[1][spare] + shift)))
         clouds.append(points)
-        transforms.append({'source': str(folder), 'origin_lon_lat_alt_m': origin.tolist(),
-                           'xyz_scale': ratio.tolist(), 'xyz_offset_m': offset.tolist()})
+        transforms.append(transform)
     points = np.concatenate(clouds)
     source_count = len(points)
     voxels = np.floor(points[:, :3].astype(np.float64) / args.voxel_m).astype(np.int64)
@@ -131,6 +185,17 @@ def main():
         staging.mkdir()
         write_cloud(staging / 'map.pcd', points)
         tiles = tile(staging / 'pointcloud_map', points, args.tile_m)
+        for index, ((folder, _), transform) in enumerate(zip(sources, transforms), start=1):
+            trajectory = folder / 'trajectory_optimized.tum'
+            if not trajectory.is_file():
+                continue
+            poses = np.loadtxt(trajectory, ndmin=2)
+            if poses.shape[1] != 8 or not np.isfinite(poses).all():
+                raise ValueError(f'{trajectory}: expected a finite TUM trajectory')
+            poses[:, 1:4] = poses[:, 1:4] * transform['xyz_scale'] + transform['xyz_offset_m']
+            name = f'session_{index:02d}_trajectory.tum'
+            np.savetxt(staging / name, poses, fmt='%.9f')
+            transform['trajectory'] = name
         shutil.copyfile(sources[0][0] / 'map_projector_info.yaml', staging / 'map_projector_info.yaml')
         if not MapVerifier(staging / 'pointcloud_map').run():
             raise RuntimeError('Generated tiles failed validation')

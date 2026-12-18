@@ -46,6 +46,21 @@ python scripts/verify_autoware_map.py output/field_session/pointcloud_map
 
 Review the input counts and trajectory for coverage and jumps. Confirm GNSS yaw alignment succeeded for each session used in a site merge.
 
+## Export measured intensity and remove isolated returns
+
+Run the export with the same replay profile and the completed session directory.
+
+```bash
+python scripts/export_field_map.py datasets/field/session.yaml \
+  --source output/field_session --out output/field_session_detail
+```
+
+The export places measured returns at the optimized submap poses and interpolates odometry to
+account for motion during each sweep. It retains the intensity of the selected return in each
+voxel. It skips sweeps without usable motion coverage and removes isolated points without moving
+the retained geometry. The export report records usable sweep coverage, removed points, tile
+counts, and intensity coverage. The pose graph and original export are separate artifacts.
+
 ## Combine surveys of the same site
 
 Use the graph log's GNSS origin altitude for each map. The sessions must use a common vertical datum. The first supplies the output frame and has priority within overlapping voxels.
@@ -54,7 +69,11 @@ Use the graph log's GNSS origin altitude for each map. The sessions must use a c
 python scripts/merge_gnss_field_maps.py \
   --session output/field_visit1 121.70 \
   --session output/field_visit2 119.96 \
-  --out output/field_merged
+  --level-overlap --out output/field_merged
 ```
 
 The merge converts the session clouds using the backend's local GNSS coordinate model and retains one point per voxel. It exports the combined cloud, tiles, and a receipt. For a geometry-based alignment of overlapping revisits, use the [multi-session join](../core/README.md).
+
+With `--level-overlap`, the merge tests a vertical offset against low returns in flat overlapping
+cells. It applies a correction of at most 0.5 m when held-out spatial blocks improve. Other
+sessions keep their GNSS height, and the receipt records the outcome for each session.
